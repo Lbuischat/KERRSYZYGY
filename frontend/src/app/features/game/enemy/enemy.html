@@ -2,6 +2,7 @@
   #enemyRef
   class="enemy"
   [class.elite]="elite"
+  [class.guardian]="stone"
   [style.left.px]="x"
   [style.top.px]="y"
   [style.width.px]="size"
@@ -19,7 +20,8 @@
   <img
     class="enemy-sprite"
     [src]="spritePath"
-    [alt]="elite ? 'Slime alienígena elite' : 'Slime alienígena'"
+    [alt]="enemyName"
+    [style.filter]="caveTier > 0 ? 'hue-rotate(' + (caveTier * 55) + 'deg)' : null"
     draggable="false"
   />
 
@@ -32,7 +34,9 @@
   </div>
 
   <!-- Identificação do slime elite -->
-  @if (elite) {
+  @if (stone) {
+    <span class="elite-label guardian-label">{{ enemyName }}</span>
+  } @else if (elite) {
     <span class="elite-label">ELITE</span>
   }
 </div>

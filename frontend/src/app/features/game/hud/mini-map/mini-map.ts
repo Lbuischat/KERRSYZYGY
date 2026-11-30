@@ -71,6 +71,16 @@ export class MiniMap {
   // LIVE ENEMY POSITIONS
   // =========================================================
 
+  readonly scene = toSignal(this.gameStateService.mapScene$, { initialValue: 'world' as const });
+  readonly minerals = toSignal(this.gameStateService.mapMinerals$, { initialValue: [] as MiniMapEntity[] });
+  readonly level = toSignal(this.gameStateService.mapLevel$, { initialValue: 1 });
+  readonly landmarks = [
+    {name:'Vila de Aster', x:576, y:448, symbol:'✦'},
+    {name:'Fazenda Astral', x:608, y:1980, symbol:'✿'},
+    {name:'Caverna de Órion', x:2320, y:145, symbol:'◆'}
+  ];
+  readonly gates = [{y:1920,level:3},{y:1280,level:5},{y:640,level:8}];
+
   readonly radarEnemies = toSignal(
     this.gameStateService.enemyPositions$,
     {

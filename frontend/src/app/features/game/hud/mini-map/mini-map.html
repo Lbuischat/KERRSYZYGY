@@ -46,7 +46,27 @@
   </svg>
 
   <!-- ÁREA DO RADAR -->
-  <div class="mini-map">
+  <div class="mini-map" [class.cave-map]="scene() === 'cave'"
+    [attr.aria-label]="scene() === 'cave' ? 'Mapa da Caverna de Órion' : 'Mapa de Aster'">
+    @if (scene() === 'world') {
+      @for (place of landmarks; track place.name) {
+        <span class="landmark-marker" [style.left.%]="getEnemyX(place)"
+          [style.top.%]="getEnemyY(place)" [title]="place.name">{{ place.symbol }}</span>
+      }
+    } @else {
+      @for (ore of minerals(); track $index) {
+        <span class="mineral-marker" [style.left.%]="getEnemyX(ore)"
+          [style.top.%]="getEnemyY(ore)" title="Depósito de minério"></span>
+      }
+      @for (gate of gates; track gate.level) {
+        @if (level() < gate.level) {
+          <span class="gate-marker" [style.top.%]="gate.y / 2560 * 100"
+            [title]="'Portão · nível ' + gate.level">{{ gate.level }}</span>
+        }
+      }
+      <span class="landmark-marker cave-exit" title="Saída">↥</span>
+    }
+    <span class="map-caption">{{ scene() === 'cave' ? 'ÓRION' : 'ASTER' }}</span>
 
     <!-- JOGADOR -->
     <div
@@ -66,7 +86,7 @@
         class="enemy-marker"
         [style.left.%]="getEnemyX(enemy)"
         [style.top.%]="getEnemyY(enemy)"
-        title="Slime inimigo"
+        title="Inimigo"
       ></div>
 
     }

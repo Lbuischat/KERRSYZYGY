@@ -48,6 +48,9 @@
         [y]="spawn.y"
         [elite]="spawn.elite"
         [training]="spawn.training"
+        [guardian]="spawn.guardian ?? false"
+        [caveTier]="spawn.caveTier ?? 0"
+        [class.cave-enemy]="(spawn.caveTier ?? 0) > 0"
       />
     }
 

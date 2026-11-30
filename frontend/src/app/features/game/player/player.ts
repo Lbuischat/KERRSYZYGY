@@ -152,6 +152,8 @@ export class Player implements OnDestroy {
   }
 
   private canMoveTo(x: number, y: number): boolean {
+    // Interiores usam seus próprios limites; o rio exterior não existe neles.
+    if(typeof document!=='undefined'&&document.getElementById('camera')?.classList.contains('guild-interior'))return true;
     const size = this.PLAYER_SIZE;
 
     const topLeft = this.isRiverTile(x, y);
@@ -612,7 +614,7 @@ export class Player implements OnDestroy {
       this.itemEffectsRuntime.tickPlayer(this as unknown as ItemEffectsPlayerBridge, deltaTime);
       this.updateLevelStats();
 
-      if (this.focusSession.active || document.querySelector('.aster-fountain-overlay')) { this.keys.clear(); this.walkTarget=null; }
+      if (this.focusSession.active || document.querySelector('.aster-fountain-overlay')) { this.keys.clear(); this.walkTarget=null; this.isDashing=false; this.dashRemaining=0; }
       let horizontal = 0;
       let vertical = 0;
 
@@ -787,7 +789,7 @@ export class Player implements OnDestroy {
       this.wasAtBoundary = hitMapBoundary;
 
       // Som ambiente do rio.
-      const riverDistance = this.getDistanceToRiver();
+      const riverDistance = document.getElementById('camera')?.classList.contains('guild-interior') ? Infinity : this.getDistanceToRiver();
       this.audioService.updateRiverVolume(riverDistance);
 
       const blur=this.isDashing && this.settings.motionBlur && this.settings.graphicsQuality!=='low' && !this.settings.reduceFlashes;

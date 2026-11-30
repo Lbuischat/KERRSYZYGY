@@ -1,5 +1,5 @@
 import { FARM_SOLIDS } from './farm-runtime';
-import { GuildRuntime, GUILD_DOOR } from './guild-runtime';
+import { GuildRuntime, GUILD_DOOR, CITY_HALL_DOOR } from './guild-runtime';
 import { BUILDINGS } from './village-buildings';
 import { RESIDENTS, FARM_LAYOUT, type Point, type Resident } from './village-npcs';
 
@@ -27,18 +27,22 @@ const ACTIVE_RADIUS = 1050;
 const SPEED = 42;
 const RENDER_INTERVAL = 0.05;
 const ASSETS = '/assets/village/';
+const layerGraphicsLow=(layer:HTMLElement|null):boolean=>layer?.ownerDocument.documentElement.getAttribute('data-ks-graphics')==='low';
 
 export class VillageRuntime {
   private layer: HTMLElement | null = null;
   private actors: Actor[] = [];
   private lastValid: Point | null = null;
   private elapsed = 0;
+  private eastLife:HTMLDivElement[]=[];
+  private eastPhase=0;
   private dialogue: HTMLDivElement | null = null;
   private dialogueName: HTMLDivElement | null = null;
   private dialogueText: HTMLDivElement | null = null;
   private speaker: Actor | null = null;
   private dialogueRemaining = 0;
   readonly guild = new GuildRuntime();
+  questDialogue?: (residentId: string) => string | undefined;
   private welcome: HTMLDivElement | null = null;
   private welcomeTime = 0;
   private discoveryKey = '';
@@ -95,6 +99,9 @@ export class VillageRuntime {
     decor.src = ASSETS + 'decor.png'; decor.alt = ''; decor.draggable = false;
     Object.assign(decor.style, { position: 'absolute', left: '0', top: '0', width: '1280px', height: '1280px', imageRendering: 'pixelated', pointerEvents: 'none', zIndex: '0' });
     fragment.appendChild(decor);
+    const east=doc.createElement('img');east.src=ASSETS+'orion-landscape.png';east.alt='';east.draggable=false;
+    Object.assign(east.style,{position:'absolute',left:'0',top:'0',width:'2560px',height:'2560px',imageRendering:'pixelated',pointerEvents:'none',zIndex:'0'});fragment.append(east);
+    for(let i=0;i<5;i++){const fly=doc.createElement('div');Object.assign(fly.style,{position:'absolute',width:'9px',height:'6px',background:i%2?'#d6c0f8':'#f5d795',clipPath:'polygon(0 0,42% 25%,50% 50%,58% 25%,100% 0,85% 100%,55% 70%,45% 70%,15% 100%)',zIndex:'2',display:'none',pointerEvents:'none'});fragment.append(fly);this.eastLife.push(fly);}
     for (const b of BUILDINGS) {
       const img = doc.createElement('img');
       img.src = ASSETS + b.id + '.png'; img.alt = b.label; img.draggable = false;
@@ -182,10 +189,16 @@ export class VillageRuntime {
     this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
     const atDoor=this.guild.nearDoor(px,py);
-    if(this.doorHint)this.doorHint.style.display=atDoor?'block':'none';
+    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const door=city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=city?'E · Entrar na prefeitura':'E · Entrar na guilda';this.doorHint.style.display=atDoor?'block':'none';}
     this.elapsed += dt;
     const paint = this.elapsed >= RENDER_INTERVAL;
-    if (paint) this.elapsed = 0;
+    if (paint) {
+      this.elapsed = 0;
+      this.eastPhase += .05;
+      const low=layerGraphicsLow(this.layer);
+      const anchors=[{x:2130,y:275},{x:1000,y:1460},{x:110,y:1440},{x:2040,y:1910},{x:1100,y:1100}];
+      this.eastLife.forEach((fly,i)=>{const a=anchors[i];const visible=!low&&Math.hypot(px-a.x,py-a.y)<700;fly.style.display=visible?'block':'none';if(visible){const t=this.eastPhase+i*2;fly.style.transform=`translate(${a.x+Math.sin(t*.8)*34}px,${a.y+Math.cos(t*1.3)*20}px) scaleX(${Math.sin(t*9)>0?1:.55})`;}});
+    }
     if (this.speaker) {
       this.dialogueRemaining -= dt;
       if (this.dialogueRemaining <= 0 || Math.hypot(px-this.speaker.x, py-this.speaker.y) > RELEASE_RADIUS) this.closeDialogue();
@@ -270,7 +283,7 @@ export class VillageRuntime {
     if (!nearest || !this.dialogue || !this.dialogueName || !this.dialogueText) return false;
     this.speaker = nearest; nearest.engaged = true; nearest.indicator.style.display = 'none';
     this.dialogueName.textContent = `${nearest.data.name} · ${nearest.data.role}`;
-    this.dialogueText.textContent = nearest.data.lines[nearest.line];
+    this.dialogueText.textContent = this.questDialogue?.(nearest.data.id) ?? nearest.data.lines[nearest.line];
     nearest.line = (nearest.line+1) % nearest.data.lines.length;
     this.dialogueRemaining = 9;
     this.dialogue.style.left = `${Math.max(12, Math.min(2560-264, nearest.x-126))}px`;
@@ -283,7 +296,7 @@ export class VillageRuntime {
   hideWelcome():void {this.welcomeTime=0;if(this.welcome)this.welcome.style.opacity='0';}
   enterGuild(camera:HTMLElement, previous:Point, size:number):Point {
     this.closeDialogue();this.hideWelcome();this.lastValid=null;
-    return this.guild.enter(camera,previous,size);
+    return this.guild.enter(camera,previous,size,this.guild.nearCityDoor(previous.x+size/2,previous.y+size/2)?'city':'guild');
   }
   leaveGuild():Point|null {this.lastValid=null;return this.guild.leave();}
   closeDialogue(): void {
@@ -301,7 +314,7 @@ export class VillageRuntime {
   destroy(): void {
     this.leaveGuild();this.hideWelcome();this.welcome?.remove();this.welcome=null;this.welcomeSubtitle=null;this.doorHint=null;
     this.closeDialogue();
-    this.layer?.replaceChildren(); this.layer=null; this.actors=[];
+    this.layer?.replaceChildren(); this.layer=null; this.actors=[];this.eastLife=[];
     this.dialogue=null; this.dialogueName=null; this.dialogueText=null; this.lastValid=null;
   }
 }

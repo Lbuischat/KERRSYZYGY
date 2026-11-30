@@ -488,3 +488,22 @@
         height: 10px;
     }
 }
+/* Textura real do mundo, pré-composta em uma imagem pequena. */
+.mini-map {
+  background: #387b32 url('/assets/village/minimap-world.png') center / 100% 100% no-repeat;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.mini-map.cave-map {
+  background: #302a41 url('/assets/village/orion-interior.png') center / 100% 100% no-repeat;
+}
+.mini-map::after { display:none; }
+.mini-map::before { background: linear-gradient(0deg, rgba(18,16,30,.15), transparent 25%); }
+.landmark-marker { position:absolute; transform:translate(-50%,-50%); color:#ffe1a0; font:bold 12px system-ui; text-shadow:0 1px 3px #201a31,0 0 3px #201a31; z-index:5; }
+.map-caption { position:absolute; right:5px; bottom:4px; z-index:6; font:bold 8px system-ui; letter-spacing:.12em; color:#f9e5c0; background:#242034e6; padding:2px 4px; border-radius:3px; pointer-events:none; }
+.gate-marker { position:absolute; left:50%; transform:translate(-50%,-50%); z-index:6; background:#33263d; color:#ffd09b; border:1px solid #c69e75; padding:0 3px; font:bold 8px system-ui; }
+.cave-exit { left:50%; top:95.3%; }
+.enemy-marker { width:8px; height:8px; box-shadow:0 0 3px #a32c2c; }
+.player-marker { width:11px; height:11px; }
+
+.mineral-marker {position:absolute; width:5px; height:5px; background:#c3b5ff; border:1px solid #4f416b; transform:translate(-50%,-50%) rotate(45deg); z-index:5;}

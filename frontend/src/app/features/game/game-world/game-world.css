@@ -93,7 +93,7 @@
 #camera.guild-interior > #enemy-guide,
 #camera.guild-interior > #projectile-layer,
 #camera.guild-interior > app-bush,
-#camera.guild-interior > app-enemy {
+#camera.guild-interior > app-enemy:not(.cave-enemy) {
   display: none !important;
 }
 
@@ -129,3 +129,8 @@
 :host ::ng-deep .aster-fountain-buttons button {padding:10px 14px;border:1px solid #9d87d8;border-radius:7px;background:#6752a2;color:white;font-weight:700;cursor:pointer;}
 :host ::ng-deep .aster-fountain-buttons button:disabled {opacity:.45;cursor:not-allowed;}
 :host ::ng-deep .aster-fountain-buttons .aster-fountain-close {background:#302744;}
+
+/* Inimigos da mina existem apenas visualmente na cena interna correta. */
+#camera > app-enemy.cave-enemy {display:none!important;}
+#camera.cave-interior > app-enemy.cave-enemy {display:block!important;}
+#camera.guild-interior.cave-interior > #projectile-layer {display:block!important;}

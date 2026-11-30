@@ -20,6 +20,26 @@ export interface PlayerVitals {
 })
 export class GameStateService {
 
+  private readonly mapSceneSubject = new BehaviorSubject<'world' | 'cave'>('world');
+  readonly mapScene$ = this.mapSceneSubject.asObservable();
+  private readonly mapLevelSubject = new BehaviorSubject<number>(1);
+  readonly mapLevel$ = this.mapLevelSubject.asObservable();
+
+  setMapScene(scene: 'world' | 'cave'): void {
+    if (this.mapSceneSubject.value !== scene) this.mapSceneSubject.next(scene);
+  }
+  setMapLevel(level: number): void {
+    if (this.mapLevelSubject.value !== level) this.mapLevelSubject.next(level);
+  }
+
+  private readonly mapMineralsSubject = new BehaviorSubject<GamePosition[]>([]);
+  readonly mapMinerals$ = this.mapMineralsSubject.asObservable();
+  setMapMinerals(positions: GamePosition[]): void {
+    const previous = this.mapMineralsSubject.value;
+    if (previous.length === positions.length && previous.every((p, i) => p.x === positions[i].x && p.y === positions[i].y)) return;
+    this.mapMineralsSubject.next(positions);
+  }
+
   private playerPositionSubject =
     new BehaviorSubject<GamePosition>({
       x: 300,
