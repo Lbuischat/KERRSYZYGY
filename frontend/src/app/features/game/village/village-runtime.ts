@@ -1,6 +1,7 @@
+import { FARM_SOLIDS } from './farm-runtime';
 import { GuildRuntime, GUILD_DOOR } from './guild-runtime';
 import { BUILDINGS } from './village-buildings';
-import { RESIDENTS, type Point, type Resident } from './village-npcs';
+import { RESIDENTS, FARM_LAYOUT, type Point, type Resident } from './village-npcs';
 
 // Quatro regiões lógicas. Nenhuma geração procedural ou alteração da imagem original.
 export const WORLD_CHUNKS = {
@@ -40,13 +41,44 @@ export class VillageRuntime {
   readonly guild = new GuildRuntime();
   private welcome: HTMLDivElement | null = null;
   private welcomeTime = 0;
-  private inVillage = false;
+  private discoveryKey = '';
+  private discovered = new Set<string>();
+  private welcomeSubtitle: HTMLDivElement | null = null;
+
+  constructor(private readonly regionKey: () => string = () => 'aster-discovered-regions-v1:guest') {}
+
+  private discoverRegion(px: number, py: number): void {
+    const key = this.regionKey();
+    if (key !== this.discoveryKey) {
+      this.hideWelcome();
+      this.discoveryKey = key;
+      this.discovered = new Set<string>();
+      try {
+        const saved: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+        if (Array.isArray(saved)) {
+          for (const id of saved) if (id === 'village' || id === 'farm') this.discovered.add(id);
+        }
+      } catch { /* In memory fallback if storage is unavailable. */ }
+    }
+    const id = px >= 0 && py >= 0 && px < 1240 && py < 1240 ? 'village'
+      : px >= FARM_LAYOUT.x && px < FARM_LAYOUT.x + FARM_LAYOUT.size &&
+        py >= FARM_LAYOUT.y && py < FARM_LAYOUT.y + FARM_LAYOUT.size ? 'farm' : null;
+    if (!id || this.discovered.has(id) || !this.welcome || !this.welcomeSubtitle) return;
+    this.discovered.add(id);
+    try { localStorage.setItem(key, JSON.stringify([...this.discovered])); } catch { /* Keep current session. */ }
+    const title = this.welcome.querySelector('strong');
+    if (title) title.textContent = id === 'village' ? '✦ Vila de Aster ✦' : '✦ Fazenda Astral ✦';
+    this.welcomeSubtitle.textContent = id === 'village' ? 'Onde pequenas conquistas acendem estrelas' : 'Onde a vida floresce sob as estrelas';
+    this.welcomeTime = 4;
+    this.welcome.style.opacity = '1';
+  }
   private doorHint: HTMLDivElement | null = null;
   private readonly smithDecor = [
     { id: 'ferreiro-equipamentos', x: 334, y: 652, w: 124, h: 112 },
     { id: 'ferreiro-materiais', x: 334, y: 764, w: 104, h: 96 }
   ];
   private solids: Rect[] = [
+    ...FARM_SOLIDS,
     ...BUILDINGS.map(b => b.id === 'fonte'
       ? {x:b.x+17,y:b.y+25,w:b.w-34,h:b.h-40}
       : {x:b.x+8,y:b.y+10,w:b.w-16,h:b.h-18}),
@@ -85,9 +117,9 @@ export class VillageRuntime {
       const sprite = doc.createElement('div');
       const indicator = doc.createElement('div'); indicator.classList.add('ks-context-hint');
       const tool = doc.createElement('div');
-      Object.assign(tool.style, { position: 'absolute', left: '25px', top: '23px', width: '24px', height: '24px', backgroundImage: `url(${ASSETS}tools.png)`, backgroundSize: '192px 24px', backgroundPosition: `${-this.actors.length * 24}px 0`, imageRendering: 'pixelated', display: 'none' });
+      Object.assign(tool.style, { position: 'absolute', left: '25px', top: '23px', width: '24px', height: '24px', backgroundImage: `url(${ASSETS}tools.png)`, backgroundSize: '192px 24px', backgroundPosition: `${-(this.actors.length % 8) * 24}px 0`, imageRendering: 'pixelated', display: 'none' });
       Object.assign(node.style, { position: 'absolute', left: '0', top: '0', width: '40px', height: '48px', pointerEvents: 'none', zIndex: '3' });
-      Object.assign(sprite.style, { width: '40px', height: '48px', backgroundImage: `url(${ASSETS}${data.id}.png)`, backgroundSize: '120px 192px', backgroundRepeat: 'no-repeat', imageRendering: 'pixelated' });
+      Object.assign(sprite.style, { width: '40px', height: '48px', backgroundImage: `url(${ASSETS}${data.atlasX !== undefined ? "farm-atlas" : data.id}.png)`, backgroundSize: data.atlasX !== undefined ? "256px 320px" : "120px 192px", backgroundRepeat: 'no-repeat', imageRendering: 'pixelated' });
       Object.assign(indicator.style, { position: 'absolute', left: '50%', bottom: '52px', transform: 'translateX(-50%)', font: 'bold 11px sans-serif', whiteSpace: 'nowrap', padding: '4px 7px', border: '1px solid #a99bd7', borderRadius: '5px', background: '#201c36', color: '#f0e7ff', display: 'none' });
       node.append(sprite, tool, indicator); fragment.appendChild(node);
       const first = data.route[0];
@@ -108,7 +140,7 @@ export class VillageRuntime {
     layer.appendChild(fragment);
     const welcome=doc.createElement('div');welcome.setAttribute('role','status');welcome.setAttribute('aria-live','polite');
     Object.assign(welcome.style,{position:'absolute',top:'15%',left:'50%',transform:'translateX(-50%)',zIndex:'90',pointerEvents:'none',padding:'13px 26px',textAlign:'center',width:'max-content',maxWidth:'82vw',background:'#201c32',border:'1px solid #b19bdc',borderRadius:'8px',color:'#efe4ff',opacity:'0',transition:'opacity 250ms ease',font:'bold 18px Georgia,serif'});
-    welcome.textContent='✦ Bem-vindo à Vila de Aster ✦';const subtitle=doc.createElement('div');subtitle.textContent='Onde pequenas conquistas acendem estrelas';Object.assign(subtitle.style,{font:'12px sans-serif',color:'#c6b8db',marginTop:'5px'});welcome.appendChild(subtitle);
+    const title=doc.createElement('strong');const subtitle=doc.createElement('div');Object.assign(subtitle.style,{font:'12px sans-serif',color:'#c6b8db',marginTop:'5px'});welcome.append(title,subtitle);this.welcomeSubtitle=subtitle;
     layer.parentElement?.parentElement?.appendChild(welcome);this.welcome=welcome;
     this.dialogue = dialogue; this.dialogueName = name; this.dialogueText = text;
   }
@@ -144,13 +176,10 @@ export class VillageRuntime {
     actor.direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 3) : (dy > 0 ? 0 : 1);
   }
 
-  update(dt: number, px: number, py: number): void {
+  update(dt: number, px: number, py: number, marketPreferred = false): void {
     if (!this.layer) return;
     if (this.guild.active) {this.guild.update(dt,px,py);return;}
-    // Aster: pequena margem para evitar disparar no spawn central (1255,1255).
-    if (!this.inVillage && px < 1240 && py < 1240) {
-      this.inVillage=true;this.welcomeTime=4;if(this.welcome)this.welcome.style.opacity='1';
-    } else if (this.inVillage && (px>1300||py>1300)) {this.inVillage=false;this.hideWelcome();}
+    this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
     const atDoor=this.guild.nearDoor(px,py);
     if(this.doorHint)this.doorHint.style.display=atDoor?'block':'none';
@@ -165,7 +194,9 @@ export class VillageRuntime {
     for (const a of this.actors) {
       const distance = Math.hypot(px-a.x, py-a.y);
       a.distance = distance;
-      if (distance > ACTIVE_RADIUS) {
+      const visible = distance <= ACTIVE_RADIUS;
+      a.node.style.display = visible ? '' : 'none';
+      if (!visible && !a.data.traveler) {
         a.engaged = false; a.moving = false; a.indicator.style.display = 'none'; a.tool.style.display = 'none';
         continue;
       }
@@ -192,11 +223,11 @@ export class VillageRuntime {
         }
       }
       if (distance <= nearestDistance) { nearest = a; nearestDistance = distance; }
-      if (paint) this.renderActor(a);
+      if (paint && visible) this.renderActor(a);
     }
     if (paint) {
       for (const a of this.actors) {
-        const show = !atDoor && a === nearest && a !== this.speaker && !this.speaker;
+        const show = !atDoor && !marketPreferred && a === nearest && a !== this.speaker && !this.speaker;
         const activity = !a.engaged && !a.moving && a.wait > 0 && a.distance < 220 && a.distance > RELEASE_RADIUS;
         a.indicator.style.display = show || activity ? 'block' : 'none';
         if (show) a.indicator.textContent = `E · ${a.data.name}`;
@@ -208,14 +239,26 @@ export class VillageRuntime {
   private renderActor(a: Actor): void {
     a.node.style.transform = `translate(${Math.round(a.x-20)}px,${Math.round(a.y-24)}px)`;
     const working = !a.engaged && !a.moving && a.wait > 0;
-    a.tool.style.display = working ? 'block' : 'none';
+    const carrying = a.data.id === 'elara' && /Recolhendo ovos|Levando a cesta|Voltando com ovos/.test(a.data.route[a.target].activity);
+    a.tool.style.display = working || carrying ? 'block' : 'none';
+    if (carrying) { a.tool.style.backgroundImage = 'none'; a.tool.textContent = '🥚'; a.tool.style.fontSize = '14px'; }
+    else { a.tool.style.backgroundImage = `url(${ASSETS}tools.png)`; a.tool.textContent = ''; }
     if (working) a.tool.style.transform = `translateY(${Math.floor(a.phase)%2 ? -3 : 0}px)`;
     const frame = a.engaged ? 0 : a.moving ? 1+Math.floor(a.phase)%2 : Math.floor(a.phase)%3===0 ? 1 : 0;
     const key = `${frame}:${a.direction}`;
     if (a.lastFrame !== key) {
-      a.sprite.style.backgroundPosition = `${-frame*40}px ${-a.direction*48}px`;
+      a.sprite.style.backgroundPosition = `${-(a.data.atlasX ?? 0)-frame*40}px ${-a.direction*48}px`;
       a.lastFrame = key;
     }
+  }
+
+  interactionDistance(px: number, py: number): number {
+    let best = Infinity;
+    for (const actor of this.actors) {
+      const distance = Math.hypot(px-actor.x, py-actor.y);
+      if (distance <= TALK_RADIUS) best = Math.min(best, distance);
+    }
+    return best;
   }
 
   interact(px: number, py: number): boolean {
@@ -248,7 +291,7 @@ export class VillageRuntime {
     if (this.dialogue) this.dialogue.style.display = 'none';
   }
   reset(): void {
-    this.leaveGuild();this.hideWelcome();this.inVillage=false;this.closeDialogue(); this.lastValid = null; this.elapsed = 0;
+    this.leaveGuild();this.hideWelcome();this.closeDialogue(); this.lastValid = null; this.elapsed = 0;
     for (const a of this.actors) {
       const p = a.data.route[0];
       a.x=p.x; a.y=p.y; a.target=0; a.wait=p.seconds; a.engaged=false; a.moving=false; a.direction=0; a.phase=0;
@@ -256,7 +299,7 @@ export class VillageRuntime {
     }
   }
   destroy(): void {
-    this.leaveGuild();this.hideWelcome();this.welcome?.remove();this.welcome=null;this.doorHint=null;this.inVillage=false;
+    this.leaveGuild();this.hideWelcome();this.welcome?.remove();this.welcome=null;this.welcomeSubtitle=null;this.doorHint=null;
     this.closeDialogue();
     this.layer?.replaceChildren(); this.layer=null; this.actors=[];
     this.dialogue=null; this.dialogueName=null; this.dialogueText=null; this.lastValid=null;

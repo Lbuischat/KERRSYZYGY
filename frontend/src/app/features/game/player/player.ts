@@ -612,7 +612,7 @@ export class Player implements OnDestroy {
       this.itemEffectsRuntime.tickPlayer(this as unknown as ItemEffectsPlayerBridge, deltaTime);
       this.updateLevelStats();
 
-      if (this.focusSession.active) { this.keys.clear(); this.walkTarget=null; }
+      if (this.focusSession.active || document.querySelector('.aster-fountain-overlay')) { this.keys.clear(); this.walkTarget=null; }
       let horizontal = 0;
       let vertical = 0;
 

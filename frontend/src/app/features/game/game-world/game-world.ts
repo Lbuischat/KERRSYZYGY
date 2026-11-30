@@ -20,6 +20,7 @@ import {
 import { Bush } from '../bush/bush';
 import { VillageRuntime, WORLD_CHUNKS } from '../village/village-runtime';
 import { GUILD_ROOM } from '../village/guild-runtime';
+import { FarmRuntime } from '../village/farm-runtime';
 import { FountainRuntime } from '../village/fountain-runtime';
 import { PlayerService } from '../../../services/player.service';
 import { AccountSessionService } from '../../../services/account-session.service';
@@ -107,7 +108,7 @@ export class GameWorld implements OnDestroy {
   @ViewChildren(Enemy)
   enemyComponents!: QueryList<Enemy>;
 
-  private readonly village = new VillageRuntime();
+  private readonly village = new VillageRuntime(() => this.fountainAccount.storageKey('aster-discovered-regions-v1'));
   private readonly fountainPlayer = inject(PlayerService);
   private readonly fountainAccount = inject(AccountSessionService);
   private readonly fountain = new FountainRuntime({
@@ -116,6 +117,15 @@ export class GameWorld implements OnDestroy {
     spend: amount => this.fountainPlayer.spendShopXp(amount),
     refund: amount => this.fountainPlayer.addShopXp(amount),
     grant: item => this.inventoryService.addItem(item, 1)
+  });
+  private readonly farm = new FarmRuntime({
+    key: () => this.fountainAccount.storageKey('aster-farm-harvest-v1'),
+    balance: () => this.fountainPlayer.credits(),
+    spend: amount => this.fountainPlayer.spendCredits(amount),
+    refund: amount => this.fountainPlayer.addCredits(amount),
+    grant: item => this.inventoryService.addItem(item, 1),
+    pickup: () => this.audioService.playItemPickup(),
+    low: () => this.settings.graphicsQuality === 'low'
   });
   readonly chunks = WORLD_CHUNKS;
 
@@ -175,7 +185,7 @@ export class GameWorld implements OnDestroy {
     {
       id: 1,
       column: 2,
-      row: 12,
+      row: 11,
       harvested: false
     },
     {
@@ -299,10 +309,10 @@ export class GameWorld implements OnDestroy {
           if(saved && this.player.canRestorePosition(saved.x,saved.y)) this.player.setPosition(saved.x,saved.y);
         }
         this.updateVillage(dt);
-        if(this.player && !this.village.guild.active && !this.fountain.active) {
+        if(this.player && !this.village.guild.active && !this.fountain.active && !this.farm.active) {
           if(now-this.lastRemember>=500){this.lastRemember=now; const pos=this.player.getPosition(); if(this.player.canRestorePosition(pos.x,pos.y)) this.settings.rememberPosition(pos.x,pos.y);}
           if(this.settings.autoSave && now-this.lastCheckpoint>=5000) { this.lastCheckpoint=now; this.settings.saveCheckpoint(); }
-          if(this.settings.autoPickup && !this.focusSession.active && now-this.lastPickup>=250) {this.lastPickup=now; this.collectNearbyBerry();}
+          if(this.settings.autoPickup && !this.focusSession.active && now-this.lastPickup>=250) {this.lastPickup=now; const pos=this.player.getPosition(); const half=this.player.getSize()/2; if(!this.farm.collect(pos.x+half,pos.y+half)) this.collectNearbyBerry();}
         }
         // Cena interna independente: não atualiza slimes, tiros ou tutorial de combate.
         if (!this.village.guild.active) {
@@ -352,6 +362,7 @@ export class GameWorld implements OnDestroy {
 
     this.stopTutorialEnemyGuide();
     this.fountain.close();
+    this.farm.close();
     this.village.closeDialogue();
     this.village.guild.closeDialogue();
     this.village.hideWelcome();
@@ -380,6 +391,7 @@ export class GameWorld implements OnDestroy {
 
     this.deathPosition = null;
     this.fountain.close();
+    this.farm.close();
     this.village.reset();
 
     const healthBar =
@@ -494,9 +506,9 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   handleMouseDown(event: MouseEvent): void {
-    if (!this.player || this.gameOver() || this.focusSession.active || this.fountain.active) return;
+    if (!this.player || this.gameOver() || this.focusSession.active || this.fountain.active || this.farm.active) return;
 
-    if (event.button === 0 && this.settings.clickToWalk && !event.ctrlKey && !this.fountain.active) {
+    if (event.button === 0 && this.settings.clickToWalk && !event.ctrlKey && !this.fountain.active && !this.farm.active) {
       this.player.walkTo(event.clientX-this.cameraX,event.clientY-this.cameraY); return;
     }
     if (event.button === 0) {
@@ -526,7 +538,7 @@ export class GameWorld implements OnDestroy {
     mouseX: number;
     mouseY: number;
   }): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active) return;
+    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active || this.farm.active) return;
 
     const p = this.player.getPosition();
 
@@ -544,7 +556,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   playerAttack(): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active) return;
+    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active || this.farm.active) return;
 
     this.playerAttacked.emit();
 
@@ -604,12 +616,16 @@ export class GameWorld implements OnDestroy {
         return;
       }
     }
-    if (this.village.interact(px,py)) return;
+    if (this.farm.prefersMarket(px,py,this.village.interactionDistance(px,py)) && this.farm.interact(px,py)) {
+      this.player.stopWalking(); this.village.closeDialogue(); return;
+    }
+    if (this.village.interact(px,py)) { this.player.stopWalking(); return; }
+    if (this.farm.interact(px,py)) { this.player.stopWalking(); this.village.closeDialogue(); return; }
     this.collectNearbyBerry();
   }
 
   private collectNearbyBerry(): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active) return;
+    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active || this.farm.active) return;
     const p = this.player.getPosition();
     const size = this.player.getSize();
     for (const bush of this.bushes()) {
@@ -660,9 +676,12 @@ export class GameWorld implements OnDestroy {
     if (corrected.x !== p.x || corrected.y !== p.y) {
       this.player.setPosition(corrected.x, corrected.y);
     }
-    this.village.update(dt, corrected.x + size / 2, corrected.y + size / 2);
+    const px=corrected.x+size/2, py=corrected.y+size/2;
+    this.village.update(dt, px, py, this.farm.prefersMarket(px,py,this.village.interactionDistance(px,py)));
     const world = document.getElementById('game-world');
     if (world) {
+      this.farm.mount(world, layer);
+      this.farm.update(dt, corrected.x + size / 2, corrected.y + size / 2, !this.village.guild.active && !this.fountain.active && !this.focusSession.active, this.village.interactionDistance(px,py));
       this.fountain.mount(world, layer);
       this.fountain.update(dt, corrected.x + size / 2, corrected.y + size / 2, !this.village.guild.active);
     }
@@ -1406,9 +1425,10 @@ export class GameWorld implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    if(this.player && !this.gameOver() && !this.village.guild.active && !this.fountain.active) {const p=this.player.getPosition(); if(this.player.canRestorePosition(p.x,p.y))this.settings.rememberPosition(p.x,p.y);}
+    if(this.player && !this.gameOver() && !this.village.guild.active && !this.fountain.active && !this.farm.active) {const p=this.player.getPosition(); if(this.player.canRestorePosition(p.x,p.y))this.settings.rememberPosition(p.x,p.y);}
     if(this.settings.autoSave)this.settings.saveCheckpoint();
     this.fountain.destroy();
+    this.farm.destroy();
     this.village.destroy();
 
     if (!isPlatformBrowser(this.platformId)) {
