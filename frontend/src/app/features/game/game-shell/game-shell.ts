@@ -1,3 +1,5 @@
+import { GameSettingsService } from '../settings/settings.service';
+import { AudioService } from '../../../services/audio/audio.service';
 
 import {
   Component,
@@ -191,6 +193,8 @@ export class GameShell implements OnDestroy {
 
   private readonly router = inject(Router);
 
+  readonly settings = inject(GameSettingsService);
+  readonly audio = inject(AudioService);
   readonly focusService = inject(FocusSessionService);
   readonly playerService = inject(PlayerService);
 
@@ -327,6 +331,7 @@ export class GameShell implements OnDestroy {
   // ========================================
 
   showTutorialMessage(): void {
+    if (!this.settings.showTutorials) return;
 
     if (this.focusService.active) {
       return;

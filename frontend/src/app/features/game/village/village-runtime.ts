@@ -83,7 +83,7 @@ export class VillageRuntime {
     for (const data of RESIDENTS) {
       const node = doc.createElement('div');
       const sprite = doc.createElement('div');
-      const indicator = doc.createElement('div');
+      const indicator = doc.createElement('div'); indicator.classList.add('ks-context-hint');
       const tool = doc.createElement('div');
       Object.assign(tool.style, { position: 'absolute', left: '25px', top: '23px', width: '24px', height: '24px', backgroundImage: `url(${ASSETS}tools.png)`, backgroundSize: '192px 24px', backgroundPosition: `${-this.actors.length * 24}px 0`, imageRendering: 'pixelated', display: 'none' });
       Object.assign(node.style, { position: 'absolute', left: '0', top: '0', width: '40px', height: '48px', pointerEvents: 'none', zIndex: '3' });
@@ -102,7 +102,7 @@ export class VillageRuntime {
     const hint = doc.createElement('div'); hint.textContent = 'E · Próxima fala';
     Object.assign(hint.style, { color: '#ac9dc6', fontSize: '10px', marginTop: '7px' });
     dialogue.append(name, text, hint); fragment.appendChild(dialogue);
-    const doorHint = doc.createElement('div'); doorHint.textContent = 'E · Entrar na guilda';
+    const doorHint = doc.createElement('div'); doorHint.classList.add('ks-context-hint'); doorHint.textContent = 'E · Entrar na guilda';
     Object.assign(doorHint.style,{position:'absolute',left:`${GUILD_DOOR.x}px`,top:`${GUILD_DOOR.y-28}px`,transform:'translate(-50%,-100%)',padding:'5px 8px',font:'bold 12px sans-serif',color:'#f4e6ff',background:'#242036',border:'1px solid #a99bd7',borderRadius:'5px',whiteSpace:'nowrap',display:'none',zIndex:'11'});
     fragment.appendChild(doorHint); this.doorHint=doorHint;
     layer.appendChild(fragment);

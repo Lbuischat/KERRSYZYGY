@@ -65,7 +65,7 @@ export class GuildRuntime {
       Object.assign(node.style,{position:'absolute',left:`${p.x}px`,top:`${p.y}px`,transform:'translate(-50%,-50%)',font:'bold 13px monospace',padding:'4px 8px',color:'#f0dfbc',background:'#342b42',border:'1px solid #9a85ac',whiteSpace:'nowrap'});
       layer.appendChild(node);
     }
-    const hint = doc.createElement('div'); Object.assign(hint.style,{position:'absolute',transform:'translate(-50%,-100%)',padding:'5px 9px',font:'bold 12px sans-serif',background:'#242036',color:'#f5eaff',border:'1px solid #a99bd7',borderRadius:'5px',display:'none',zIndex:'2'}); layer.appendChild(hint);
+    const hint = doc.createElement('div'); hint.classList.add('ks-context-hint'); Object.assign(hint.style,{position:'absolute',transform:'translate(-50%,-100%)',padding:'5px 9px',font:'bold 12px sans-serif',background:'#242036',color:'#f5eaff',border:'1px solid #a99bd7',borderRadius:'5px',display:'none',zIndex:'2'}); layer.appendChild(hint);
     const message = doc.createElement('div'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
     Object.assign(message.style,{position:'absolute',zIndex:'3',width:'260px',maxWidth:'72vw',boxSizing:'border-box',transform:'translate(-50%,-100%)',padding:'12px',border:'1px solid #aa9bd6',borderRadius:'8px',background:'#201c32',color:'#f0ecfa',font:'13px/1.4 sans-serif',display:'none'});
     const name = doc.createElement('div'); Object.assign(name.style,{color:'#d0b9ff',fontWeight:'bold',marginBottom:'5px'}); const text = doc.createElement('div'); const next = doc.createElement('div'); next.textContent='E · Próxima fala'; Object.assign(next.style,{fontSize:'10px',color:'#ac9dc6',marginTop:'6px'}); message.append(name,text,next); layer.appendChild(message);

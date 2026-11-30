@@ -94,7 +94,7 @@ export class FountainRuntime {
   mount(world:HTMLElement,layer:HTMLElement):void {
     if(this.world===world && this.hint?.isConnected)return;
     this.destroy();this.world=world;
-    const h=world.ownerDocument.createElement('div');h.className='aster-fountain-hint';h.textContent='E · Fonte Astral';
+    const h=world.ownerDocument.createElement('div');h.className='aster-fountain-hint ks-context-hint';h.textContent='E · Fonte Astral';
     h.style.left=`${fountain.x+fountain.w/2}px`;h.style.top=`${fountain.y-12}px`;h.hidden=true;
     layer.appendChild(h);this.hint=h;
   }

@@ -172,7 +172,7 @@ export class Hud implements
   // MISSÕES
   // ==========================================
 
-  questsCollapsed = false;
+  questsCollapsed = true;
 
   toggleQuests(): void {
     this.questsCollapsed = !this.questsCollapsed;

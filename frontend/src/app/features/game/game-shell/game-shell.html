@@ -34,6 +34,7 @@
   <!-- TUTORIAL -->
   <app-tutorial
     #tutorial
+    [style.display]="settings.showTutorials ? null : 'none'"
     [player]="gameWorld?.player"
     (enemyStepStarted)="onTutorialEnemyStepStarted()"
   />
@@ -46,7 +47,7 @@
   }
 
   <!-- TUTORIAL MESSAGE -->
-  @if (tutorialMessageVisible && !focusService.session()) {
+  @if (settings.showTutorials && tutorialMessageVisible && !focusService.session()) {
     <div
       class="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center"
     >
@@ -72,6 +73,9 @@
     </div>
   }
 
+  @if (settings.subtitles && audio.caption()) {
+    <div class="ks-audio-caption" role="status">{{ audio.caption() }}</div>
+  }
   <!-- FOCUS MODE -->
   <app-focus-mode />
 

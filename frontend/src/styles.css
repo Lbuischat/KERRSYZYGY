@@ -16,3 +16,25 @@ app-root {
     width: 100%;
     height: 100%;
 }
+/* Runtime settings also cover DOM nodes created by the game loop. */
+.ks-hide-damage #game-world .enemy-damage-label,
+.ks-hide-enemy-health #game-world .health-container,
+.ks-hide-hints #game-world .enemy-view-range,
+.ks-hide-hints #game-world .ks-context-hint,
+.ks-hide-hints app-quickbar .ks-context-hint { display:none !important; }
+.ks-colorblind #game-world .health-bar,
+.ks-colorblind app-hud .hud-hp .hud-status-fill,
+.ks-colorblind .player-overhead-health .player-overhead-fill { background:repeating-linear-gradient(135deg,#f0a63e 0 5px,#71430c 5px 8px) !important; }
+.ks-colorblind app-hud .hud-stamina .hud-status-fill { background:repeating-linear-gradient(90deg,#76d9ff 0 8px,#245a85 8px 10px) !important; }
+.ks-reduce-flashes #game-world .player-sprite { animation:none !important; }
+.ks-reduce-flashes app-hud .hud-danger-vignette { animation:none !important; opacity:0.25 !important; }
+[data-ks-graphics=low] #game-world *,[data-ks-graphics=low] app-hud *,[data-ks-graphics=low] app-settings * { box-shadow:none !important; text-shadow:none !important; backdrop-filter:none !important; }
+[data-ks-graphics=low] #game-world .guide-dot,[data-ks-graphics=low] app-settings .binary-star,[data-ks-graphics=low] app-hud .hud-danger-vignette { animation:none !important; }
+[data-ks-graphics=medium] #game-world *,[data-ks-graphics=medium] app-hud * { backdrop-filter:none !important; }
+app-hud > div { zoom:var(--ks-ui-scale,1); }
+.ks-audio-caption { position:fixed; bottom:105px; left:50%; transform:translateX(-50%); z-index:300; padding:6px 14px; background:#161322e8; color:white; border-radius:6px; font:13px sans-serif; pointer-events:none; }
+
+#game-world .ks-motion-blur .player-sprite { filter:blur(.7px); }
+.ks-reduce-flashes #game-world .guide-dot { animation:none !important; }
+
+.ks-hide-tutorials app-quickbar .quickbar-tip { display:none !important; }

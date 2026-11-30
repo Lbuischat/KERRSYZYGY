@@ -1,3 +1,5 @@
+import { FocusSessionService } from '../../../services/tasks/focus-session';
+import { GameSettingsService } from '../settings/settings.service';
 import { ItemEffectsRuntimeService, type ItemEffectsPlayerBridge } from '../../../services/Inventory/item-effects-runtime.service';
 import { inject } from '@angular/core';
 
@@ -30,6 +32,13 @@ import { BuffService } from '../../../services/Inventory/Buff/buff.service';
   styleUrl: './player.css'
 })
 export class Player implements OnDestroy {
+  private readonly focusSession = inject(FocusSessionService);
+  private readonly settings = inject(GameSettingsService);
+  private wasBlurred=false;
+  private walkTarget: {x:number;y:number} | null = null;
+  public walkTo(x:number,y:number):void { this.walkTarget={x:Math.max(0,Math.min(2500,x-this.PLAYER_SIZE/2)),y:Math.max(0,Math.min(2500,y-this.PLAYER_SIZE/2))}; }
+  public stopWalking():void { this.walkTarget=null; }
+  public canRestorePosition(x:number,y:number):boolean { return this.canMoveTo(x,y); }
   private readonly itemEffectsRuntime = inject(ItemEffectsRuntimeService); // SHOP_PLAYER_RUNTIME_V1
 
 
@@ -396,10 +405,14 @@ export class Player implements OnDestroy {
   private handleKeyDown = (
     event: KeyboardEvent
   ): void => {
+    if (this.focusSession.active) return;
+    if (event.target instanceof HTMLElement && (event.target.matches('input,textarea,select') || event.target.isContentEditable)) return;
+    if (document.querySelector('.aster-fountain-overlay')) return;
     const key = event.key.toLowerCase();
+    if (event.target instanceof HTMLButtonElement && (key === ' ' || key === 'enter')) return;
 
     // F — Esquiva
-    if (key === 'f') {
+    if (key === 'f' || (this.settings.reducedKeybinds && key === ' ')) {
       event.preventDefault();
 
       if (!event.repeat) {
@@ -422,7 +435,7 @@ export class Player implements OnDestroy {
     }
 
     // E — Interação com arbustos
-    if (key === 'e') {
+    if (key === 'e' || (this.settings.reducedKeybinds && key === 'enter')) {
       event.preventDefault();
 
       if (event.repeat) {
@@ -446,6 +459,7 @@ export class Player implements OnDestroy {
       key === 'shift'
     ) {
       event.preventDefault();
+      this.walkTarget = null;
       this.keys.add(key);
     }
   };
@@ -476,6 +490,7 @@ export class Player implements OnDestroy {
 
       console.log('PLAYER EMITTING ATTACK');
 
+      this.audioService.playSfx('player.attack');
       this.attack.emit();
 
       this.holdTimer = setTimeout(() => {
@@ -597,6 +612,7 @@ export class Player implements OnDestroy {
       this.itemEffectsRuntime.tickPlayer(this as unknown as ItemEffectsPlayerBridge, deltaTime);
       this.updateLevelStats();
 
+      if (this.focusSession.active) { this.keys.clear(); this.walkTarget=null; }
       let horizontal = 0;
       let vertical = 0;
 
@@ -628,8 +644,15 @@ export class Player implements OnDestroy {
         horizontal += 1;
       }
 
+      if (this.walkTarget && (!this.settings.clickToWalk || this.isDashing || this.health <= 0 || document.querySelector('.aster-fountain-overlay'))) this.walkTarget=null;
+      if (this.walkTarget && horizontal === 0 && vertical === 0) {
+        const dx=this.walkTarget.x-this.playerX,dy=this.walkTarget.y-this.playerY;
+        const distance=Math.hypot(dx,dy);
+        if(distance<=Math.max(4,this.speed)) this.walkTarget=null;
+        else { horizontal=dx/distance; vertical=dy/distance; }
+      }
       // Normaliza o movimento diagonal.
-      if (horizontal !== 0 && vertical !== 0) {
+      if (!this.walkTarget && horizontal !== 0 && vertical !== 0) {
         horizontal *= 0.7071;
         vertical *= 0.7071;
       }
@@ -713,6 +736,7 @@ export class Player implements OnDestroy {
         // MOVIMENTAÇÃO NORMAL + COLISÃO
         // ====================================
 
+        const beforeX=this.playerX, beforeY=this.playerY;
         const nextX =
           this.playerX + horizontal * currentSpeed;
 
@@ -726,6 +750,7 @@ export class Player implements OnDestroy {
         if (this.canMoveTo(this.playerX, nextY)) {
           this.playerY = nextY;
         }
+        if(this.walkTarget && this.playerX===beforeX && this.playerY===beforeY) this.walkTarget=null;
       }
 
       // ======================================
@@ -765,6 +790,8 @@ export class Player implements OnDestroy {
       const riverDistance = this.getDistanceToRiver();
       this.audioService.updateRiverVolume(riverDistance);
 
+      const blur=this.isDashing && this.settings.motionBlur && this.settings.graphicsQuality!=='low' && !this.settings.reduceFlashes;
+      if(blur!==this.wasBlurred){this.wasBlurred=blur; document.getElementById('player-character')?.classList.toggle('ks-motion-blur',blur);}
       // Atualiza o personagem e as barras.
       this.updatePlayerPosition();
 
@@ -789,6 +816,8 @@ export class Player implements OnDestroy {
       return;
     }
 
+    this.audioService.playSfx('player.hurt');
+    if (!this.settings.reduceFlashes && this.settings.graphicsQuality !== 'low') {
     player.classList.add('player-hit');
 
     setTimeout(() => {
@@ -801,7 +830,8 @@ export class Player implements OnDestroy {
       player.style.backgroundColor = 'red';
     }, 80);
 
-    player.animate(
+    }
+    if (this.settings.screenShake && this.settings.graphicsQuality !== 'low') document.getElementById('game-world')?.animate(
       [
         { transform: 'translate(0px, 0px)' },
         { transform: 'translate(-4px, 0px)' },
@@ -978,7 +1008,7 @@ export class Player implements OnDestroy {
       document.getElementById('player-character');
 
     if (playerCharacter) {
-      playerCharacter.style.backgroundColor = color;
+      playerCharacter.style.backgroundColor = this.settings.reduceFlashes && color === 'white' ? 'transparent' : color;
     }
   }
 
@@ -1008,6 +1038,7 @@ export class Player implements OnDestroy {
 
   ngOnDestroy(): void {
     this.buffSubscription?.unsubscribe();
+    this.audioService.stopRiver();
 
     if (!isPlatformBrowser(this.platformId)) {
       return;

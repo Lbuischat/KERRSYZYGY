@@ -1,3 +1,6 @@
+import { inject } from '@angular/core';
+import { GameSettingsService } from '../settings/settings.service';
+import { AudioService } from '../../../services/audio/audio.service';
 import {
   AfterViewInit,
   Component,
@@ -17,6 +20,8 @@ import {
 })
 export class Enemy implements OnInit, AfterViewInit, OnDestroy {
   // Identificador de depuração, presente na main.
+  private readonly settings = inject(GameSettingsService);
+  private readonly audio = inject(AudioService);
   private static nextId = 1;
   private readonly id = Enemy.nextId++;
 
@@ -74,7 +79,7 @@ export class Enemy implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get movementSpeed(): number {
-    return this.elite ? 85 : this.speed;
+    return (this.elite ? 85 : this.speed) * (this.training ? 1 : Math.sqrt(this.settings.difficultyMultiplier));
   }
 
   get touchDamage(): number {
@@ -167,7 +172,7 @@ export class Enemy implements OnInit, AfterViewInit, OnDestroy {
 
     const sprite = root.querySelector<HTMLElement>('.enemy-sprite');
 
-    sprite?.animate(
+    if (!this.settings.reduceFlashes && this.settings.graphicsQuality !== 'low') sprite?.animate(
       [
         { filter: 'brightness(2)', transform: 'translateX(-3px)' },
         { filter: 'brightness(1)', transform: 'translateX(3px)' },
@@ -178,6 +183,7 @@ export class Enemy implements OnInit, AfterViewInit, OnDestroy {
 
     // Estilos inline preservados da branch Marcos para garantir
     // a aparência do elemento criado dinamicamente.
+    if (!this.settings.showDamageNumbers) return;
     const label = document.createElement('span');
     label.className = 'enemy-damage-label';
     label.textContent = `-${damage}`;
@@ -210,12 +216,14 @@ export class Enemy implements OnInit, AfterViewInit, OnDestroy {
     if (this.isDead) return;
 
     this.isDead = true;
+    this.audio.playSfx('enemy.death');
     this.isPlayerInView = false;
     this.burstCharging = false;
 
     const root = this.enemyRef?.nativeElement;
     if (!root) return;
 
+    if (this.settings.graphicsQuality === 'low' || this.settings.reduceFlashes) { root.style.display = 'none'; return; }
     const animation = root.animate(
       [
         { opacity: 1, transform: 'scale(1)' },

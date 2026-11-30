@@ -38,6 +38,8 @@
                 Sound
             } @else if (activeSection === 'accessibility') {
                 Accessibility
+            } @else {
+                Graphics
             }
         </h1>
     </header>
@@ -193,7 +195,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Difficulty</h2>
-                    <p>Adjust the overall challenge level.</p>
+                    <p>Enemy damage and movement speed. Level 1 keeps original balance; level 10 is harder.</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -202,7 +204,7 @@
                         @for (star of [1, 2, 3, 4, 5]; track star) {
                             <span
                                 class="slider-star"
-                                [class.lit]="star * 2 <= settings.difficulty"
+                                [class.lit]="star <= (settings.difficulty + 1) / 2"
                             ></span>
                         }
                     </div>
@@ -266,39 +268,16 @@
             </div>
 
 
-            <!-- AUTO EQUIP -->
             <div class="setting-row">
-                <div class="setting-info">
-                    <h2>Auto Equip</h2>
-                    <p>Automatically equip newly acquired gear.</p>
-                </div>
-
-                <button
-                    type="button"
-                    class="binary-toggle"
-                    [class.on]="settings.autoEquip"
-                    [attr.aria-pressed]="settings.autoEquip"
-                    aria-label="Toggle Auto Equip"
-                    (click)="settings.toggleAutoEquip()"
-                >
-                    <span class="binary-star binary-star-left">
-                        <span class="binary-star-trail"></span>
-                        <span class="binary-star-core"></span>
-                    </span>
-
-                    <span class="binary-star binary-star-right">
-                        <span class="binary-star-trail"></span>
-                        <span class="binary-star-core"></span>
-                    </span>
-                </button>
+                <div class="setting-info"><h2>Auto Equip</h2><p>Available when wearable equipment is implemented.</p></div>
+                <span class="settings-unavailable">Coming later</span>
             </div>
-
 
             <!-- AUTO SAVE -->
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Auto Save</h2>
-                    <p>Automatically save your progress.</p>
+                    <p>Automatically save your outdoor position. Items, XP and quests always save.</p>
                 </div>
 
                 <button
@@ -321,6 +300,7 @@
                 </button>
             </div>
 
+            <div class="setting-row"><div class="setting-info"><h2>Save position now</h2><p aria-live="polite">{{ saveMessage || 'Save your last safe outdoor position.' }}</p></div><button class="settings-action" type="button" (click)="saveNow()">Save</button></div>
         </section>
 
 
@@ -528,7 +508,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Subtitles</h2>
-                    <p>Display subtitles for spoken dialogue and sounds.</p>
+                    <p>Display captions for important sound events.</p>
                 </div>
 
                 <button
@@ -673,7 +653,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Screen Shake</h2>
-                    <p>Enable or disable camera shake during gameplay.</p>
+                    <p>Shake the world when hit (disabled on Low graphics).</p>
                 </div>
 
                 <button
@@ -718,7 +698,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Motion Blur</h2>
-                    <p>Enable or disable motion blur effects.</p>
+                    <p>Adds a subtle blur during dash, except on Low graphics.</p>
                 </div>
 
                 <button
@@ -763,7 +743,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Color Blind Mode</h2>
-                    <p>Adjust visual elements to improve color distinction.</p>
+                    <p>Adds contrasting patterns to health and stamina bars.</p>
                 </div>
 
                 <button
@@ -808,7 +788,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>UI Scale</h2>
-                    <p>Adjust the size of interface elements.</p>
+                    <p>HUD size: 85%, 100% or 115%.</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -817,7 +797,7 @@
                         @for (star of [1, 2, 3, 4, 5]; track star) {
                             <span
                                 class="slider-star"
-                                [class.lit]="star <= ((settings.uiScale + 1) * 5 / 3)"
+                                [class.lit]="star <= (settings.uiScale + 1) * 5 / 3"
                             ></span>
                         }
                     </div>
@@ -840,7 +820,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Auto Pickup</h2>
-                    <p>Automatically pick up nearby items.</p>
+                    <p>Automatically collect nearby berries.</p>
                 </div>
 
                 <button
@@ -885,7 +865,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Reduced Keybinds</h2>
-                    <p>Reduce the number of required controls.</p>
+                    <p>Adds Space to dodge and Enter to interact; original keys still work.</p>
                 </div>
 
                 <button
@@ -930,7 +910,7 @@
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>Click to Walk</h2>
-                    <p>Move your character by clicking on the ground.</p>
+                    <p>Left-click to walk; Ctrl + left-click attacks. Right-click shoots.</p>
                 </div>
 
                 <button
@@ -971,6 +951,18 @@
             </div>
 
         </section>
+        } @else if (activeSection === 'graphics') {
+        <section class="settings-section">
+          <div class="setting-row"><div class="setting-info"><h2>Graphics Quality</h2><p>Adjust visual effects for your computer.</p></div></div>
+          <div class="quality-options">
+            @for (quality of ['low','medium','high']; track quality) {
+              <button type="button" class="settings-action" [class.selected]="settings.graphicsQuality === quality" [attr.aria-pressed]="settings.graphicsQuality === quality" (click)="settings.setGraphicsQuality($any(quality))">{{ quality === 'low' ? 'Low · Performance' : quality === 'medium' ? 'Medium · Balanced' : 'High · Visual quality' }}</button>
+            }
+          </div>
+          <p>Low reduces decorative animations, shadows and blur. Medium reduces blur. High preserves the original effects.</p>
+          <button type="button" class="settings-action" (click)="settings.resetDefaults()">Restore defaults</button>
+        </section>
+
         }
 
     </main>
@@ -982,7 +974,7 @@
         <button
             type="button"
             [class.active]="activeSection === 'gameplay'"
-            (click)="activeSection = 'gameplay'"
+            (click)="selectSection('gameplay')"
         >
             Gameplay
         </button>
@@ -990,7 +982,7 @@
         <button
             type="button"
             [class.active]="activeSection === 'sound'"
-            (click)="activeSection = 'sound'"
+            (click)="selectSection('sound')"
         >
             Sound
         </button>
@@ -998,11 +990,12 @@
         <button
             type="button"
             [class.active]="activeSection === 'accessibility'"
-            (click)="activeSection = 'accessibility'"
+            (click)="selectSection('accessibility')"
         >
             Accessibility
         </button>
 
+        <button type="button" [class.active]="activeSection === 'graphics'" (click)="selectSection('graphics')">Graphics</button>
     </nav>
 
 </div>
