@@ -119,7 +119,7 @@ export class VillageRuntime {
       Object.assign(label.style, { position: 'absolute', left: `${b.x + b.w / 2}px`, top: `${b.y - 13}px`, transform: 'translate(-50%, -50%)', padding: '3px 7px', font: 'bold 10px monospace', whiteSpace: 'nowrap', color: '#e5d5b4', background: '#393346', border: '1px solid #82728b', zIndex: '2' });
       fragment.appendChild(label);
     }
-    for (const data of RESIDENTS) {
+    for (const data of RESIDENTS.filter(r=>r.id!=='orion')) {
       const node = doc.createElement('div');
       const sprite = doc.createElement('div');
       const indicator = doc.createElement('div'); indicator.classList.add('ks-context-hint');
@@ -185,6 +185,7 @@ export class VillageRuntime {
 
   update(dt: number, px: number, py: number, marketPreferred = false): void {
     if (!this.layer) return;
+    this.guild.updateVisitors(dt,px,py,this.layer);
     if (this.guild.active) {this.guild.update(dt,px,py);return;}
     this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
@@ -266,7 +267,7 @@ export class VillageRuntime {
   }
 
   interactionDistance(px: number, py: number): number {
-    let best = Infinity;
+    let best = this.guild.visitorDistance(px,py);
     for (const actor of this.actors) {
       const distance = Math.hypot(px-actor.x, py-actor.y);
       if (distance <= TALK_RADIUS) best = Math.min(best, distance);
@@ -280,6 +281,7 @@ export class VillageRuntime {
       const d = Math.hypot(px-a.x, py-a.y);
       if (d <= best) { best = d; nearest = a; }
     }
+    if(this.guild.visitorDistance(px,py)<(nearest?best:Infinity)&&this.guild.interactVisitor(px,py)){this.closeDialogue();return true;}
     if (!nearest || !this.dialogue || !this.dialogueName || !this.dialogueText) return false;
     this.speaker = nearest; nearest.engaged = true; nearest.indicator.style.display = 'none';
     this.dialogueName.textContent = `${nearest.data.name} · ${nearest.data.role}`;
@@ -312,7 +314,7 @@ export class VillageRuntime {
     }
   }
   destroy(): void {
-    this.leaveGuild();this.hideWelcome();this.welcome?.remove();this.welcome=null;this.welcomeSubtitle=null;this.doorHint=null;
+    this.leaveGuild();this.guild.destroyVisitors();this.hideWelcome();this.welcome?.remove();this.welcome=null;this.welcomeSubtitle=null;this.doorHint=null;
     this.closeDialogue();
     this.layer?.replaceChildren(); this.layer=null; this.actors=[];this.eastLife=[];
     this.dialogue=null; this.dialogueName=null; this.dialogueText=null; this.lastValid=null;

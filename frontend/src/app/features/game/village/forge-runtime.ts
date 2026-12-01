@@ -1,4 +1,4 @@
-import type { InventoryItem } from '../hud/inventory/inventory-item.model';
+import { type InventoryItem, makeGearItem, gearFor } from '../hud/inventory/inventory-item.model';
 import type { Point } from './village-npcs';
 
 export const CAVE_ROOM = { x: 0, y: 0, w: 2560, h: 2560 } as const;
@@ -14,15 +14,14 @@ const item = (id: string, name: string, description: string, icon: string, categ
 const icon = (name: string) => `/assets/items/shop-icons/${name}.png`;
 const pickaxeIcon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><path d="M5 27L22 10L26 14L9 31Z" fill="#a47852" stroke="#382a35"/><path d="M5 4H19L28 13V25L23 16L17 10Z" fill="#a9a5c0" stroke="#40384f"/><path d="M7 4H19L23 8H13Z" fill="#dfd6ec"/></svg>');
 const gearIcon = (art:string) => 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">'+art+'</svg>');
-const swordIcon=gearIcon('<path d="M6 22L23 5L29 3L27 10L10 26Z" fill="#b8bed1" stroke="#3a354a"/><path d="M10 22L26 6" stroke="#f4e8ff" stroke-width="2"/><path d="M5 18L15 28" stroke="#bf91dc" stroke-width="4"/><path d="M10 23L3 30" stroke="#997653" stroke-width="4"/>');
-const catalystIcon=gearIcon('<path d="M7 29L21 15" stroke="#584263" stroke-width="6"/><path d="M7 28L21 14" stroke="#c3a177" stroke-width="2"/><path d="M22 2L29 12L22 21L15 12Z" fill="#9573c9" stroke="#3c2b55"/><path d="M22 2L22 13L15 12Z" fill="#e0cbff"/>');
 export const FORGE_ITEMS = {
   pickaxe: item('pickaxe','Picareta de Brann','Ferramenta para extrair minério na Caverna de Órion.',pickaxeIcon,'items'),
   iron: item('iron','Minério de Órion','Minério bruto para a primeira forja.',icon('iron-shard')),
   wood: item('wood','Madeira de Aster','Madeira recolhida de troncos caídos em Aster.',icon('reinforced-fiber')),
   crystal: item('crystal','Fragmento de Órion','Cristal energético encontrado na caverna.',icon('crystal-dust')),
-  sword: item('sword','Espada de Aster','Equipamento inicial: +5 dano corpo a corpo enquanto estiver no inventário.',swordIcon,'weapons'),
-  catalyst: item('catalyst','Catalisador de Centelha','Equipamento inicial: +5 dano nos disparos enquanto estiver no inventário.',catalystIcon,'weapons')
+  sword: makeGearItem('forge-sword'),
+  catalyst: makeGearItem('forge-catalyst'),
+  armor: makeGearItem('forge-apprentice-armor')
 };
 const deepIron = {...item('astral-steel','Aço astral bruto','Recurso das veias profundas de Órion.',icon('advanced-material')),rarity:'uncommon' as const};
 const ancient = {...item('ancient-crystal','Cristal antigo','Material raro das galerias profundas.',icon('crystal-dust')),rarity:'rare' as const};
@@ -34,9 +33,26 @@ const NODES = [
   {id:'ancient-a',x:2300,y:900,item:ancient}, {id:'ancient-b',x:2380,y:980,item:ancient},
   {id:'singularity-a',x:250,y:260,item:singularity}, {id:'singularity-b',x:340,y:330,item:singularity}
 ] as const;
+// Ponto acessível no caminho ao sul da bancada (x:334–458, y:652–860).
+const TRADE = {x:396,y:890};
+type TradeEntry={item:InventoryItem;price:number;level:number;recipe?:[InventoryItem,number][]};
+const TRADE_ITEMS:TradeEntry[]=[
+ {item:FORGE_ITEMS.sword,price:120,level:1},
+ {item:FORGE_ITEMS.catalyst,price:120,level:1},
+ {item:FORGE_ITEMS.armor,price:150,level:1},
+ {item:makeGearItem('forge-first-light'),price:180,level:1,recipe:[[FORGE_ITEMS.iron,1],[FORGE_ITEMS.crystal,1]]},
+ {item:makeGearItem('forge-comet-blade'),price:260,level:3,recipe:[[FORGE_ITEMS.iron,2],[FORGE_ITEMS.wood,1],[deepIron,1]]},
+ {item:makeGearItem('forge-astral-bow'),price:280,level:3,recipe:[[FORGE_ITEMS.wood,2],[deepIron,1]]},
+ {item:makeGearItem('forge-orion-blade'),price:460,level:5,recipe:[[deepIron,1],[ancient,1],[FORGE_ITEMS.iron,2]]},
+ {item:makeGearItem('forge-quasar-staff'),price:500,level:5,recipe:[[ancient,1],[FORGE_ITEMS.wood,1],[FORGE_ITEMS.crystal,1]]},
+ {item:makeGearItem('forge-astral-armor'),price:420,level:5,recipe:[[deepIron,1],[ancient,1]]},
+ {item:FORGE_ITEMS.iron,price:30,level:1}, {item:FORGE_ITEMS.wood,price:20,level:1}, {item:FORGE_ITEMS.crystal,price:60,level:1},
+ {item:deepIron,price:100,level:3}, {item:ancient,price:150,level:5}
+];
 interface Wallet {
   key():string; count(id:string):number; grant(item:InventoryItem, amount:number):void;
   remove(id:string,amount:number):boolean; reward():void; pickup():void; low():boolean; level():number;
+  balance():number; spend(amount:number):boolean; refund(amount:number):void;
 }
 interface QuestState { stage:0|1|2|3; guardian:boolean; mined:string[]; wood:string[]; }
 const fresh = ():QuestState => ({stage:0,guardian:false,mined:[],wood:[]});
@@ -57,6 +73,76 @@ export class ForgeRuntime {
   private hits=new Map<string,number>(); private lastMine=0;
   private drops=new Set<HTMLElement>();
   private caveLevel=-1;
+  private tradeWorld:HTMLElement|null=null;
+  private tradePanel:HTMLDivElement|null=null;
+  private tradeHint:HTMLDivElement|null=null;
+  private tradeKey='';
+  get trading():boolean{return this.tradePanel!==null;}
+  prefersTrade(x:number,y:number,npcDistance:number):boolean {
+    const d=distance(x,y,TRADE);return !this.active && d<=48 && d<npcDistance;
+  }
+  interactTrade(x:number,y:number,npcDistance:number):boolean {
+    if(this.trading)return true;
+    if(!this.prefersTrade(x,y,npcDistance)||!this.tradeWorld)return false;
+    this.sync();
+    if(this.state.stage!==3){this.flash('Conclua O Despertar da Forja para liberar o comércio de Brann.');return true;}
+    this.openTrade();return true;
+  }
+  private tradeAction(entry:TradeEntry,craft:boolean):string {
+    this.sync();
+    if(this.state.stage!==3||this.tradeKey!==this.key)return 'Comércio indisponível nesta conta.';
+    if(this.wallet.level()<entry.level)return `Requer nível ${entry.level}.`;
+    if(gearFor(entry.item.id)&&this.count(entry.item)>0)return 'Você já possui este equipamento.';
+    if(craft){
+      if(!entry.recipe||entry.recipe.some(([i,n])=>this.count(i)<n))return 'Materiais insuficientes.';
+      const spent:[InventoryItem,number][]=[];
+      for(const [i,n] of entry.recipe){if(!this.wallet.remove(i.id,n)){for(const [j,m] of spent)this.wallet.grant(j,m);return 'Materiais insuficientes.';}spent.push([i,n]);}
+      try{this.wallet.grant(entry.item,1);}catch{for(const [i,n] of spent)this.wallet.grant(i,n);return 'Não foi possível fabricar.';}
+    }else{
+      if(!this.wallet.spend(entry.price))return 'Créditos insuficientes.';
+      try{this.wallet.grant(entry.item,1);}catch{this.wallet.refund(entry.price);return 'Não foi possível comprar.';}
+    }
+    this.wallet.pickup();return `${craft?'Fabricado':'Comprado'}: ${entry.item.name}.`;
+  }
+  private openTrade():void {
+    if(!this.tradeWorld || this.tradePanel)return;
+    const doc=this.tradeWorld.ownerDocument;
+    const overlay=doc.createElement('div');overlay.className='aster-fountain-overlay forge-trade-overlay';
+    style(overlay,{position:'absolute',inset:'0',zIndex:'99999',display:'grid',placeItems:'center',padding:'16px',background:'rgba(10,8,21,.84)',pointerEvents:'auto'});
+    const card=doc.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label','Forja de Brann');
+    style(card,{boxSizing:'border-box',width:'min(760px,100%)',maxHeight:'88vh',overflow:'auto',padding:'20px',background:'#211c30',color:'#eee4fa',border:'1px solid #a797c9',borderRadius:'12px',font:'14px system-ui'});
+    const header=doc.createElement('div');style(header,{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px'});
+    const title=doc.createElement('h2');title.textContent='✦ Forja de Brann';style(title,{font:'bold 24px Georgia,serif',color:'#e7cb91',margin:'0'});
+    const btn=(text:string,action:()=>void)=>{const b=doc.createElement('button');b.type='button';b.textContent=text;style(b,{padding:'8px 11px',background:'#45365e',color:'#f4e9ff',border:'1px solid #806ba4',borderRadius:'6px',cursor:'pointer'});b.onclick=action;return b;};
+    const close=btn('Fechar ×',()=>this.closeTrade());header.append(title,close);card.append(header);
+    const intro=doc.createElement('p');intro.textContent='Uma boa lâmina nasce da paciência. Escolha um equipamento ou traga os materiais da caverna.';style(intro,{color:'#bfb0d0',margin:'10px 0'});card.append(intro);
+    const balance=doc.createElement('p');style(balance,{color:'#e9ca8e',fontWeight:'bold'});card.append(balance);
+    const tabs=doc.createElement('div');style(tabs,{display:'flex',gap:'8px',marginBottom:'12px'});card.append(tabs);
+    const status=doc.createElement('p');status.setAttribute('role','status');style(status,{minHeight:'20px',color:'#c9e7ad'});card.append(status);
+    const list=doc.createElement('div');style(list,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(235px,1fr))',gap:'9px'});card.append(list);
+    let craft=false;
+    const render=()=>{
+      balance.textContent=`◈ ${this.wallet.balance()} créditos · Nível ${this.wallet.level()}`;list.replaceChildren();
+      for(const entry of TRADE_ITEMS){
+        if(craft&&!entry.recipe)continue;
+        const tile=doc.createElement('article');style(tile,{display:'grid',gap:'6px',padding:'10px',border:'1px solid #564763',borderRadius:'8px',background:'#2b233a'});
+        const label=doc.createElement('div');style(label,{display:'flex',gap:'9px',alignItems:'center'});
+        const img=doc.createElement('img');img.src=entry.item.icon??'';img.alt='';style(img,{width:'38px',height:'38px',objectFit:'contain',imageRendering:'pixelated'});
+        const name=doc.createElement('strong');name.textContent=entry.item.name;label.append(img,name);tile.append(label);
+        const details=doc.createElement('small');details.textContent=entry.item.description;style(details,{color:'#cabdd8'});tile.append(details);
+        const cost=doc.createElement('small');cost.textContent=craft?entry.recipe!.map(([i,n])=>`${i.name} ${this.count(i)}/${n}`).join(' · '):`${entry.price} créditos`;style(cost,{color:'#e7cb91'});tile.append(cost);
+        const owned=!!gearFor(entry.item.id)&&this.count(entry.item)>0;
+        const locked=this.wallet.level()<entry.level;
+        const b=btn(owned?'Já possui':locked?`Nível ${entry.level}`:craft?'Fabricar':'Comprar',()=>{status.textContent=this.tradeAction(entry,craft);render();});
+        b.disabled=owned||locked||(craft?entry.recipe!.some(([i,n])=>this.count(i)<n):this.wallet.balance()<entry.price);if(b.disabled)style(b,{opacity:'.5',cursor:'not-allowed'});tile.append(b);list.append(tile);
+      }
+    };
+    tabs.append(btn('Comprar',()=>{craft=false;status.textContent='';render();}),btn('Fabricar',()=>{craft=true;status.textContent='';render();}));
+    overlay.append(card);for(const event of ['mousedown','mouseup','click','contextmenu'])overlay.addEventListener(event,e=>e.stopPropagation());overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();this.closeTrade();}});
+    this.tradePanel=overlay;this.tradeKey=this.key;this.tradeWorld.append(overlay);render();close.focus();
+  }
+  closeTrade():void{this.tradePanel?.remove();this.tradePanel=null;this.tradeKey='';}
+
   constructor(private readonly wallet:Wallet) {}
   get active():boolean{return this.inside!==null;}
   get returnPosition():Point|null{return this.outside;}
@@ -97,19 +183,19 @@ export class ForgeRuntime {
     if(!this.state.guardian||recipe.some(([i,n])=>this.count(i)<n))return `Ainda falta material! Ferro ${Math.min(3,this.count(FORGE_ITEMS.iron))}/3 · Madeira ${Math.min(2,this.count(FORGE_ITEMS.wood))}/2 · Fragmento ${Math.min(1,this.count(FORGE_ITEMS.crystal))}/1. Procure os troncos caídos da vila (E).`;
     const spent:[InventoryItem,number][]=[];
     for(const [i,n] of recipe){if(!this.wallet.remove(i.id,n)){for(const [j,m] of spent)this.wallet.grant(j,m);return 'Não encontrei todos os materiais. Confira a mochila.';}spent.push([i,n]);}
-    this.ensure(FORGE_ITEMS.sword);this.ensure(FORGE_ITEMS.catalyst);this.state.stage=3;this.save();this.wallet.reward();
-    return 'Muito bem! Espada de Aster e Catalisador de Centelha prontos. Cada um aumenta em 5 o dano do seu ataque correspondente. A primeira estrela da sua jornada acaba de nascer!';
+    this.ensure(FORGE_ITEMS.sword);this.ensure(FORGE_ITEMS.catalyst);this.ensure(FORGE_ITEMS.armor);this.state.stage=3;this.save();this.wallet.reward();
+    return 'Muito bem! Espada, catalisador e traje prontos. Equipe-os pelo inventário ou pelos atalhos 1–3. A banca da forja está aberta para compras e fabricação!';
   }
-  get meleeBonus():number{return this.count(FORGE_ITEMS.sword)>0?5:0;}
-  get rangedBonus():number{return this.count(FORGE_ITEMS.catalyst)>0?5:0;}
   mount(layer:HTMLElement,world:HTMLElement):void {
-    if(this.outsideLayer===layer)return;this.destroy();this.outsideLayer=layer;
+    if(this.outsideLayer===layer)return;this.destroy();this.outsideLayer=layer;this.tradeWorld=world;
     const doc=layer.ownerDocument;const root=doc.createElement('div');style(root,{position:'absolute',inset:'0',pointerEvents:'none'});
     const img=doc.createElement('img');img.src=ASSETS+'orion-cave.png';img.alt='Caverna de Órion';style(img,{position:'absolute',left:'2224px',top:'48px',width:'192px',height:'144px',imageRendering:'pixelated'});root.append(img);
     const label=doc.createElement('div');label.textContent='✦ Caverna de Órion';style(label,{position:'absolute',transform:'translate(-50%,-100%)',font:'bold 12px monospace',color:'#f5dfb6',background:'#30283d',padding:'4px 8px',border:'1px solid #8975a7',whiteSpace:'nowrap'});pos(label,2320,48);root.append(label);
     this.doorHint=this.makeHint(doc);pos(this.doorHint,DOOR.x,DOOR.y-18);root.append(this.doorHint);layer.append(root);this.exterior=root;
     for(const n of WOOD){const el=doc.createElement('img');el.src=gearIcon('<path d="M3 19L24 5L30 12L9 27Z" fill="#77523d" stroke="#362e35" stroke-width="2"/><ellipse cx="25" cy="9" rx="5" ry="6" fill="#d9b17a" stroke="#79553f"/><path d="M5 14L12 13L15 6L21 8L17 15L13 20Z" fill="#9991ca"/>');el.alt='Tronco caído · madeira';style(el,{position:'absolute',transform:'translate(-50%,-50%)',width:'48px',height:'48px',imageRendering:'pixelated'});pos(el,n.x,n.y);root.append(el);this.woodNodes.set(n.id,el);}
     this.woodHint=this.makeHint(doc);root.append(this.woodHint);
+    const tradeSign=doc.createElement('div');tradeSign.textContent='⚒ Forja';style(tradeSign,{position:'absolute',transform:'translate(-50%,-50%)',font:'bold 12px monospace',padding:'4px 7px',background:'#34283b',border:'1px solid #aa8d68',color:'#e7cb91',whiteSpace:'nowrap'});pos(tradeSign,TRADE.x,TRADE.y-12);root.append(tradeSign);
+    this.tradeHint=this.makeHint(doc);pos(this.tradeHint,TRADE.x,TRADE.y-31);root.append(this.tradeHint);
     this.notice=doc.createElement('div');this.notice.setAttribute('role','status');style(this.notice,{position:'absolute',left:'50%',top:'24%',transform:'translateX(-50%)',maxWidth:'80%',width:'max-content',textAlign:'center',padding:'10px 18px',border:'1px solid #a997cf',borderRadius:'8px',background:'#221c34',color:'#f4e9ff',font:'bold 13px system-ui',pointerEvents:'none',zIndex:'100',display:'none'});world.append(this.notice);
   }
   private makeHint(doc:Document):HTMLDivElement {const h=doc.createElement('div');h.className='ks-context-hint';style(h,{position:'absolute',transform:'translate(-50%,-100%)',padding:'5px 9px',background:'#242036',color:'#f4e6ff',border:'1px solid #aa9bd6',borderRadius:'5px',font:'bold 12px sans-serif',whiteSpace:'nowrap',zIndex:'6',display:'none'});return h;}
@@ -155,6 +241,8 @@ export class ForgeRuntime {
   update(dt:number,x:number,y:number,enabled=true):void {
     if(this.noticeTime>0){this.noticeTime-=dt;if(this.noticeTime<=0&&this.notice)this.notice.style.display='none';}
     this.elapsed+=dt;if(this.elapsed<0.08)return;this.elapsed=0;this.sync();
+    if(this.trading&&(!enabled||this.active||distance(x,y,TRADE)>85||this.tradeKey!==this.key))this.closeTrade();
+    if(this.tradeHint){const near=enabled&&!this.active&&!this.trading&&distance(x,y,TRADE)<=48;this.tradeHint.style.display=near?'block':'none';this.tradeHint.textContent=this.state.stage===3?'E · Comprar / Fabricar':'E · Forja de Brann';}
     if(this.doorHint){const show=!this.active&&enabled&&this.nearDoor(x,y);this.doorHint.style.display=show?'block':'none';this.doorHint.textContent=this.state.guardian?'E · Entrar na caverna':'Entrada protegida';}
     for(const n of WOOD){const el=this.woodNodes.get(n.id);if(el)el.style.display=this.state.wood.includes(n.id)?'none':'block';}if(this.woodHint){const n=enabled&&!this.active?this.nearestWood(x,y):undefined;this.woodHint.style.display=n?'block':'none';if(n){pos(this.woodHint,n.x,n.y-24);this.woodHint.textContent='E · Recolher madeira';}}if(!this.active||!this.hint)return;this.refreshGates();this.refreshNodes();const exit=distance(x,y,EXIT)<=65;const n=this.nearest(x,y);this.hint.style.display=exit||n?'block':'none';if(exit||n){const p=exit?EXIT:n!;pos(this.hint,p.x,p.y-22);this.hint.textContent=exit?'E · Sair':`E · Minerar ${n!.item.name} (${this.hits.get(n!.id)??0}/3)`;}
   }
@@ -167,5 +255,5 @@ export class ForgeRuntime {
     this.wallet.grant(n.item,1);this.state.mined.push(n.id);this.hits.delete(n.id);this.save();this.refreshNodes();this.wallet.pickup();if(this.inside)this.drop(this.inside,x,y,n.item);return 'handled';
   }
   leave():Point|null {const p=this.outside;this.inside?.remove();this.inside=null;this.hint=null;this.nodes.clear();this.gateNodes.clear();this.lastValid=null;this.hits.clear();for(const drop of this.drops)drop.remove();this.drops.clear();this.camera?.classList.remove('guild-interior','cave-interior');if(this.camera?.parentElement)this.camera.parentElement.style.background=this.oldBackground;this.camera=null;this.outside=null;if(this.notice)this.notice.style.display='none';return p;}
-  destroy():void {this.leave();this.noticeAnimation?.cancel();this.notice?.remove();this.exterior?.remove();this.notice=null;this.exterior=null;this.doorHint=null;this.woodHint=null;this.woodNodes.clear();this.outsideLayer=null;}
+  destroy():void {this.closeTrade();this.tradeWorld=null;this.tradeHint=null;this.leave();this.noticeAnimation?.cancel();this.notice?.remove();this.exterior?.remove();this.notice=null;this.exterior=null;this.doorHint=null;this.woodHint=null;this.woodNodes.clear();this.outsideLayer=null;}
 }

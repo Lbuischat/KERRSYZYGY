@@ -551,12 +551,12 @@ export class Player implements OnDestroy {
   private useSkill2(): void {
     if (
       this.isDashing ||
-      this.stamina < this.dodgeStaminaCost
+      this.stamina < this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier()
     ) {
       return;
     }
 
-    this.stamina -= this.dodgeStaminaCost;
+    this.stamina -= this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier();
 
     this.staminaHudUntil = Date.now() + 1800;
     this.publishVitals(true);
@@ -579,11 +579,11 @@ export class Player implements OnDestroy {
       return;
     }
 
-    if (this.stamina < this.dashStaminaCost) {
+    if (this.stamina < this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier()) {
       return;
     }
 
-    this.stamina -= this.dashStaminaCost;
+    this.stamina -= this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier();
 
     this.staminaHudUntil = Date.now() + 1800;
     this.publishVitals(true);
@@ -680,7 +680,7 @@ export class Player implements OnDestroy {
       if (this.sprinting) {
         this.staminaHudUntil = Date.now() + 1600;
 
-        this.stamina -= this.staminaDrain * deltaTime;
+        this.stamina -= this.staminaDrain * deltaTime * this.itemEffectsRuntime.staminaCostMultiplier();
 
         if (this.stamina <= 0) {
           this.stamina = 0;

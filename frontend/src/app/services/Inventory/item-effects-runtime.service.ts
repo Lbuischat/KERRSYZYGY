@@ -56,6 +56,15 @@ export class ItemEffectsRuntimeService {
     }
   }
 
+  // Buffs da cantina usam o mesmo relógio de duração do Player.
+  defenseBonus(): number {
+    return Math.min(8, Math.max(0, this.buffs.getTotalBuffValue('defense')));
+  }
+
+  staminaCostMultiplier(): number {
+    return 1 - Math.min(.35, Math.max(0, this.buffs.getTotalBuffValue('staminaEfficiency')));
+  }
+
   speedMultiplier(): number {
     const permanent = this.upgrades.get('speed');
     const temporary = Math.min(0.3, Math.max(0, this.buffs.getTotalBuffValue('speed')));

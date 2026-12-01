@@ -10,6 +10,7 @@ import {
 
 import { AccountSessionService } from '../account-session.service';
 import { InventoryService } from './inventory.service';
+import { canQuickbar } from '../../features/game/hud/inventory/inventory-item.model';
 
 export type QuickbarSlot = 0 | 1 | 2;
 
@@ -43,20 +44,15 @@ export class QuickbarService {
   getAssignedItem(index: QuickbarSlot) {
     const itemId = this.slots()[index];
 
-    return itemId
-      ? this.inventory.getItem(itemId)
-      : undefined;
+    const item=itemId ? this.inventory.getItem(itemId) : undefined;
+    return canQuickbar(item) ? item : undefined;
   }
 
   // Equipar um item em um dos três slots.
   assign(index: QuickbarSlot, itemId: string): boolean {
     const item = this.inventory.getItem(itemId);
 
-    if (
-      !item ||
-      !item.usable ||
-      item.quantity < 1
-    ) {
+    if (!canQuickbar(item)) {
       return false;
     }
 

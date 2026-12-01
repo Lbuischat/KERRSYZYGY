@@ -269,8 +269,29 @@
 
 
             <div class="setting-row">
-                <div class="setting-info"><h2>Auto Equip</h2><p>Available when wearable equipment is implemented.</p></div>
-                <span class="settings-unavailable">Coming later</span>
+                <div class="setting-info">
+                    <h2>Auto Equip</h2>
+                    <p>Equip newly acquired gear when it improves its slot.</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="binary-toggle"
+                    [class.on]="settings.autoEquip"
+                    [attr.aria-pressed]="settings.autoEquip"
+                    aria-label="Toggle Auto Equip"
+                    (click)="settings.toggleAutoEquip()"
+                >
+                    <span class="binary-star binary-star-left">
+                        <span class="binary-star-trail"></span>
+                        <span class="binary-star-core"></span>
+                    </span>
+
+                    <span class="binary-star binary-star-right">
+                        <span class="binary-star-trail"></span>
+                        <span class="binary-star-core"></span>
+                    </span>
+                </button>
             </div>
 
             <!-- AUTO SAVE -->

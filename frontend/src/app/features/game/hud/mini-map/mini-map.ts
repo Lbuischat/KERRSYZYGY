@@ -77,7 +77,8 @@ export class MiniMap {
   readonly landmarks = [
     {name:'Vila de Aster', x:576, y:448, symbol:'✦'},
     {name:'Fazenda Astral', x:608, y:1980, symbol:'✿'},
-    {name:'Caverna de Órion', x:2320, y:145, symbol:'◆'}
+    {name:'Caverna de Órion', x:2320, y:145, symbol:'◆'},
+    {name:'Ruínas de Lyra', x:1872, y:280, symbol:'◇'}
   ];
   readonly gates = [{y:1920,level:3},{y:1280,level:5},{y:640,level:8}];
 

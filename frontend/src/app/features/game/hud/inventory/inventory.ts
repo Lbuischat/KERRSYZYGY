@@ -5,10 +5,7 @@ import {
   HostListener
 } from '@angular/core';
 
-import {
-  InventoryItem,
-  ItemCategory
-} from './inventory-item.model';
+import { InventoryItem, ItemCategory, GearSlot, GEAR_LABELS, GEAR_SLOTS, gearFor, canQuickbar } from './inventory-item.model';
 
 import {
   InventoryService
@@ -69,6 +66,13 @@ export class Inventory {
       InventoryService
   ) { }
 
+
+  readonly equipmentSlots=GEAR_SLOTS;
+  readonly equipmentLabels=GEAR_LABELS;
+  equippedName(slot:GearSlot):string {this.inventoryService.revision();return this.inventoryService.equipment(slot)?.name??'—';}
+  isGear(item:InventoryItem):boolean{return !!gearFor(item.id);}
+  isEquipped(item:InventoryItem):boolean{this.inventoryService.revision();return this.inventoryService.isEquipped(item.id);}
+  canUse(item:InventoryItem):boolean{return canQuickbar(item);}
 
   // ==============================================================
   // GET FILTERED ITEMS
@@ -203,10 +207,9 @@ export class Inventory {
       this.selectedItem.id;
 
 
-    const success =
-      this.inventoryService.useItem(
-        itemId
-      );
+    const success = this.isGear(this.selectedItem) && this.isEquipped(this.selectedItem)
+      ? this.inventoryService.unequipItem(itemId)
+      : this.inventoryService.useItem(itemId);
 
 
     if (!success) {

@@ -232,15 +232,21 @@
           <!-- ACTIONS -->
           <!-- ----------------------------------------------------- -->
 
+          @if (isGear(selectedItem)) {
+            <p class="selected-description">{{ isEquipped(selectedItem) ? 'EQUIPADO' : 'Não equipado' }}</p>
+            @for (slot of equipmentSlots; track slot) {
+              <p class="selected-description">{{ equipmentLabels[slot] }}: {{ equippedName(slot) }}</p>
+            }
+          }
           <div class="selected-actions">
 
-            @if (selectedItem.usable) {
+            @if (canUse(selectedItem)) {
 
               <button
                 type="button"
                 (click)="useItem()"
               >
-                Use
+                {{ isGear(selectedItem) ? (isEquipped(selectedItem) ? 'Desequipar' : 'Equipar') : 'Use' }}
               </button>
 
             }

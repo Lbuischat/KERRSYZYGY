@@ -16,9 +16,7 @@ import {
   type QuickbarSlot
 } from '../../../../services/Inventory/quickbar.service';
 
-import type {
-  InventoryItem
-} from '../inventory/inventory-item.model';
+import { type InventoryItem, canQuickbar, gearFor } from '../inventory/inventory-item.model';
 
 @Component({
   selector: 'app-quickbar',
@@ -44,7 +42,7 @@ export class Quickbar implements OnDestroy {
     this.inventory.revision();
 
     return this.inventory.getItems().filter(
-      item => item.usable && item.quantity > 0
+      item => canQuickbar(item)
     );
   }
 
@@ -98,7 +96,7 @@ export class Quickbar implements OnDestroy {
     }
 
     if (this.quickbar.use(index)) {
-      this.message(item.name + ' utilizado');
+      this.message(item.name + (gearFor(item.id) ? ' equipado' : ' utilizado'));
     } else {
       this.message(
         'Não é possível usar ' + item.name + ' agora'
@@ -136,7 +134,7 @@ export class Quickbar implements OnDestroy {
     }
 
     // Não consumir itens com o inventário aberto.
-    if (document.querySelector('app-inventory')) {
+    if (document.querySelector('app-inventory, app-settings, .aster-fountain-overlay')) {
       return;
     }
 
