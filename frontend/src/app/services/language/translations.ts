@@ -1,80 +1,80 @@
-import { Language } from './language.types';
+import type { Language, ExistingLanguage } from './language.types';
+import { generatedTranslations } from './translations.generated';
 
-export const translations: Record<
-  Language,
-  {
-    title: {
-      remember: string;
+export type TranslationDictionary = {
+  title: {
+    remember: string;
+  };
+
+  login: {
+    title: string;
+    journey: string;
+    or: string;
+    email: string;
+    password: string;
+    submit: string;
+    noAccount: string;
+    createAccount: string;
+  };
+
+  start: {
+    story: {
+      beforeJourney: string;
+      worldWaiting: string;
+      continue: string;
     };
 
-    login: {
+    gender: {
+      eyebrow: string;
       title: string;
-      journey: string;
-      or: string;
-      email: string;
-      password: string;
-      submit: string;
-      noAccount: string;
-      createAccount: string;
+      description: string;
+      continue: string;
     };
 
-    start: {
-      story: {
-        beforeJourney: string;
-        worldWaiting: string;
-        continue: string;
-      };
-
-      gender: {
-        eyebrow: string;
-        title: string;
-        description: string;
-        continue: string;
-      };
-
-      username: {
-        eyebrow: string;
-        title: string;
-        description: string;
-        placeholder: string;
-        continue: string;
-      };
-
-      pronouns: {
-        eyebrow: string;
-        title: string;
-        description: string;
-        continue: string;
-      };
-
-      birthday: {
-        eyebrow: string;
-        title: string;
-        description: string;
-        month: string;
-        day: string;
-        year: string;
-        emailWishes: string;
-        continue: string;
-      };
-
-      ready: {
-        eyebrow: string;
-        title: string;
-        description: string;
-        begin: string;
-      };
+    username: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      placeholder: string;
+      continue: string;
     };
 
-    language: {
-      english: string;
-      portuguese: string;
-      spanish: string;
-      french: string;
-      german: string;
+    pronouns: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      continue: string;
     };
-  }
-> = {
+
+    birthday: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      month: string;
+      day: string;
+      year: string;
+      emailWishes: string;
+      continue: string;
+    };
+
+    ready: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      begin: string;
+    };
+  };
+
+  language: {
+    english: string;
+    portuguese: string;
+    spanish: string;
+    french: string;
+    german: string;
+  };
+};
+
+const baseTranslations: Record<ExistingLanguage, TranslationDictionary> = {
   en: {
     title: {
       remember: 'REMEMBER',
@@ -414,4 +414,9 @@ export const translations: Record<
       german: 'Deutsch',
     },
   },
+};
+
+export const translations: Record<Language, TranslationDictionary> = {
+  ...baseTranslations,
+  ...generatedTranslations,
 };
