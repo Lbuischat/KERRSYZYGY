@@ -23,6 +23,7 @@ import {
   type PlayerVitals
 } from '../../../services/game-state/game-state.service';
 import { PlayerService } from '../../../services/player.service';
+import { resolveCharacter } from '../player-info/character-catalog';
 import { BuffService } from '../../../services/Inventory/Buff/buff.service';
 
 @Component({
@@ -179,6 +180,8 @@ export class Player implements OnDestroy {
   private speed = 4;
   private sprintMultiplier = 1.5;
 
+  private motionState = '';
+  get characterId(): string { return resolveCharacter(this.playerService.p().characterName).id; }
   private moving = false;
   private sprinting = false;
 
@@ -998,6 +1001,11 @@ export class Player implements OnDestroy {
         `translate(${this.playerX}px, ${this.playerY}px)`;
     }
 
+    const motion = this.health <= 0 || this.focusSession.active ? 'idle' : this.isDashing ? 'dash' : this.sprinting ? 'run' : this.moving ? 'walk' : 'idle';
+    if (motion !== this.motionState) {
+      const sprite = document.getElementById('player-character');
+      if (sprite) { sprite.setAttribute('data-ks-motion', motion); this.motionState = motion; }
+    }
     this.publishVitals();
   }
 

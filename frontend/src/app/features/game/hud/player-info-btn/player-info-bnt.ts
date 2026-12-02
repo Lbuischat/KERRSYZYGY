@@ -1,3 +1,5 @@
+import { CharacterPortrait } from '../../player-info/character-portrait';
+import { resolveCharacter } from '../../player-info/character-catalog';
 
 import { CommonModule } from '@angular/common';
 
@@ -28,7 +30,7 @@ interface WorldPoint {
 @Component({
   selector: 'app-player-info-bnt',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CharacterPortrait],
   templateUrl: './player-info-bnt.html',
   styleUrl: './player-info-bnt.css'
 })
@@ -40,6 +42,7 @@ export class PlayerInfoBnt implements OnDestroy {
     inject(FocusSessionService);
 
   readonly playerService = inject(PlayerService);
+  get avatar() { return resolveCharacter(this.playerService.p().characterName); }
 
   // =========================================
   // VISUAL STATE

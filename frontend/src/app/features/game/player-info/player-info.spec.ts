@@ -19,3 +19,18 @@ describe('PlayerInfo', () => {
     expect(component).toBeTruthy();
   });
 });
+
+import { CHARACTERS, SPRITES, resolveCharacter } from './character-catalog';
+
+describe('Character catalog', () => {
+  it('has twenty unique playable IDs and palettes', () => {
+    expect(CHARACTERS.length).toBe(20);
+    expect(new Set(CHARACTERS.map(c => c.id)).size).toBe(20);
+    expect(CHARACTERS.every(c => !!SPRITES[c.id] && !!c.descricao && !!c.personalidade && !!c.movimento)).toBe(true);
+  });
+  it('preserves legacy save names', () => {
+    expect(resolveCharacter('Shop').id).toBe('lumi');
+    expect(resolveCharacter('Crona').id).toBe('chrona');
+    expect(resolveCharacter('Íris').id).toBe('iris');
+  });
+});

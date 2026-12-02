@@ -151,7 +151,7 @@ export class Start {
     this.etapa++;
 
     requestAnimationFrame(() => {
-      const nextSection = this.stageSections.get(this.etapa);
+      const nextSection = this.stageSections.first;
 
       nextSection?.nativeElement.scrollIntoView({
         behavior: window.matchMedia(

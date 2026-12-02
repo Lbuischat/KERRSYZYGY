@@ -1,3 +1,5 @@
+import { CharacterPortrait } from './character-portrait';
+import { resolveCharacter } from './character-catalog';
 
 import { isPlatformBrowser } from '@angular/common';
 
@@ -34,7 +36,7 @@ interface EditableProfile {
 @Component({
   selector: 'app-profile-flow-controls',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CharacterPortrait],
 
   template: `
     @if (mode === 'edit') {
@@ -46,11 +48,11 @@ interface EditableProfile {
         ✎ EDITAR INFORMAÇÕES
       </button>
 
-      <dialog #editDialog class="edit-dialog">
+      <dialog #editDialog class="edit-dialog" aria-labelledby="edit-profile-title">
         <div class="dialog-heading">
           <div>
             <span class="eyebrow">PERSONAL DOSSIER</span>
-            <h2>Editar informações</h2>
+            <h2 id="edit-profile-title">Editar informações</h2>
           </div>
 
           <button
@@ -63,6 +65,8 @@ interface EditableProfile {
           </button>
         </div>
 
+        <div class="edit-layout">
+          <aside class="edit-avatar"><app-character-portrait [personagem]="avatar"/><h3>{{ avatar.nome }}</h3><p>{{ avatar.classe }}</p></aside>
         <form
           class="edit-form"
           (ngSubmit)="saveChanges()"
@@ -158,6 +162,7 @@ interface EditableProfile {
             </button>
           </footer>
         </form>
+        </div>
       </dialog>
     }
 
@@ -354,6 +359,18 @@ interface EditableProfile {
         width: 100%;
       }
     }
+    .edit-dialog {position:fixed;inset:0;margin:auto;width:min(940px,calc(100vw - 28px));max-height:calc(100dvh - 28px);border:1px solid #b5a071;border-radius:18px;background:radial-gradient(ellipse at 0% 100%,#382653,transparent 55%),linear-gradient(150deg,#151425,#090b17);color:#f0e8ff;padding:clamp(16px,3vw,32px);}
+    .dialog-heading h2{font-family:Georgia,serif;color:#f2dfb7;font-size:clamp(23px,3vw,34px);}
+    .eyebrow,label span{color:#d9c296;}
+    .edit-layout{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2.5fr);gap:24px;align-items:start;}
+    .edit-avatar{padding:15px;text-align:center;border-right:1px solid #75618a;}
+    .edit-avatar app-character-portrait{width:100%;border-radius:50%;border:1px solid #c5a773;}
+    .edit-avatar h3{font:24px Georgia,serif;color:#f4db9e;margin:12px 0 5px;}
+    .edit-avatar p{font-size:10px;letter-spacing:.08em;color:#d3badf;}
+    input,textarea,select{border-color:#62536e;border-radius:8px;background:#1c1a2e;}
+    .outline-button,.primary-button{border-radius:7px;}
+    .primary-button{background:linear-gradient(135deg,#6546a2,#44316e);border-color:#b39ce1;}
+    @media(max-width:650px){.edit-layout{grid-template-columns:1fr;gap:12px}.edit-avatar{display:none}.edit-form{grid-template-columns:1fr}}
   `]
 })
 export class ProfileFlowControls {
@@ -368,6 +385,8 @@ export class ProfileFlowControls {
   private readonly playerService = inject(PlayerService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
+
+  get avatar() { return resolveCharacter(this.playerService.p().characterName); }
 
   draft: EditableProfile = this.readProfile();
   error = '';

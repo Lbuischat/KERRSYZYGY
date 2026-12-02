@@ -54,8 +54,7 @@
   </div>
 
   <!-- =====================================================
-       CONTINUOUS ONBOARDING
-       Completed stages remain visible.
+       ONBOARDING — uma etapa por vez.
        ===================================================== -->
 
   <div class="question-container">
@@ -68,7 +67,7 @@
          STAGE 0 — STORY
          =================================================== -->
 
-    @if (etapa >= 0) {
+    @if (etapa === 0) {
       <section
         #stageSection
         class="question-screen story-screen"
@@ -101,7 +100,7 @@
          STAGE 1 — GENDER
          =================================================== -->
 
-    @if (etapa >= 1) {
+    @if (etapa === 1) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -152,7 +151,7 @@
          STAGE 2 — USERNAME
          =================================================== -->
 
-    @if (etapa >= 2) {
+    @if (etapa === 2) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -198,7 +197,7 @@
          STAGE 3 — PRONOUNS
          =================================================== -->
 
-    @if (etapa >= 3) {
+    @if (etapa === 3) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -249,7 +248,7 @@
          STAGE 4 — BIRTHDAY
          =================================================== -->
 
-    @if (etapa >= 4) {
+    @if (etapa === 4) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -362,7 +361,7 @@
          STAGE 5 — READY
          =================================================== -->
 
-    @if (etapa >= 5) {
+    @if (etapa === 5) {
       <section
         #stageSection
         class="question-screen choice-screen"

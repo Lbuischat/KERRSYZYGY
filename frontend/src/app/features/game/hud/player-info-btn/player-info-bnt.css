@@ -627,3 +627,7 @@
     transform: none;
   }
 }
+
+/* Retrato do personagem salvo, sem alterar a posição do HUD. */
+.player-avatar{overflow:hidden;background:#191525;box-shadow:0 0 10px #0006;border:1px solid #9e88c6;}
+.player-avatar app-character-portrait{width:100%;height:100%;border-radius:50%;}

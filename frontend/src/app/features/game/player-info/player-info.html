@@ -6,14 +6,14 @@
       <!-- HEADER -->
       <header class="profile-header">
         <div class="profile-title">
-          <span class="profile-kicker">PLAYER PROFILE</span>
-          <h1>Personal Dossier</h1>
+          <span class="profile-kicker">KERRSYZYGY · PERFIL</span>
+          <h1>Dossiê do viajante</h1>
           <span class="profile-title-line"></span>
         </div>
 
         <div class="profile-status">
           <span class="status-dot"></span>
-          <span>PROFILE ACTIVE</span>
+          <span>PERFIL ATIVO</span>
         </div>
       </header>
 
@@ -25,9 +25,9 @@
 
           <div class="section-heading">
             <div>
-              <span class="section-kicker">IDENTITY</span>
-              <h2>Personal Information</h2>
-              <p>Information selected during your journey.</p>
+              <span class="section-kicker">IDENTIDADE</span>
+              <h2>Informações pessoais</h2>
+              <p>Seu registro de identidade e trajetória em Aster.</p>
             </div>
 
             <app-profile-flow-controls mode="edit" />
@@ -37,37 +37,41 @@
 
             <!-- PLAYER INFORMATION -->
             <div class="identity-data">
+              <div class="identity-hero">
+                <app-character-portrait [personagem]="savedCharacter" />
+                <div><small>✦ VIAJANTE DE ASTER</small><h3>{{ playerService.username() || 'Viajante' }}</h3><p>{{ savedCharacter.nome }} · {{ savedCharacter.classe }}</p></div>
+              </div>
 
               <div class="profile-field">
-                <span class="field-label">USERNAME</span>
+                <span class="field-label">USUÁRIO</span>
                 <strong>
                   {{ playerService.profile.username || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">GENDER</span>
+                <span class="field-label">GÊNERO</span>
                 <strong>
                   {{ playerService.profile.gender || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">PRONOUNS</span>
+                <span class="field-label">PRONOMES</span>
                 <strong>
                   {{ playerService.profile.pronouns || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">BIRTHDAY</span>
+                <span class="field-label">NASCIMENTO</span>
                 <strong>
                   {{ playerService.profile.birthday || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">LANGUAGE</span>
+                <span class="field-label">IDIOMA</span>
                 <strong>
                   {{ playerService.profile.language || 'Português' }}
                 </strong>
@@ -75,14 +79,14 @@
 
             </div>
 
-            <!-- CURRENT AVATAR -->
+            <!-- AVATAR ATUAL -->
             <aside class="profile-character-preview">
 
               <div class="character-preview-header">
-                <span class="field-label">CURRENT AVATAR</span>
+                <span class="field-label">AVATAR ATUAL</span>
 
                 <span class="character-index">
-                  {{ personagemSelecionado + 1 }}
+                  {{ savedIndex }}
                   /
                   {{ personagens.length }}
                 </span>
@@ -91,24 +95,45 @@
               <div class="character-preview-frame">
                 <div class="character-glow"></div>
 
-                @for (personagem of personagens; track personagem.id) {
-                  @if (personagemAtual.id === personagem.id) {
-                    <app-character-portrait
-                      [personagem]="personagem"
-                      style="width: min(76%, 190px); display: block"
-                    />
-                  }
-                }
-
+                <app-character-portrait [personagem]="savedCharacter" class="current-portrait" />
               </div>
 
               <div class="character-preview-info">
-                <h3>{{ personagemAtual.nome }}</h3>
-                <span>{{ personagemAtual.classe }}</span>
+                <h3>{{ savedCharacter.nome }}</h3>
+                <span>{{ savedCharacter.classe }}</span>
               </div>
 
             </aside>
 
+          </div>
+        </section>
+
+        <section class="profile-section journey-section">
+          <div class="section-heading"><div><span class="section-kicker">✦ JORNADA</span><h2>Atributos e progresso</h2><p>Atributos permanentes e equipamentos atuais, sem buffs temporários.</p></div></div>
+          <div class="journey-progress">
+            <div><span class="field-label">NÍVEL</span><strong>{{ playerService.level() }}</strong></div>
+            <div class="journey-xp"><span>Experiência · {{ playerService.xp() }} / {{ playerService.xpRequired() }} XP</span><div class="journey-track" role="progressbar" aria-label="Experiência" [attr.aria-valuenow]="playerService.xp()" [attr.aria-valuemax]="playerService.xpRequired()"><i [style.width.%]="playerService.xpProgressPercent()"></i></div></div>
+            <div><span class="field-label">CRÉDITOS</span><strong>{{ playerService.credits() }}</strong></div>
+            <div><span class="field-label">SHOP XP</span><strong>{{ playerService.shopXp() }}</strong></div>
+          </div>
+          <div class="journey-stats">
+            @for (stat of attributes; track stat.label) {
+              <div class="journey-stat"><span [style.color]="stat.color">{{ stat.symbol }}</span><div><small>{{ stat.label }}</small><strong>{{ stat.value }}</strong></div></div>
+            }
+          </div>
+          <div class="journey-columns">
+            <div><h3>Equipamentos</h3><div class="journey-equipment">
+              @for (gear of equipment; track gear.slot) {
+                <div class="gear-card" [class.gear-equipped]="!!gear.item">
+                  @if (gear.item?.icon) { <img [src]="gear.item?.icon" [alt]="gear.item?.name || gear.label" /> } @else { <span class="gear-symbol">{{ gear.symbol }}</span> }
+                  <small>{{ gear.label }}</small><strong>{{ gear.item?.name || 'Slot vazio' }}</strong>
+                  @if (gear.item) { <small class="gear-bonus">+{{ gear.bonus }} {{ gear.slot === 'melee' || gear.slot === 'ranged' ? 'dano' : 'defesa' }}</small> }
+                </div>
+              }
+            </div></div>
+            <div><h3>Histórico de aventura</h3><div class="journey-history">
+              @for (entry of history; track entry.label) { <div><span>{{ entry.label }}</span><strong>{{ entry.value }}</strong></div> }
+            </div></div>
           </div>
         </section>
 
@@ -118,8 +143,8 @@
           <div class="section-heading">
             <div>
               <span class="section-kicker">ABOUT</span>
-              <h2>About You</h2>
-              <p>Add something that represents who you are.</p>
+              <h2>Sobre você</h2>
+              <p>Conte um pouco da sua jornada.</p>
             </div>
           </div>
 
@@ -130,19 +155,19 @@
             (ngSubmit)="criarPerfil(profileForm)"
           >
 
-            <!-- BIOGRAPHY -->
+            <!-- BIOGRAFIA -->
             <div class="profile-field bio-field">
 
               <label class="field-label" for="bio">
-                BIOGRAPHY
+                BIOGRAFIA
               </label>
 
               <textarea
                 id="bio"
                 name="bio"
-                placeholder="Tell something about yourself..."
+                placeholder="Escreva sobre você..."
                 [(ngModel)]="playerService.profile.bio"
-                required
+                maxlength="500"
                 #bio="ngModel"
               ></textarea>
 
@@ -154,16 +179,17 @@
 
             </div>
 
-            <!-- CHARACTER SELECTION -->
+            <!-- PERSONAGEM SELECTION -->
             <div class="character-selector-section">
 
               <div class="character-selector-header">
 
                 <div>
                   <span class="section-kicker">
-                    REPRESENTATION
+                    REPRESENTAÇÃO
                   </span>
-                  <h2>Character</h2>
+                  <h2>Escolha seu viajante</h2>
+                  <p class="roster-intro">20 histórias, uma jornada. Escolha pela identidade, não por vantagem.</p>
                 </div>
 
                 <div class="character-controls">
@@ -172,7 +198,7 @@
                     type="button"
                     class="character-arrow"
                     (click)="personagemAnterior()"
-                    aria-label="Previous character"
+                    aria-label="Personagem anterior"
                   >
                     ←
                   </button>
@@ -181,7 +207,7 @@
                     type="button"
                     class="character-arrow"
                     (click)="proximoPersonagem()"
-                    aria-label="Next character"
+                    aria-label="Próximo personagem"
                   >
                     →
                   </button>
@@ -189,10 +215,11 @@
                 </div>
               </div>
 
-              <!-- CHARACTER DOSSIER -->
+              <div class="roster-layout">
+              <!-- PERSONAGEM DOSSIER -->
               <div class="character-dossier">
 
-                <!-- CHARACTER PORTRAIT -->
+                <!-- PERSONAGEM PORTRAIT -->
                 <div class="character-art">
                   <div class="character-glow"></div>
 
@@ -200,17 +227,17 @@
                     @if (personagemAtual.id === personagem.id) {
                       <app-character-portrait
                         [personagem]="personagem"
-                        style="width: min(85%, 330px); display: block"
+                        class="featured-portrait"
                       />
                     }
                   }
 
                 </div>
 
-                <!-- CHARACTER INFORMATION -->
+                <!-- PERSONAGEM INFORMATION -->
                 <div class="character-information">
 
-                  <span class="field-label">CHARACTER</span>
+                  <span class="field-label">PERSONAGEM</span>
 
                   <h3>{{ personagemAtual.nome }}</h3>
 
@@ -229,6 +256,10 @@
                     {{ personagemAtual.descricao }}
                   </p>
 
+                  <div class="character-details">
+                    <div><span>PERSONALIDADE</span><p>{{ personagemAtual.personalidade }}</p></div>
+                    <div><span>MOVIMENTO</span><p>{{ personagemAtual.movimento }}</p></div>
+                  </div>
                   <div class="character-tags">
                     <span>{{ personagemAtual.estilo }}</span>
                     <span>{{ personagemAtual.tema }}</span>
@@ -237,31 +268,33 @@
                 </div>
               </div>
 
-              <!-- CHARACTER NAVIGATION -->
+              <!-- PERSONAGEM NAVIGATION -->
               <div class="character-navigation">
 
-                <div class="character-dots">
+                <div class="character-roster">
 
                   @for (personagem of personagens; track personagem.id) {
                     <button
                       type="button"
-                      class="character-dot"
+                      class="character-roster-button"
                       [class.active]="personagemSelecionado === $index"
                       (click)="selecionarPersonagem($index)"
-                      [attr.aria-label]="'Select ' + personagem.nome"
-                      [attr.aria-current]="personagemSelecionado === $index ? 'true' : null"
-                    ></button>
+                      [attr.aria-label]="'Selecionar ' + personagem.nome"
+                      [attr.aria-pressed]="personagemSelecionado === $index"
+                      [style.--roster-accent]="personagem.colour"
+                    ><app-character-portrait [personagem]="personagem" /><span>{{ personagem.nome }}</span></button>
                   }
 
                 </div>
 
                 <span>
-                  CHARACTER
+                  PERSONAGEM
                   {{ personagemSelecionado + 1 }}
                   /
                   {{ personagens.length }}
                 </span>
 
+              </div>
               </div>
 
             </div>
@@ -273,7 +306,7 @@
                 class="save-profile-button"
                 type="submit"
               >
-                <span>SAVE PROFILE</span>
+                <span>SALVAR PERFIL</span>
                 <span class="button-arrow" aria-hidden="true">→</span>
               </button>
 
@@ -288,7 +321,7 @@
                   role="alert"
                 >
                   <span aria-hidden="true">!</span>
-                  Complete all required information.
+                  Preencha os campos obrigatórios.
                 </div>
               }
 
@@ -298,7 +331,7 @@
                   role="status"
                 >
                   <span aria-hidden="true">✓</span>
-                  Profile saved successfully.
+                  Perfil salvo com sucesso.
                 </div>
               }
 
@@ -308,7 +341,7 @@
                   type="button"
                   routerLink="/shop"
                 >
-                  GO TO SHOP
+                  IR À LOJA
                   <span aria-hidden="true">→</span>
                 </button>
               }
@@ -321,9 +354,9 @@
 
         <!-- FOOTER -->
         <footer class="profile-footer">
-          <span>PLAYER PROFILE</span>
+          <span>KERRSYZYGY · PERFIL</span>
           <span class="footer-separator" aria-hidden="true">//</span>
-          <span>CELESTIAL JOURNEY</span>
+          <span>JORNADA CELESTIAL</span>
         </footer>
 
       </div>

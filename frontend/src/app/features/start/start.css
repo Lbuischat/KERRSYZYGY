@@ -900,3 +900,6 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* Mantém o desenho original; somente a etapa atual é exibida. */
+.question-screen.active{animation:question-fade-in 350ms ease both;}
+@media(prefers-reduced-motion:reduce){.question-screen.active{animation:none;}}

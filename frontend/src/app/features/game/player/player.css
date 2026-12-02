@@ -239,3 +239,22 @@
   .player-sweat { animation: none !important; }
   .player-sweat { opacity: 0; }
 }
+
+/* Movimento visual por personagem, preserva o corpo de colisão de 40 px. */
+#player-character[data-ks-motion="walk"]:not(.player-danger):not(.player-exhausted):not(.player-critical) .player-sprite {
+  animation: ks-character-stride var(--ks-step-duration,.45s) steps(6,end) infinite;
+}
+#player-character[data-ks-motion="run"]:not(.player-danger):not(.player-exhausted):not(.player-critical) .player-sprite {
+  animation: ks-character-stride calc(var(--ks-step-duration,.45s) * .68) steps(6,end) infinite;
+}
+#player-character[data-ks-motion="dash"]:not(.player-danger):not(.player-critical) .player-sprite {
+  animation: none; transform: translateY(-2px) scaleY(.93);
+}
+@keyframes ks-character-stride {
+  0%,100% {transform:translate(0,0) rotate(0deg) scaleY(var(--ks-step-squash,.98));}
+  25% {transform:translate(var(--ks-step-sway,1px),var(--ks-step-lift,-2px)) rotate(var(--ks-step-tilt,2deg));}
+  50% {transform:translate(0,0) scaleY(var(--ks-step-squash,.98));}
+  75% {transform:translate(calc(-1 * var(--ks-step-sway,1px)),var(--ks-step-lift,-2px)) rotate(calc(-1 * var(--ks-step-tilt,2deg)));}
+}
+:host-context([data-ks-graphics="low"]) #player-character[data-ks-motion] .player-sprite {animation:none!important;transform:none!important;}
+@media(prefers-reduced-motion:reduce){#player-character[data-ks-motion] .player-sprite{animation:none!important;transform:none!important;}}

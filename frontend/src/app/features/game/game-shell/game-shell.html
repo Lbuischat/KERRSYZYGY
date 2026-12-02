@@ -1,6 +1,12 @@
 <div
   class="relative min-h-screen w-full"
 
+  [style.--ks-step-duration]="selectedCharacter.motion.duration + 's'"
+  [style.--ks-step-lift]="-selectedCharacter.motion.lift + 'px'"
+  [style.--ks-step-tilt]="selectedCharacter.motion.tilt + 'deg'"
+  [style.--ks-step-sway]="selectedCharacter.motion.sway + 'px'"
+  [style.--ks-step-squash]="selectedCharacter.motion.squash"
+
   [style.--sprite-skin]="spritePalette.skin"
   [style.--sprite-hair]="spritePalette.hair"
   [style.--sprite-outfit]="spritePalette.outfit"
