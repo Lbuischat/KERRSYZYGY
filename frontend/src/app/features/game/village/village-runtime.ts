@@ -1,5 +1,5 @@
 import { FARM_SOLIDS } from './farm-runtime';
-import { GuildRuntime, GUILD_DOOR, CITY_HALL_DOOR } from './guild-runtime';
+import { GuildRuntime, GUILD_DOOR, CITY_HALL_DOOR, SIRIUS_DOOR } from './guild-runtime';
 import { BUILDINGS } from './village-buildings';
 import { RESIDENTS, FARM_LAYOUT, type Point, type Resident } from './village-npcs';
 
@@ -108,6 +108,10 @@ export class VillageRuntime {
       img.width = b.w; img.height = b.h;
       Object.assign(img.style, { position: 'absolute', left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, imageRendering: 'pixelated', pointerEvents: 'none', zIndex: '1' });
       fragment.appendChild(img);
+      if(b.id==='casa-sirius'){
+        const emblem=doc.createElement('span');emblem.textContent='✦';emblem.setAttribute('aria-hidden','true');
+        Object.assign(emblem.style,{position:'absolute',left:`${b.x+b.w/2}px`,top:`${b.y+48}px`,transform:'translateX(-50%)',font:'bold 22px monospace',color:'#f7d78d',textShadow:'0 2px #24364e',pointerEvents:'none',zIndex:'2'});fragment.append(emblem);
+      }
     }
     for (const b of this.smithDecor) {
       const img=doc.createElement('img');img.src=ASSETS+b.id+'.png';img.alt='Equipamentos e materiais do ferreiro';img.draggable=false;
@@ -190,7 +194,7 @@ export class VillageRuntime {
     this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
     const atDoor=this.guild.nearDoor(px,py);
-    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const door=city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=city?'E · Entrar na prefeitura':'E · Entrar na guilda';this.doorHint.style.display=atDoor?'block':'none';}
+    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const sirius=this.guild.nearSiriusDoor(px,py);const door=sirius?SIRIUS_DOOR:city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=sirius?'E · Entrar na casa de Sirius':city?'E · Entrar na prefeitura':'E · Entrar na guilda';this.doorHint.style.display=atDoor?'block':'none';}
     this.elapsed += dt;
     const paint = this.elapsed >= RENDER_INTERVAL;
     if (paint) {
@@ -298,7 +302,8 @@ export class VillageRuntime {
   hideWelcome():void {this.welcomeTime=0;if(this.welcome)this.welcome.style.opacity='0';}
   enterGuild(camera:HTMLElement, previous:Point, size:number):Point {
     this.closeDialogue();this.hideWelcome();this.lastValid=null;
-    return this.guild.enter(camera,previous,size,this.guild.nearCityDoor(previous.x+size/2,previous.y+size/2)?'city':'guild');
+    const px=previous.x+size/2,py=previous.y+size/2;
+    return this.guild.enter(camera,previous,size,this.guild.nearSiriusDoor(px,py)?'sirius':this.guild.nearCityDoor(px,py)?'city':'guild');
   }
   leaveGuild():Point|null {this.lastValid=null;return this.guild.leave();}
   closeDialogue(): void {

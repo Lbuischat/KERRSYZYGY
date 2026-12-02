@@ -5,6 +5,7 @@ import type { InventoryItem } from '../hud/inventory/inventory-item.model';
 export const GUILD_ROOM = { x: 128, y: 128, w: 1024, h: 704 } as const;
 export const GUILD_DOOR = { x: 1072, y: 900 } as const;
 export const CITY_HALL_DOOR = { x: 1096, y: 318 } as const;
+export const SIRIUS_DOOR = { x: 364, y: 260 } as const;
 const BOOKS = [
  {title:'Crônicas do Rio Partido',body:'Os primeiros viajantes de Aster encontraram um rio que dividia os campos. Aprenderam a guardar energia para atravessá-lo. Hoje, o dash (Q) permite cruzar a água; cuide da sua stamina antes de saltar.'},
  {title:'Registro dos Ferreiros de Aster',body:'Brann aprendeu com os mestres a unir ferro, madeira e cristais. A primeira forja pede três minérios, duas madeiras dos troncos caídos e um fragmento de Órion. A picareta é entregue após aceitar a missão no mural.'},
@@ -42,6 +43,20 @@ const cityFurniture = [
   [[187,113,138,40],[37,90,120,55],[359,90,114,55],[24,172,145,8],[343,172,145,8],
    [39,213,112,33],[360,211,110,34],[50,255,91,12],[369,255,88,12],[32,285,22,22],[424,271,53,48],[164,300,5,30],[343,300,5,30],[173,86,5,91],[334,86,5,91]]
 ].map(floor=>floor.map(([x,y,w,h])=>({...local(x,y),w:w*2,h:h*2})));
+// Mesmas coordenadas e escala dos interiores existentes.
+const siriusFurniture = [[38,94,110,47],[364,94,110,47],[195,98,122,53],[50,205,100,37],[370,205,90,54]]
+  .map(([x,y,w,h])=>({...local(x,y),w:w*2,h:h*2}));
+const SIRIUS_STATION:Station={at:local(145,174),name:'Sirius · Astrônomo',lines:[
+  'Bem-vindo ao meu observatório. As estrelas têm histórias que nenhum viajante poderia inventar.',
+  'O telescópio revelará descobertas reais do universo. Uma nova observação a cada hora, por 50 créditos.',
+  'Enquanto preparo as lentes, fique à vontade para explorar a casa.'
+]};
+const TELESCOPE:Station={at:local(256,174),name:'Telescópio astral',lines:[]};
+const SKY_ARCHIVE:Station={at:local(410,164),name:'Mapas celestes',lines:[
+  'Mapas, desenhos e anotações de Sirius. Cada observação começa com uma pergunta.',
+  'O observatório será conectado ao acervo astronômico da NASA.'
+]};
+const siriusStations:readonly Station[]=[SIRIUS_STATION,TELESCOPE,SKY_ARCHIVE];
 const cityStations:readonly (readonly Station[])[]=[
  [
   {at:local(256,166),name:'Íris · Atendimento',lines:['Bem-vindo à Prefeitura de Aster! Posso orientar você sobre a vila.','Os registros ficam na sala da esquerda e os avisos na sala da direita. O prefeito atende no andar superior.','Use a escada no canto direito para subir. Não precisa marcar horário.']},
@@ -112,7 +127,7 @@ export class GuildRuntime {
   questStage?: () => number;
   acceptQuest?: () => void;
   personalQuests?: () => PersonalQuest[];
-  private mode:'guild'|'city'='guild';
+  private mode:'guild'|'city'|'sirius'='guild';
   private floor=0;
   private roomArt:HTMLDivElement|null=null;
   private furnishings:HTMLDivElement|null=null;
@@ -154,7 +169,7 @@ export class GuildRuntime {
   private panelReturnFocus:HTMLElement|null=null;
   get modalOpen():boolean{return this.panel!==null;}
   private closePanel():void {this.panel?.remove();this.panel=null;this.panelReturnFocus?.focus();this.panelReturnFocus=null;}
-  private openPanel(title:string,kind:'board'|'books'|'bar'):void {
+  private openPanel(title:string,kind:'board'|'books'|'bar'|'sirius'):void {
     if(!this.world)return;this.closeDialogue();this.closePanel();const doc=this.world.ownerDocument;
     this.panelReturnFocus=doc.activeElement instanceof HTMLElement?doc.activeElement:null;
     const overlay=doc.createElement('div');overlay.className='aster-fountain-overlay ks-guild-panel';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',title);
@@ -173,13 +188,18 @@ export class GuildRuntime {
         const stage=this.questStage?.()??0;const box=add('O Despertar da Forja · '+(['Disponível','Aceita','Em andamento','Concluída'][stage]??'Disponível'),(this.questBoard?.()??'')+'\nRecompensa: Espada de Aster, Catalisador, 50 XP, 100 créditos e 25 Shop XP.');if(stage===0)box.append(button('Aceitar missão',()=>{this.acceptQuest?.();render(false);}));};
       nav.append(button('Missões do jogo',()=>render(false)),button('Minhas missões pendentes',()=>render(true)));render(false);
     }else if(kind==='bar'){this.barMenu(body,button);}
+    else if(kind==='sirius'){
+      const info=add('Telescópio de Sirius','Uma descoberta astronômica por hora. Preço planejado: 50 créditos.');
+      const status=doc.createElement('p');status.textContent='A conexão com a NASA ainda não está disponível. Nenhum crédito será descontado.';status.style.color='#e9cf98';info.append(status);
+      const observe=button('Observar · 50 créditos',()=>{});observe.disabled=true;observe.style.opacity='.5';observe.style.cursor='not-allowed';info.append(observe);
+    }
     else{const list=doc.createElement('div');const read=doc.createElement('div');body.append(list,read);for(const book of BOOKS){list.append(button(book.title,()=>{read.replaceChildren();const h=doc.createElement('h3');h.textContent=book.title;h.style.color='#e3cfff';const p=doc.createElement('p');p.textContent=book.body;read.append(h,p);read.scrollIntoView({block:'nearest'});}));}const note=doc.createElement('p');note.textContent='Selecione um livro para abrir suas páginas.';read.append(note);}
     card.append(body);overlay.append(card);this.world.append(overlay);this.panel=overlay;close.focus();
   }
   get active(): boolean { return this.layer !== null; }
   get returnPosition(): Point | null { return this.outside; }
 
-  enter(camera: HTMLElement, previous: Point, size: number, mode:'guild'|'city'='guild'): Point {
+  enter(camera: HTMLElement, previous: Point, size: number, mode:'guild'|'city'|'sirius'='guild'): Point {
     this.leave();this.mode=mode;
     const doc = camera.ownerDocument;
     this.camera = camera; this.world = camera.parentElement;
@@ -188,7 +208,7 @@ export class GuildRuntime {
     const layer = doc.createElement('div'); layer.id = 'guild-interior-layer';
     Object.assign(layer.style, { position:'absolute', inset:'0', background:'#171525', zIndex:'4', pointerEvents:'none' });
     this.floor=0;
-    const room=doc.createElement('div');room.setAttribute('role','img');room.setAttribute('aria-label',this.mode==='city'?'Prefeitura de Aster':'Salão da Guilda de Aster');
+    const room=doc.createElement('div');room.setAttribute('role','img');room.setAttribute('aria-label',this.mode==='sirius'?'Observatório de Sirius':this.mode==='city'?'Prefeitura de Aster':'Salão da Guilda de Aster');
     Object.assign(room.style,{position:'absolute',left:`${GUILD_ROOM.x}px`,top:`${GUILD_ROOM.y}px`,width:`${GUILD_ROOM.w}px`,height:`${GUILD_ROOM.h}px`,backgroundRepeat:'no-repeat',imageRendering:'pixelated'});
     layer.append(room);this.roomArt=room;
     const fixtures=doc.createElement('div');layer.append(fixtures);this.furnishings=fixtures;this.renderFloor();
@@ -203,12 +223,13 @@ export class GuildRuntime {
   }
   private renderFloor():void {
     if(!this.roomArt||!this.furnishings)return;const city=this.mode==='city',doc=this.furnishings.ownerDocument;
-    this.roomArt.style.backgroundImage=`url(${ASSETS}${city?'prefeitura-interior':'guilda-interior'}.png)`;
+    this.roomArt.style.backgroundImage=`url(${ASSETS}${this.mode==='sirius'?'sirius-interior':city?'prefeitura-interior':'guilda-interior'}.png)`;
     this.roomArt.style.backgroundSize=city?'1024px 1408px':'1024px 704px';this.roomArt.style.backgroundPosition=`0 ${city?-704*this.floor:0}px`;
     this.furnishings.replaceChildren();
     const sprite=(id:string,x:number,y:number,filter='')=>{const node=doc.createElement('div'),p=local(x,y);Object.assign(node.style,{position:'absolute',left:`${p.x-20}px`,top:`${p.y-24}px`,width:'40px',height:'48px',backgroundImage:`url(${ASSETS}${id}.png)`,backgroundSize:'120px 192px',imageRendering:'pixelated',filter});this.furnishings!.append(node);};
     const label=(text:string,x:number,y:number)=>{const node=doc.createElement('div'),p=local(x,y);node.textContent=text;Object.assign(node.style,{position:'absolute',left:`${p.x}px`,top:`${p.y}px`,transform:'translate(-50%,-50%)',font:'bold 12px monospace',padding:'4px 8px',color:'#f0dfbc',background:'#342b42',border:'1px solid #9a85ac',whiteSpace:'nowrap'});this.furnishings!.append(node);};
-    if(!city){sprite('lyra',256,87);sprite('elara',99,247,'hue-rotate(85deg)');label('GUILDA DE ASTER',256,18);label('ARQUIVO',98,66);label('MISSÕES',427,72);label('CANTINA · E',99,256);label('SAÍDA · E',256,345);}
+    if(this.mode==='sirius'){sprite('sirius',145,174);label('OBSERVATÓRIO DE SIRIUS',256,18);label('TELESCÓPIO',256,91);label('MAPAS CELESTES',420,83);label('SAÍDA · E',256,345);}
+    else if(!city){sprite('lyra',256,87);sprite('elara',99,247,'hue-rotate(85deg)');label('GUILDA DE ASTER',256,18);label('ARQUIVO',98,66);label('MISSÕES',427,72);label('CANTINA · E',99,256);label('SAÍDA · E',256,345);}
     else if(this.floor===0){sprite('mira',256,100,'hue-rotate(30deg)');label('PREFEITURA · TÉRREO',256,18);label('RECEPÇÃO',256,94);label('REGISTROS',96,156);label('ATENDIMENTO',414,156);label('ESCADA ↑',450,265);label('SAÍDA · E',256,345);}
     else{sprite('orion',256,100);label('PREFEITURA · 2º ANDAR',256,18);label('GABINETE DE ORION',256,94);label('REUNIÕES',96,164);label('ARQUIVO',414,164);label('ESCADA ↓',450,265);}
   }
@@ -217,12 +238,13 @@ export class GuildRuntime {
     if(!this.active||this.modalOpen||!this.nearStairs(px,py))return null;this.closeDialogue();this.floor=this.floor===0?1:0;this.renderFloor();const p=local(362,295);this.lastValid={x:p.x-size/2,y:p.y-size/2};return this.lastValid;
   }
   nearCityDoor(px:number,py:number):boolean{return Math.hypot(px-CITY_HALL_DOOR.x,py-CITY_HALL_DOOR.y)<=62;}
-  nearDoor(px: number, py: number): boolean { return this.nearCityDoor(px,py)||Math.hypot(px-GUILD_DOOR.x,py-GUILD_DOOR.y) <= 62; }
+  nearSiriusDoor(px:number,py:number):boolean{return Math.hypot(px-SIRIUS_DOOR.x,py-SIRIUS_DOOR.y)<=58;}
+  nearDoor(px: number, py: number): boolean { return this.nearSiriusDoor(px,py)||this.nearCityDoor(px,py)||Math.hypot(px-GUILD_DOOR.x,py-GUILD_DOOR.y) <= 62; }
   nearExit(px: number, py: number): boolean { return !(this.mode==='city'&&this.floor===1)&&Math.hypot(px-EXIT.x,py-EXIT.y) <= 58; }
   resolve(x: number,y: number,size: number): Point {
     const clamp = (v:number,min:number,max:number) => Math.max(min,Math.min(max,v));
     const p = {x:clamp(x,GUILD_ROOM.x+bounds.left*2,GUILD_ROOM.x+bounds.right*2-size),y:clamp(y,GUILD_ROOM.y+bounds.top*2,GUILD_ROOM.y+bounds.bottom*2-size)};
-    const hits = (a:Point) => (this.mode==='city'?cityFurniture[this.floor]:furniture).some(b=>a.x < b.x+b.w && a.x+size>b.x && a.y<b.y+b.h && a.y+size>b.y);
+    const hits = (a:Point) => (this.mode==='sirius'?siriusFurniture:this.mode==='city'?cityFurniture[this.floor]:furniture).some(b=>a.x < b.x+b.w && a.x+size>b.x && a.y<b.y+b.h && a.y+size>b.y);
     const prev=this.lastValid;
     if (!hits(p)) this.lastValid=p;
     else if (prev && !hits({x:p.x,y:prev.y})) this.lastValid={x:p.x,y:prev.y};
@@ -231,7 +253,7 @@ export class GuildRuntime {
     return this.lastValid!;
   }
   private station(px:number,py:number): Station | null {
-    const all=this.mode==='city'?cityStations[this.floor]:[...stations,BAR];return [...all].sort((a,b)=>Math.hypot(px-a.at.x,py-a.at.y)-Math.hypot(px-b.at.x,py-b.at.y)).find(s=>Math.hypot(px-s.at.x,py-s.at.y)<=64)??null;
+    const all=this.mode==='sirius'?siriusStations:this.mode==='city'?cityStations[this.floor]:[...stations,BAR];return [...all].sort((a,b)=>Math.hypot(px-a.at.x,py-a.at.y)-Math.hypot(px-b.at.x,py-b.at.y)).find(s=>Math.hypot(px-s.at.x,py-s.at.y)<=64)??null;
   }
   update(dt:number,px:number,py:number):void {
     if (!this.hint) return;if(this.modalOpen){this.hint.style.display='none';return;}
@@ -247,6 +269,7 @@ export class GuildRuntime {
   }
   interact(px:number,py:number):void {
     const s=this.station(px,py); if(this.modalOpen)return;if(this.visitorDistance(px,py)<(s?Math.hypot(px-s.at.x,py-s.at.y):Infinity)&&this.interactVisitor(px,py))return;if(!s||!this.message||!this.name||!this.text)return;
+    if(s===TELESCOPE){this.openPanel('Observatório astral','sirius');return;}
     if(s===BAR){this.openPanel('Cantina da Nebulosa','bar');return;}
     if(s.name==='Quadro de missões'){this.openPanel('Mural de missões','board');return;}
     if(s.name==='Arquivo de Aster'){this.openPanel('Biblioteca de Aster','books');return;}
