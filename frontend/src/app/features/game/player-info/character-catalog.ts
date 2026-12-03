@@ -29,10 +29,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Cósmico",
     "kind": "explorer",
     "colour": "#80d9ff",
-    "skin": "#b87959",
-    "hair": "#192237",
-    "armor": "#26435e",
-    "cape": "#132d40",
+    "skin": "#e9b9a2",
+    "hair": "#dddbe5",
+    "armor": "#273d57",
+    "cape": "#203447",
     "personalidade": "Curioso, leal e teimoso.",
     "movimento": "Passos ágeis, capa oscilando",
     "aparencia": "masculina",
@@ -42,6 +42,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 2,
       "sway": 1,
       "squash": 0.98
+    },
+    "weapon": "Bússola estelar",
+    "passive": {
+      "name": "Rota desconhecida",
+      "kind": "speed",
+      "percent": 8
     }
   },
   {
@@ -54,10 +60,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Lunar",
     "kind": "oracle",
     "colour": "#bda6ff",
-    "skin": "#d9a889",
-    "hair": "#e2d9f3",
-    "armor": "#44406e",
-    "cape": "#29234f",
+    "skin": "#98634b",
+    "hair": "#332836",
+    "armor": "#25253e",
+    "cape": "#40304a",
     "personalidade": "Reservada, observadora e gentil.",
     "movimento": "Deslize lunar, quase flutuante",
     "aparencia": "feminina",
@@ -67,6 +73,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 0,
       "sway": 0.3,
       "squash": 1.0
+    },
+    "weapon": "Cetro lunar",
+    "passive": {
+      "name": "Sonhos da lua",
+      "kind": "regen",
+      "percent": 12
     }
   },
   {
@@ -79,10 +91,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Solar",
     "kind": "guardian",
     "colour": "#ffd078",
-    "skin": "#915c48",
-    "hair": "#292027",
-    "armor": "#6e453e",
-    "cape": "#4b252d",
+    "skin": "#c58b70",
+    "hair": "#a63f37",
+    "armor": "#30282e",
+    "cape": "#4b242c",
     "personalidade": "Protetor, impaciente e generoso.",
     "movimento": "Passada pesada e firme",
     "aparencia": "masculina",
@@ -92,6 +104,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 1,
       "sway": 0.5,
       "squash": 0.94
+    },
+    "weapon": "Espada solar",
+    "passive": {
+      "name": "Última luz",
+      "kind": "defense",
+      "percent": 10
     }
   },
   {
@@ -104,10 +122,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Nebulosa",
     "kind": "hunter",
     "colour": "#71e1c6",
-    "skin": "#684234",
-    "hair": "#a25568",
-    "armor": "#24505a",
-    "cape": "#15343d",
+    "skin": "#98c2c1",
+    "hair": "#d8e7eb",
+    "armor": "#203b42",
+    "cape": "#24494c",
     "personalidade": "Sarcástica, independente e atenta.",
     "movimento": "Corrida baixa, inclinada",
     "aparencia": "feminina",
@@ -117,6 +135,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 5,
       "sway": 1.5,
       "squash": 0.97
+    },
+    "weapon": "Arco nebular",
+    "passive": {
+      "name": "Trilha silenciosa",
+      "kind": "dodge",
+      "percent": 12
     }
   },
   {
@@ -129,10 +153,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Tempo",
     "kind": "chrono",
     "colour": "#f29ac8",
-    "skin": "#c28b72",
-    "hair": "#c5cede",
-    "armor": "#483b6d",
-    "cape": "#302448",
+    "skin": "#c09a8c",
+    "hair": "#c5b0bb",
+    "armor": "#353044",
+    "cape": "#61316f",
     "personalidade": "Metódica, distraída e bem-humorada.",
     "movimento": "Cadência entrecortada, como relógio",
     "aparencia": "feminina",
@@ -142,6 +166,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 3,
       "sway": 0.2,
       "squash": 0.95
+    },
+    "weapon": "Relógio arcano",
+    "passive": {
+      "name": "Segundo precioso",
+      "kind": "regen",
+      "percent": 10
     }
   },
   {
@@ -154,10 +184,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Neon",
     "kind": "android",
     "colour": "#69f0ed",
-    "skin": "#b9dce7",
-    "hair": "#476b84",
-    "armor": "#244e65",
-    "cape": "#0b293b",
+    "skin": "#f3d4d1",
+    "hair": "#e2e1ed",
+    "armor": "#252738",
+    "cape": "#38384b",
     "personalidade": "Curiosa, literal e afetuosa.",
     "movimento": "Flutuação mecânica, pulsos suaves",
     "aparencia": "feminina",
@@ -167,6 +197,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 0,
       "sway": 0.6,
       "squash": 1.0
+    },
+    "weapon": "Emissor de luz",
+    "passive": {
+      "name": "Circuito de cuidado",
+      "kind": "heal",
+      "percent": 12
     }
   },
   {
@@ -179,10 +215,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Industrial",
     "kind": "mechanic",
     "colour": "#ffb164",
-    "skin": "#b87654",
-    "hair": "#30222b",
-    "armor": "#795035",
-    "cape": "#4a3036",
+    "skin": "#c88957",
+    "hair": "#3d3031",
+    "armor": "#4a3a2d",
+    "cape": "#ce792b",
     "personalidade": "Inventivo, brincalhão e inquieto.",
     "movimento": "Passos saltitantes de oficina",
     "aparencia": "masculina",
@@ -192,6 +228,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 4,
       "sway": 1.2,
       "squash": 0.96
+    },
+    "weapon": "Chave meteórica",
+    "passive": {
+      "name": "Engenharia eficiente",
+      "kind": "dash",
+      "percent": 12
     }
   },
   {
@@ -204,10 +246,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Natureza",
     "kind": "botanist",
     "colour": "#a2e88d",
-    "skin": "#d09b76",
-    "hair": "#354a37",
-    "armor": "#3c6949",
-    "cape": "#234b42",
+    "skin": "#f0c1b7",
+    "hair": "#df829e",
+    "armor": "#3b6a53",
+    "cape": "#c5e5bd",
     "personalidade": "Paciente, corajosa e curiosa.",
     "movimento": "Passo delicado, balanço de folhas",
     "aparencia": "feminina",
@@ -217,6 +259,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 2,
       "sway": 0.8,
       "squash": 0.99
+    },
+    "weapon": "Cajado de sementes",
+    "passive": {
+      "name": "Jardim vivo",
+      "kind": "heal",
+      "percent": 15
     }
   },
   {
@@ -229,10 +277,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Eclipse",
     "kind": "shadow",
     "colour": "#a995ff",
-    "skin": "#88624e",
-    "hair": "#15182a",
-    "armor": "#302a51",
-    "cape": "#15152d",
+    "skin": "#c7a1a2",
+    "hair": "#24283e",
+    "armor": "#303247",
+    "cape": "#b9b9d3",
     "personalidade": "Discreto, irônico e fiel.",
     "movimento": "Deslize furtivo, quase sem balanço",
     "aparencia": "masculina",
@@ -242,6 +290,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 3,
       "sway": 0.2,
       "squash": 1.0
+    },
+    "weapon": "Adagas sombrias",
+    "passive": {
+      "name": "Sombra protetora",
+      "kind": "dodge",
+      "percent": 15
     }
   },
   {
@@ -254,10 +308,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Aventura",
     "kind": "captain",
     "colour": "#efca73",
-    "skin": "#7f533e",
-    "hair": "#3a2731",
-    "armor": "#385071",
-    "cape": "#5b2944",
+    "skin": "#815342",
+    "hair": "#e0c7b9",
+    "armor": "#2e3647",
+    "cape": "#7e512e",
     "personalidade": "Carismático, supersticioso e obstinado.",
     "movimento": "Marcha confiante, balanço de capitão",
     "aparencia": "masculina",
@@ -267,6 +321,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 4,
       "sway": 1.3,
       "squash": 0.96
+    },
+    "weapon": "Sabre das constelações",
+    "passive": {
+      "name": "Capitão resiliente",
+      "kind": "defense",
+      "percent": 8
     }
   },
   {
@@ -279,10 +339,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Cometas",
     "kind": "explorer",
     "colour": "#80e7d8",
-    "skin": "#b67e61",
-    "hair": "#614a36",
-    "armor": "#314d62",
-    "cape": "#223748",
+    "skin": "#e2b49f",
+    "hair": "#25354f",
+    "armor": "#283d58",
+    "cape": "#314c6e",
     "personalidade": "Impulsivo, curioso e otimista.",
     "movimento": "Saltos curtos de mensageiro",
     "aparencia": "masculina",
@@ -292,6 +352,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 5,
       "sway": 1.1,
       "squash": 0.96
+    },
+    "weapon": "Lâmina de cometa",
+    "passive": {
+      "name": "Correio celeste",
+      "kind": "speed",
+      "percent": 10
     }
   },
   {
@@ -304,10 +370,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Eclipse",
     "kind": "guardian",
     "colour": "#ec9c87",
-    "skin": "#895b47",
-    "hair": "#482c3c",
-    "armor": "#343142",
-    "cape": "#232331",
+    "skin": "#e5b2aa",
+    "hair": "#e2dce7",
+    "armor": "#392934",
+    "cape": "#5c323e",
     "personalidade": "Sério, leal e desajeitado com elogios.",
     "movimento": "Cadência lenta, impacto pesado",
     "aparencia": "masculina",
@@ -317,6 +383,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 2,
       "sway": 0.4,
       "squash": 0.92
+    },
+    "weapon": "Espada do eclipse",
+    "passive": {
+      "name": "Compaixão do eclipse",
+      "kind": "defense",
+      "percent": 12
     }
   },
   {
@@ -329,10 +401,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Quasares",
     "kind": "chrono",
     "colour": "#e7cf83",
-    "skin": "#94654e",
-    "hair": "#d6c7ab",
-    "armor": "#354763",
-    "cape": "#243041",
+    "skin": "#8b5535",
+    "hair": "#302821",
+    "armor": "#67422b",
+    "cape": "#453128",
     "personalidade": "Entusiasmado, meticuloso e esquecido.",
     "movimento": "Passos medidos, pausa entre passos",
     "aparencia": "masculina",
@@ -342,6 +414,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 1,
       "sway": 0.6,
       "squash": 0.98
+    },
+    "weapon": "Luneta de quasar",
+    "passive": {
+      "name": "Cálculo preciso",
+      "kind": "regen",
+      "percent": 15
     }
   },
   {
@@ -354,10 +432,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Marés",
     "kind": "hunter",
     "colour": "#6fbbff",
-    "skin": "#c89577",
-    "hair": "#24385a",
-    "armor": "#315773",
-    "cape": "#243347",
+    "skin": "#e4bfd6",
+    "hair": "#7771c0",
+    "armor": "#26384f",
+    "cape": "#536fbc",
     "personalidade": "Competitivo, brincalhão e cuidadoso.",
     "movimento": "Passos laterais ritmados",
     "aparencia": "masculina",
@@ -367,6 +445,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 6,
       "sway": 1.8,
       "squash": 0.97
+    },
+    "weapon": "Lâminas de maré",
+    "passive": {
+      "name": "Ritmo da maré",
+      "kind": "dodge",
+      "percent": 10
     }
   },
   {
@@ -379,10 +463,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Gravidade",
     "kind": "mechanic",
     "colour": "#eab579",
-    "skin": "#71483b",
-    "hair": "#101e27",
-    "armor": "#5a514b",
-    "cape": "#30333c",
+    "skin": "#bc987d",
+    "hair": "#e0d0c6",
+    "armor": "#2b2932",
+    "cape": "#3d3038",
     "personalidade": "Prático, calmo e afetuoso.",
     "movimento": "Passo mecânico com leve compressão",
     "aparencia": "masculina",
@@ -392,6 +476,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 2,
       "sway": 0.7,
       "squash": 0.91
+    },
+    "weapon": "Âncora gravitacional",
+    "passive": {
+      "name": "Contrapeso",
+      "kind": "defense",
+      "percent": 9
     }
   },
   {
@@ -404,10 +494,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Estrelas massivas",
     "kind": "guardian",
     "colour": "#f6cce0",
-    "skin": "#c08a71",
-    "hair": "#5b3c56",
-    "armor": "#6b526e",
-    "cape": "#3c314f",
+    "skin": "#e7bfd7",
+    "hair": "#9563c8",
+    "armor": "#3e2a59",
+    "cape": "#65417c",
     "personalidade": "Elegante, determinada e protetora.",
     "movimento": "Passada elegante, capa leve",
     "aparencia": "feminina",
@@ -417,6 +507,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 2,
       "sway": 0.5,
       "squash": 0.98
+    },
+    "weapon": "Espada da primeira luz",
+    "passive": {
+      "name": "Farol protetor",
+      "kind": "defense",
+      "percent": 11
     }
   },
   {
@@ -429,10 +525,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Singularidade",
     "kind": "shadow",
     "colour": "#c9a6ff",
-    "skin": "#806052",
-    "hair": "#211a33",
-    "armor": "#45305f",
-    "cape": "#251c3c",
+    "skin": "#c9b1b0",
+    "hair": "#1b555e",
+    "armor": "#293b43",
+    "cape": "#1b5a63",
     "personalidade": "Enigmática, espirituosa e observadora.",
     "movimento": "Deslize etéreo com inclinação",
     "aparencia": "feminina",
@@ -442,6 +538,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 4,
       "sway": 0.4,
       "squash": 1.0
+    },
+    "weapon": "Fuso do vazio",
+    "passive": {
+      "name": "Trama do vazio",
+      "kind": "regen",
+      "percent": 13
     }
   },
   {
@@ -454,10 +556,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Nebulosas",
     "kind": "botanist",
     "colour": "#c9ed9c",
-    "skin": "#a36c50",
-    "hair": "#d89a72",
-    "armor": "#4e6a56",
-    "cape": "#344d43",
+    "skin": "#b98250",
+    "hair": "#f0c394",
+    "armor": "#3c5b39",
+    "cape": "#728554",
     "personalidade": "Bem-humorada, paciente e experimental.",
     "movimento": "Passos leves e saltitantes",
     "aparencia": "feminina",
@@ -467,6 +569,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 3,
       "sway": 1.3,
       "squash": 0.98
+    },
+    "weapon": "Frasco nebular",
+    "passive": {
+      "name": "Receita lunar",
+      "kind": "heal",
+      "percent": 18
     }
   },
   {
@@ -479,10 +587,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Oceanos",
     "kind": "captain",
     "colour": "#76d8e7",
-    "skin": "#845644",
-    "hair": "#35456b",
-    "armor": "#364e68",
-    "cape": "#2a3149",
+    "skin": "#a16b58",
+    "hair": "#4d7ec0",
+    "armor": "#375d8c",
+    "cape": "#385b9d",
     "personalidade": "Livre, brincalhona e solidária.",
     "movimento": "Balanço de marinheira",
     "aparencia": "feminina",
@@ -492,6 +600,12 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 6,
       "sway": 1.6,
       "squash": 0.99
+    },
+    "weapon": "Tridente das marés",
+    "passive": {
+      "name": "Corrente marítima",
+      "kind": "dash",
+      "percent": 15
     }
   },
   {
@@ -504,10 +618,10 @@ export const CHARACTERS: Personagem[] = [
     "tema": "Pulsares",
     "kind": "oracle",
     "colour": "#f2b9a2",
-    "skin": "#d8a887",
-    "hair": "#98586d",
-    "armor": "#65465d",
-    "cape": "#42304d",
+    "skin": "#8a5547",
+    "hair": "#35273a",
+    "armor": "#673a4c",
+    "cape": "#512f42",
     "personalidade": "Expressiva, gentil e perfeccionista.",
     "movimento": "Passos dançados, oscilação musical",
     "aparencia": "feminina",
@@ -517,131 +631,38 @@ export const CHARACTERS: Personagem[] = [
       "tilt": 7,
       "sway": 1.7,
       "squash": 0.97
+    },
+    "weapon": "Lira de pulsares",
+    "passive": {
+      "name": "Ritmo dos pulsares",
+      "kind": "regen",
+      "percent": 14
     }
   }
 ];
 
+// Compatibilidade com as partes do jogo que ainda consultam as paletas SVG.
 export const SPRITES: Record<string, SpritePalette> = {
-
-  aether: {
-    skin: '#b87959',
-    hair: '#192237',
-    outfit: '#26435e',
-    dark: '#132d40',
-    accent: '#80d9ff',
-    cape: '#142d40',
-    eye: '#1d1830',
-    accessory: 'explorer'
-  },
-
-  selene: {
-    skin: '#d9a889',
-    hair: '#e2d9f3',
-    outfit: '#44406e',
-    dark: '#29234f',
-    accent: '#bda6ff',
-    cape: '#29234f',
-    eye: '#343054',
-    accessory: 'oracle'
-  },
-
-  kael: {
-    skin: '#915c48',
-    hair: '#292027',
-    outfit: '#6e453e',
-    dark: '#4b252d',
-    accent: '#ffd078',
-    cape: '#4b252d',
-    eye: '#211823',
-    accessory: 'guardian'
-  },
-
-  vesper: {
-    skin: '#684234',
-    hair: '#a25568',
-    outfit: '#24505a',
-    dark: '#15343d',
-    accent: '#71e1c6',
-    cape: '#15343d',
-    eye: '#0b2428',
-    accessory: 'hunter'
-  },
-
-  chrona: {
-    skin: '#c28b72',
-    hair: '#c5cede',
-    outfit: '#483b6d',
-    dark: '#302448',
-    accent: '#f29ac8',
-    cape: '#302448',
-    eye: '#312645',
-    accessory: 'chrono'
-  },
-
-  lumi: {
-    skin: '#b9dce7',
-    hair: '#476b84',
-    outfit: '#244e65',
-    dark: '#0b293b',
-    accent: '#69f0ed',
-    cape: '#0b293b',
-    eye: '#08718c',
-    accessory: 'chrono'
-  },
-
-  ravi: {
-    skin: '#b87654',
-    hair: '#30222b',
-    outfit: '#795035',
-    dark: '#4a3036',
-    accent: '#ffb164',
-    cape: '#4a3036',
-    eye: '#241a24',
-    accessory: 'explorer'
-  },
-
-  iris: {
-    skin: '#d09b76',
-    hair: '#354a37',
-    outfit: '#3c6949',
-    dark: '#234b42',
-    accent: '#a2e88d',
-    cape: '#234b42',
-    eye: '#27382b',
-    accessory: 'oracle'
-  },
-
-  nox: {
-    skin: '#88624e',
-    hair: '#15182a',
-    outfit: '#302a51',
-    dark: '#15152d',
-    accent: '#a995ff',
-    cape: '#15152d',
-    eye: '#e8dfff',
-    accessory: 'hunter'
-  },
-
-  atlas: {
-    skin: '#7f533e',
-    hair: '#3a2731',
-    outfit: '#385071',
-    dark: '#5b2944',
-    accent: '#efca73',
-    cape: '#5b2944',
-    eye: '#211823',
-    accessory: 'guardian'
-  },
-  altair: {"skin": "#b67e61", "hair": "#614a36", "outfit": "#314d62", "dark": "#223748", "accent": "#80e7d8", "cape": "#223748", "eye": "#30263e", "accessory": "explorer"},
-  draven: {"skin": "#895b47", "hair": "#482c3c", "outfit": "#343142", "dark": "#232331", "accent": "#ec9c87", "cape": "#232331", "eye": "#30263e", "accessory": "guardian"},
-  sagan: {"skin": "#94654e", "hair": "#d6c7ab", "outfit": "#354763", "dark": "#243041", "accent": "#e7cf83", "cape": "#243041", "eye": "#30263e", "accessory": "chrono"},
-  cygni: {"skin": "#c89577", "hair": "#24385a", "outfit": "#315773", "dark": "#243347", "accent": "#6fbbff", "cape": "#243347", "eye": "#30263e", "accessory": "hunter"},
-  keiron: {"skin": "#71483b", "hair": "#101e27", "outfit": "#5a514b", "dark": "#30333c", "accent": "#eab579", "cape": "#30333c", "eye": "#30263e", "accessory": "explorer"},
-  lyss: {"skin": "#c08a71", "hair": "#5b3c56", "outfit": "#6b526e", "dark": "#3c314f", "accent": "#f6cce0", "cape": "#3c314f", "eye": "#30263e", "accessory": "guardian"},
-  nyra: {"skin": "#806052", "hair": "#211a33", "outfit": "#45305f", "dark": "#251c3c", "accent": "#c9a6ff", "cape": "#251c3c", "eye": "#30263e", "accessory": "hunter"},
-  elowen: {"skin": "#a36c50", "hair": "#d89a72", "outfit": "#4e6a56", "dark": "#344d43", "accent": "#c9ed9c", "cape": "#344d43", "eye": "#30263e", "accessory": "oracle"},
-  calypso: {"skin": "#845644", "hair": "#35456b", "outfit": "#364e68", "dark": "#2a3149", "accent": "#76d8e7", "cape": "#2a3149", "eye": "#30263e", "accessory": "explorer"},
-  maelis: {"skin": "#d8a887", "hair": "#98586d", "outfit": "#65465d", "dark": "#42304d", "accent": "#f2b9a2", "cape": "#42304d", "eye": "#30263e", "accessory": "oracle"}
+  aether: {"skin": "#e9b9a2", "hair": "#dddbe5", "outfit": "#273d57", "dark": "#203447", "accent": "#83cde3", "cape": "#203447", "eye": "#628db3", "accessory": "explorer"},
+  selene: {"skin": "#98634b", "hair": "#332836", "outfit": "#25253e", "dark": "#40304a", "accent": "#e8c182", "cape": "#40304a", "eye": "#895f64", "accessory": "oracle"},
+  kael: {"skin": "#c58b70", "hair": "#a63f37", "outfit": "#30282e", "dark": "#4b242c", "accent": "#ffae55", "cape": "#4b242c", "eye": "#986048", "accessory": "guardian"},
+  vesper: {"skin": "#98c2c1", "hair": "#d8e7eb", "outfit": "#203b42", "dark": "#24494c", "accent": "#69d6db", "cape": "#24494c", "eye": "#a16685", "accessory": "hunter"},
+  chrona: {"skin": "#c09a8c", "hair": "#c5b0bb", "outfit": "#353044", "dark": "#61316f", "accent": "#e4ae64", "cape": "#61316f", "eye": "#a88bdc", "accessory": "chrono"},
+  lumi: {"skin": "#f3d4d1", "hair": "#e2e1ed", "outfit": "#252738", "dark": "#38384b", "accent": "#a6dcf5", "cape": "#38384b", "eye": "#a16ea5", "accessory": "chrono"},
+  ravi: {"skin": "#c88957", "hair": "#3d3031", "outfit": "#4a3a2d", "dark": "#ce792b", "accent": "#ffc35b", "cape": "#ce792b", "eye": "#637d63", "accessory": "explorer"},
+  iris: {"skin": "#f0c1b7", "hair": "#df829e", "outfit": "#3b6a53", "dark": "#c5e5bd", "accent": "#f4dfad", "cape": "#c5e5bd", "eye": "#618b79", "accessory": "oracle"},
+  nox: {"skin": "#c7a1a2", "hair": "#24283e", "outfit": "#303247", "dark": "#b9b9d3", "accent": "#b19cf6", "cape": "#b9b9d3", "eye": "#905b76", "accessory": "hunter"},
+  atlas: {"skin": "#815342", "hair": "#e0c7b9", "outfit": "#2e3647", "dark": "#7e512e", "accent": "#ecc16e", "cape": "#7e512e", "eye": "#64483f", "accessory": "guardian"},
+  altair: {"skin": "#e2b49f", "hair": "#25354f", "outfit": "#283d58", "dark": "#314c6e", "accent": "#d8b57d", "cape": "#314c6e", "eye": "#657d98", "accessory": "explorer"},
+  draven: {"skin": "#e5b2aa", "hair": "#e2dce7", "outfit": "#392934", "dark": "#5c323e", "accent": "#d68d72", "cape": "#5c323e", "eye": "#8c6667", "accessory": "guardian"},
+  sagan: {"skin": "#8b5535", "hair": "#302821", "outfit": "#67422b", "dark": "#453128", "accent": "#e9be70", "cape": "#453128", "eye": "#906241", "accessory": "chrono"},
+  cygni: {"skin": "#e4bfd6", "hair": "#7771c0", "outfit": "#26384f", "dark": "#536fbc", "accent": "#a5c9fa", "cape": "#536fbc", "eye": "#6869bf", "accessory": "hunter"},
+  keiron: {"skin": "#bc987d", "hair": "#e0d0c6", "outfit": "#2b2932", "dark": "#3d3038", "accent": "#d7ab6b", "cape": "#3d3038", "eye": "#496d78", "accessory": "explorer"},
+  lyss: {"skin": "#e7bfd7", "hair": "#9563c8", "outfit": "#3e2a59", "dark": "#65417c", "accent": "#e8c183", "cape": "#65417c", "eye": "#9e65bb", "accessory": "guardian"},
+  nyra: {"skin": "#c9b1b0", "hair": "#1b555e", "outfit": "#293b43", "dark": "#1b5a63", "accent": "#d5ab6a", "cape": "#1b5a63", "eye": "#5aa8af", "accessory": "hunter"},
+  elowen: {"skin": "#b98250", "hair": "#f0c394", "outfit": "#3c5b39", "dark": "#728554", "accent": "#e9db91", "cape": "#728554", "eye": "#6e8150", "accessory": "oracle"},
+  calypso: {"skin": "#a16b58", "hair": "#4d7ec0", "outfit": "#375d8c", "dark": "#385b9d", "accent": "#c4d7ee", "cape": "#385b9d", "eye": "#7ba8c6", "accessory": "explorer"},
+  maelis: {"skin": "#8a5547", "hair": "#35273a", "outfit": "#673a4c", "dark": "#512f42", "accent": "#e9b76a", "cape": "#512f42", "eye": "#a37778", "accessory": "oracle"}
 };
 
 export function resolveCharacter(value: string | null | undefined): Personagem {
@@ -649,4 +670,29 @@ export function resolveCharacter(value: string | null | undefined): Personagem {
   if (key === 'shop') key = 'lumi'; // saves anteriores
   if (key === 'crona') key = 'chrona';
   return CHARACTERS.find(c => c.id === key) ?? CHARACTERS[0];
+}
+
+// Um único índice para o retrato e o sprite: evita trocar a arte entre personagens.
+export function characterAtlasPosition(id: string): string {
+  const index = Math.max(0, CHARACTERS.findIndex(character => character.id === id));
+  return `${(index % 5) * 25}% ${Math.floor(index / 5) * 100 / 3}%`;
+}
+
+// Os bônus são derivados do personagem selecionado, sem alterar o save.
+export function characterMultiplier(character: Personagem, kind: Personagem['passive']['kind']): number {
+  if (character.passive.kind !== kind) return 1;
+  const reduction = kind === 'defense' || kind === 'dodge' || kind === 'dash';
+  return 1 + (reduction ? -1 : 1) * character.passive.percent / 100;
+}
+
+export function characterPassiveDescription(character: Personagem): string {
+  const { kind, percent } = character.passive;
+  switch (kind) {
+    case 'speed': return `+${percent}% velocidade de movimento`;
+    case 'regen': return `+${percent}% regeneração de stamina`;
+    case 'defense': return `-${percent}% dano recebido`;
+    case 'dodge': return `-${percent}% custo de stamina da esquiva (F)`;
+    case 'dash': return `-${percent}% custo de stamina do avanço (Q)`;
+    case 'heal': return `+${percent}% cura recebida`;
+  }
 }

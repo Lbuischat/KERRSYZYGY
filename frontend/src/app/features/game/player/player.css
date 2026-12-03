@@ -27,11 +27,11 @@
 
 #player-character {
   position: absolute;
-  top: -8px;
-  left: 0;
+  top: -18px;
+  left: -4px;
 
-  width: 40px;
-  height: 48px;
+  width: 48px;
+  height: 58px;
 
   background-color: transparent !important;
   border: none;
@@ -46,15 +46,20 @@
 
 .player-sprite {
   display: block;
-  width: 40px;
-  height: 48px;
+  position: relative;
+  width: 48px;
+  height: 58px;
 
+  background-image: url('/assets/sprites/character-sprites.png');
+  background-repeat: no-repeat;
+  background-size: 2000% 900%;
+  background-position-y: 0%;
   image-rendering: pixelated;
   shape-rendering: crispEdges;
 
   transform-origin: 50% 90%;
 
-  animation: player-idle 1.5s steps(2, end) infinite;
+  animation: character-blink 4s steps(1, end) infinite;
 }
 
 /* =====================================================
@@ -158,22 +163,6 @@
    ANIMAÇÃO DE VIDA
 ============================ */
 
-@keyframes player-idle {
-  0%, 100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-1px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-sprite {
-    animation: none;
-  }
-}
-
 /* ====================================
    PERIGO / ESGOTAMENTO DO PERSONAGEM
    Nao altera hitbox, controles ou sprite SVG
@@ -181,11 +170,11 @@
 
 #player-character.player-danger .player-sprite,
 #player-character.player-exhausted .player-sprite {
-  animation: player-heavy-breath 880ms steps(3, end) infinite;
+  --character-breath: player-heavy-breath 880ms steps(3, end) infinite;
 }
 
 #player-character.player-critical .player-sprite {
-  animation: player-panic 480ms steps(3, end) infinite;
+  --character-breath: player-panic 480ms steps(3, end) infinite;
   filter: drop-shadow(0 0 3px rgba(255, 87, 100, 0.50));
 }
 
@@ -240,21 +229,58 @@
   .player-sweat { opacity: 0; }
 }
 
-/* Movimento visual por personagem, preserva o corpo de colisão de 40 px. */
-#player-character[data-ks-motion="walk"]:not(.player-danger):not(.player-exhausted):not(.player-critical) .player-sprite {
-  animation: ks-character-stride var(--ks-step-duration,.45s) steps(6,end) infinite;
+/* Animações por quadros. A posição X seleciona o personagem; Y seleciona a pose.
+   O mapa e o corpo de colisão continuam com 40 px. */
+#player-character::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 7px;
+  border-radius: 50%;
+  background: #13152255;
+  pointer-events: none;
 }
-#player-character[data-ks-motion="run"]:not(.player-danger):not(.player-exhausted):not(.player-critical) .player-sprite {
-  animation: ks-character-stride calc(var(--ks-step-duration,.45s) * .68) steps(6,end) infinite;
+#player-character[data-ks-facing="left"] .player-sprite { scale: -1 1; }
+#player-character .player-sprite {
+  animation: character-blink 4s steps(1,end) infinite,
+    var(--character-breath, none);
 }
-#player-character[data-ks-motion="dash"]:not(.player-danger):not(.player-critical) .player-sprite {
-  animation: none; transform: translateY(-2px) scaleY(.93);
+#player-character[data-ks-motion="walk"] .player-sprite {
+  animation: character-walk var(--ks-step-duration,.48s) steps(1,end) infinite;
 }
-@keyframes ks-character-stride {
-  0%,100% {transform:translate(0,0) rotate(0deg) scaleY(var(--ks-step-squash,.98));}
-  25% {transform:translate(var(--ks-step-sway,1px),var(--ks-step-lift,-2px)) rotate(var(--ks-step-tilt,2deg));}
-  50% {transform:translate(0,0) scaleY(var(--ks-step-squash,.98));}
-  75% {transform:translate(calc(-1 * var(--ks-step-sway,1px)),var(--ks-step-lift,-2px)) rotate(calc(-1 * var(--ks-step-tilt,2deg)));}
+#player-character[data-ks-motion="run"] .player-sprite {
+  animation: character-walk calc(var(--ks-step-duration,.48s) * .68) steps(1,end) infinite;
 }
-:host-context([data-ks-graphics="low"]) #player-character[data-ks-motion] .player-sprite {animation:none!important;transform:none!important;}
-@media(prefers-reduced-motion:reduce){#player-character[data-ks-motion] .player-sprite{animation:none!important;transform:none!important;}}
+#player-character[data-ks-motion="dash"] .player-sprite {
+  animation: none;
+  background-position-y: 75%;
+  transform: translateY(-2px) rotate(3deg);
+}
+#player-character[data-ks-motion="attack"] .player-sprite {
+  animation: character-attack 260ms steps(1,end) both;
+}
+@keyframes character-blink {
+  0%, 92%, 98%, 100% { background-position-y: 0%; }
+  93%, 97% { background-position-y: 12.5%; }
+}
+@keyframes character-walk {
+  0%,100% { background-position-y: 25%; }
+  25% { background-position-y: 37.5%; }
+  50% { background-position-y: 50%; }
+  75% { background-position-y: 62.5%; }
+}
+@keyframes character-attack {
+  0% { background-position-y: 87.5%; transform: translateY(-1px) rotate(5deg); }
+  50% { background-position-y: 100%; transform: rotate(-3deg); }
+  100% { background-position-y: 0%; transform: none; }
+}
+:host-context([data-ks-graphics="low"]) #player-character[data-ks-motion] .player-sprite {
+  animation: none !important; transform: none !important; background-position-y: 0%;
+}
+@media(prefers-reduced-motion:reduce) {
+  #player-character[data-ks-motion] .player-sprite {
+    animation: none !important; transform: none !important; background-position-y: 0%;
+  }
+}

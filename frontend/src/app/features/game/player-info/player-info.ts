@@ -19,7 +19,7 @@ import { PlayerService } from '../../../services/player.service';
 import { TaskService } from '../../../services/tasks/task.service';
 import { Task } from '../../tasks/task-panel/task.model';
 
-import { CHARACTERS, resolveCharacter } from './character-catalog';
+import { CHARACTERS, resolveCharacter, characterPassiveDescription } from './character-catalog';
 
 import { ProfileFlowControls } from './profile-flow-controls';
 
@@ -52,6 +52,8 @@ export class PlayerInfo implements OnDestroy {
   private readonly upgrades = inject(UpgradeService);
   private readonly account = inject(AccountSessionService);
   private readonly platform = inject(PLATFORM_ID);
+
+  readonly passiveDescription = characterPassiveDescription;
 
   get savedCharacter(): Personagem { return resolveCharacter(this.playerService.p().characterName); }
   get savedIndex(): number { return this.personagens.findIndex(c => c.id === this.savedCharacter.id) + 1; }

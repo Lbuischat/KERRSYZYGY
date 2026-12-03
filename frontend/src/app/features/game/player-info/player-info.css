@@ -1339,7 +1339,7 @@ textarea:focus-visible {
 .roster-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:18px;align-items:start;}
 .character-dossier{grid-template-columns:1fr;background:radial-gradient(ellipse at 50% 15%,#312244,#151423 70%);border:1px solid #9d825b;border-radius:15px;overflow:hidden;min-width:0;}
 .character-art{min-height:0;padding:20px 20px 12px;border:0;background:none;}
-.featured-portrait{width:min(100%,290px);border-radius:50%;border:2px solid #c7a975;position:relative;z-index:1;}
+.featured-portrait{width:min(100%,220px);border-radius:50%;border:2px solid #c7a975;position:relative;z-index:1;}
 .character-information{padding:18px 22px 23px;}
 .character-information h3{font-size:clamp(28px,4vw,44px);}
 .character-information .character-quote{color:#dfd2e9;}
@@ -1355,3 +1355,23 @@ textarea:focus-visible {
 @media(max-width:1100px){.journey-columns{grid-template-columns:1fr}.roster-layout{grid-template-columns:1fr}.character-dossier{grid-template-columns:minmax(180px,.8fr) minmax(0,1fr)}.character-roster{grid-template-columns:repeat(10,minmax(0,1fr));}}
 @media(max-width:760px){.identity-layout,.character-dossier{grid-template-columns:1fr}.journey-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.character-roster{grid-template-columns:repeat(5,minmax(0,1fr))}.profile-shell{width:calc(100% - 16px)}.featured-portrait{width:min(100%,220px)}.identity-hero{padding:10px;gap:10px}.identity-hero app-character-portrait{width:65px}.journey-equipment{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-section{padding:14px}}
 @media(max-width:380px){.character-roster{grid-template-columns:repeat(4,minmax(0,1fr))}.identity-data{grid-template-columns:1fr}}
+
+/* A arte original tem 160 px por retrato. Evita esticar o rosto nas duas molduras
+   grandes; a grade de seleção e o HUD mantêm o tamanho que já utilizavam. */
+.current-portrait,
+.featured-portrait {
+  width: min(100%, 160px);
+  flex: 0 1 160px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #d4b778;
+  box-shadow: 0 0 0 5px #161422, 0 0 0 6px #a88a6870,
+              0 8px 24px #0005;
+}
+.character-preview-frame,
+.character-art { padding-block: 24px; }
+@media(max-width: 380px) {
+  .current-portrait,.featured-portrait { width: min(100%, 148px); flex-basis: 148px; }
+}

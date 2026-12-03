@@ -23,7 +23,7 @@ import {
   type PlayerVitals
 } from '../../../services/game-state/game-state.service';
 import { PlayerService } from '../../../services/player.service';
-import { resolveCharacter } from '../player-info/character-catalog';
+import { CHARACTERS, resolveCharacter, characterMultiplier } from '../player-info/character-catalog';
 import { BuffService } from '../../../services/Inventory/Buff/buff.service';
 
 @Component({
@@ -181,7 +181,19 @@ export class Player implements OnDestroy {
   private sprintMultiplier = 1.5;
 
   private motionState = '';
-  get characterId(): string { return resolveCharacter(this.playerService.p().characterName).id; }
+  private visualFacing: 'left' | 'right' = 'right';
+  private attackVisualUntil = 0;
+  private get selectedCharacter() { return resolveCharacter(this.playerService.p().characterName); }
+  get characterId(): string { return this.selectedCharacter.id; }
+  // A coluna do atlas segue a ordem do catálogo; as linhas são os quadros da animação.
+  get spritePositionX(): string {
+    const index = Math.max(0, CHARACTERS.findIndex(character => character.id === this.characterId));
+    return `${index * 100 / (CHARACTERS.length - 1)}%`;
+  }
+  // Aplica apenas a passiva do personagem atual; itens e buffs continuam ativos.
+  private characterBonus(kind: Parameters<typeof characterMultiplier>[1]): number {
+    return characterMultiplier(this.selectedCharacter, kind);
+  }
   private moving = false;
   private sprinting = false;
 
@@ -257,7 +269,7 @@ export class Player implements OnDestroy {
 
     console.log('⚠️ PLAYER TAKE DAMAGE CALLED', amount);
 
-    this.health = Math.max(0, this.health - amount);
+    this.health = Math.max(0, this.health - amount * this.characterBonus('defense'));
 
     console.log('Player HP:', this.health);
 
@@ -280,7 +292,7 @@ export class Player implements OnDestroy {
 
     this.health = Math.min(
       this.maxHealth,
-      this.health + amount
+      this.health + amount * this.characterBonus('heal')
     );
 
     console.log(
@@ -490,6 +502,7 @@ export class Player implements OnDestroy {
   ): void => {
     if (event.button === 0) {
       this.isHoldingAttack = true;
+      this.attackVisualUntil = Date.now() + 260;
       this.setButtonActive('attack-btn');
       this.changePlayerColor('yellow');
 
@@ -510,6 +523,7 @@ export class Player implements OnDestroy {
     if (event.button === 2) {
       event.preventDefault();
 
+      this.attackVisualUntil = Date.now() + 260;
       this.shoot.emit({
         mouseX: event.clientX,
         mouseY: event.clientY
@@ -543,6 +557,7 @@ export class Player implements OnDestroy {
   // ==========================================
 
   private useSkill1(): void {
+    this.attackVisualUntil = Date.now() + 260;
     this.setButtonActive('skill1-btn');
     this.changePlayerColor('turquoise');
   }
@@ -554,12 +569,12 @@ export class Player implements OnDestroy {
   private useSkill2(): void {
     if (
       this.isDashing ||
-      this.stamina < this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier()
+      this.stamina < this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier() * this.characterBonus('dodge')
     ) {
       return;
     }
 
-    this.stamina -= this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier();
+    this.stamina -= this.dodgeStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier() * this.characterBonus('dodge');
 
     this.staminaHudUntil = Date.now() + 1800;
     this.publishVitals(true);
@@ -582,11 +597,11 @@ export class Player implements OnDestroy {
       return;
     }
 
-    if (this.stamina < this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier()) {
+    if (this.stamina < this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier() * this.characterBonus('dash')) {
       return;
     }
 
-    this.stamina -= this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier();
+    this.stamina -= this.dashStaminaCost * this.itemEffectsRuntime.staminaCostMultiplier() * this.characterBonus('dash');
 
     this.staminaHudUntil = Date.now() + 1800;
     this.publishVitals(true);
@@ -653,7 +668,7 @@ export class Player implements OnDestroy {
       if (this.walkTarget && horizontal === 0 && vertical === 0) {
         const dx=this.walkTarget.x-this.playerX,dy=this.walkTarget.y-this.playerY;
         const distance=Math.hypot(dx,dy);
-        if(distance<=Math.max(4,this.speed)) this.walkTarget=null;
+        if(distance<=Math.max(4,this.speed * this.sprintMultiplier * this.itemEffectsRuntime.speedMultiplier() * this.characterBonus('speed'))) this.walkTarget=null;
         else { horizontal=dx/distance; vertical=dy/distance; }
       }
       // Normaliza o movimento diagonal.
@@ -666,6 +681,7 @@ export class Player implements OnDestroy {
         horizontal !== 0 || vertical !== 0;
 
       if (this.moving) {
+        if (horizontal !== 0) this.visualFacing = horizontal < 0 ? 'left' : 'right';
         this.lastMoveHorizontal = horizontal;
         this.lastMoveVertical = vertical;
       }
@@ -690,7 +706,7 @@ export class Player implements OnDestroy {
           this.sprinting = false;
         }
       } else {
-        this.stamina += this.staminaRegen * deltaTime;
+        this.stamina += this.staminaRegen * deltaTime * this.characterBonus('regen');
 
         if (this.stamina > this.maxStamina) {
           this.stamina = this.maxStamina;
@@ -699,7 +715,7 @@ export class Player implements OnDestroy {
 
       const currentSpeed = (this.sprinting
         ? this.speed * this.sprintMultiplier
-        : this.speed) * this.itemEffectsRuntime.speedMultiplier();
+        : this.speed) * this.itemEffectsRuntime.speedMultiplier() * this.characterBonus('speed');
 
       // ======================================
       // DASH
@@ -1001,10 +1017,20 @@ export class Player implements OnDestroy {
         `translate(${this.playerX}px, ${this.playerY}px)`;
     }
 
-    const motion = this.health <= 0 || this.focusSession.active ? 'idle' : this.isDashing ? 'dash' : this.sprinting ? 'run' : this.moving ? 'walk' : 'idle';
-    if (motion !== this.motionState) {
-      const sprite = document.getElementById('player-character');
-      if (sprite) { sprite.setAttribute('data-ks-motion', motion); this.motionState = motion; }
+    // Animação exclusivamente visual: não altera hitbox, dano ou velocidade.
+    const motion = this.health <= 0 || this.focusSession.active ? 'idle'
+      : this.isDashing ? 'dash'
+      : Date.now() < this.attackVisualUntil ? 'attack'
+      : this.sprinting ? 'run' : this.moving ? 'walk' : 'idle';
+    const sprite = document.getElementById('player-character');
+    if (sprite) {
+      if (motion !== this.motionState || sprite.getAttribute('data-ks-motion') !== motion) {
+        sprite.setAttribute('data-ks-motion', motion);
+        this.motionState = motion;
+      }
+      if (sprite.getAttribute('data-ks-facing') !== this.visualFacing) {
+        sprite.setAttribute('data-ks-facing', this.visualFacing);
+      }
     }
     this.publishVitals();
   }

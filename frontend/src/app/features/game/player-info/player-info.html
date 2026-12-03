@@ -259,6 +259,8 @@
                   <div class="character-details">
                     <div><span>PERSONALIDADE</span><p>{{ personagemAtual.personalidade }}</p></div>
                     <div><span>MOVIMENTO</span><p>{{ personagemAtual.movimento }}</p></div>
+                    <div><span>ARMA / INSTRUMENTO</span><p>{{ personagemAtual.weapon }}</p></div>
+                    <div><span>PASSIVA — {{ personagemAtual.passive.name }}</span><p>{{ passiveDescription(personagemAtual) }}</p></div>
                   </div>
                   <div class="character-tags">
                     <span>{{ personagemAtual.estilo }}</span>
