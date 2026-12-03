@@ -26,6 +26,7 @@ import { gearFor } from '../hud/inventory/inventory-item.model';
 import { FountainRuntime } from '../village/fountain-runtime';
 import { PlayerService } from '../../../services/player.service';
 import { AccountSessionService } from '../../../services/account-session.service';
+import { BackendReadService } from '../../../services/backend-read.service';
 import { Enemy } from '../enemy/enemy';
 import { Player } from '../player/player';
 
@@ -115,6 +116,7 @@ export class GameWorld implements OnDestroy {
   private readonly village = new VillageRuntime(() => this.fountainAccount.storageKey('aster-discovered-regions-v1'));
   private readonly fountainPlayer = inject(PlayerService);
   private readonly fountainAccount = inject(AccountSessionService);
+  private readonly backendRead = inject(BackendReadService);
   private readonly fountain = new FountainRuntime({
     key: () => this.fountainAccount.storageKey('aster-fountain-daily-v1'),
     balance: () => this.fountainPlayer.shopXp(),
@@ -328,6 +330,7 @@ export class GameWorld implements OnDestroy {
       grant:item=>this.inventoryService.addItem(item,1),
       pickup:()=>this.audioService.playItemPickup()
     };
+    this.village.guild.observatoryAccess = this.backendRead;
     this.village.guild.questBoard = () => this.forge.board();
     this.village.guild.questStage = () => this.forge.questStage;
     this.village.guild.acceptQuest = () => this.forge.acceptQuest();

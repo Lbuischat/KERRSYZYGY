@@ -11,6 +11,7 @@ import {
 interface SessionInfo {
   accountId: string;
   username: string;
+  accessToken?: string;
 }
 
 @Injectable({
@@ -37,6 +38,41 @@ export class AccountSessionService {
   readonly accountName = signal<string>(
     this.initialSession?.username ?? ''
   );
+
+  private readonly token = signal<string | null>(
+    this.initialSession?.accessToken ?? null
+  );
+
+  // The backend verifies the JWT signature. This client-side check
+  // only prevents sending expired tokens or tokens from another account.
+  getAccessToken(): string | null {
+    return this.validToken(this.token(), this.accountId());
+  }
+
+  private validToken(value: unknown, accountId: string | null): string | null {
+    if (
+      !isPlatformBrowser(this.platformId) ||
+      !accountId?.startsWith('mongo-') ||
+      typeof value !== 'string' ||
+      !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)
+    ) {
+      return null;
+    }
+
+    try {
+      const encoded = value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+      const payload = JSON.parse(atob(padded)) as Record<string, unknown>;
+      return payload['sub'] === accountId.slice(6) &&
+        typeof payload['exp'] === 'number' &&
+        Number.isFinite(payload['exp']) &&
+        payload['exp'] * 1000 > Date.now()
+        ? value
+        : null;
+    } catch {
+      return null;
+    }
+  }
 
   // =========================================
   // ACTIVATE AFTER BACKEND LOGIN
@@ -86,9 +122,11 @@ export class AccountSessionService {
           ? user['name'].trim()
           : '';
 
+    const accessToken = this.validToken(user['access_token'], accountId);
     const session: SessionInfo = {
       accountId,
-      username
+      username,
+      ...(accessToken ? { accessToken } : {})
     };
 
     if (isPlatformBrowser(this.platformId)) {
@@ -98,6 +136,7 @@ export class AccountSessionService {
       );
     }
 
+    this.token.set(accessToken);
     this.accountId.set(accountId);
     this.accountName.set(username);
 
@@ -166,6 +205,7 @@ export class AccountSessionService {
       );
     }
 
+    this.token.set(null);
     this.accountId.set(null);
     this.accountName.set('');
   }
@@ -214,7 +254,8 @@ export class AccountSessionService {
         username:
           typeof session['username'] === 'string'
             ? session['username']
-            : ''
+            : '',
+        accessToken: this.validToken(session['accessToken'], session['accountId']) ?? undefined
       };
     } catch {
       return null;

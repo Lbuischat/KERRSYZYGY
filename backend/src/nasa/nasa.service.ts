@@ -46,6 +46,14 @@ export class NasaService {
     }
   }
 
+  async getCurrentObservation(): Promise<{
+    observation: NasaObservation;
+    expiresAt: number;
+  }> {
+    const observation = await this.getRandomObservation();
+    return { observation, expiresAt: this.expiresAt };
+  }
+
   private async loadCatalog(): Promise<NasaObservation[]> {
     const url = new URL(this.endpoint);
 

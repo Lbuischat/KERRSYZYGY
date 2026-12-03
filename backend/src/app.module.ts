@@ -11,6 +11,8 @@ import { UsersService } from './users/users.service';
 import { UsersController } from './users/users.controller';
 
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { NasaController } from './nasa/nasa.controller';
+import { NasaService } from './nasa/nasa.service';
 
 import { Save, SaveSchema } from './saves/save.schema';
 import { SavesService } from './saves/saves.service';
@@ -73,6 +75,7 @@ import { InventoryController } from './inventory/inventory.controller';
     UsersController,
     SavesController,
     InventoryController,
+    NasaController,
   ],
 
   providers: [
@@ -81,6 +84,7 @@ import { InventoryController } from './inventory/inventory.controller';
     JwtAuthGuard,
     SavesService,
     InventoryService,
+    NasaService,
   ],
 })
 export class AppModule {}

@@ -1,4 +1,6 @@
 import type { Point } from './village-npcs';
+import { mountObservatoryPanel } from './observatory-panel';
+import type { ObservatoryAccess } from '../../../services/backend-read.service';
 import type { InventoryItem } from '../hud/inventory/inventory-item.model';
 
 // O interior usa coordenadas válidas do mundo, mas não compartilha a cena exterior.
@@ -132,6 +134,8 @@ export class GuildRuntime {
   private roomArt:HTMLDivElement|null=null;
   private furnishings:HTMLDivElement|null=null;
   barWallet?:BarWallet;
+  observatoryAccess?: ObservatoryAccess;
+  private observatoryCleanup?: () => void;
   private visitors:Visitor[]=VISITORS.map(v=>({index:0,x:v.route[0].x,y:v.route[0].y,scene:v.route[0].scene,wait:3,phase:0,direction:0,line:0,talk:0,node:null,hint:null}));
   private visitElapsed=0;
   private barMenu(body:HTMLElement,button:(label:string,fn:()=>void)=>HTMLButtonElement):void {
@@ -168,8 +172,8 @@ export class GuildRuntime {
   private panel:HTMLDivElement|null=null;
   private panelReturnFocus:HTMLElement|null=null;
   get modalOpen():boolean{return this.panel!==null;}
-  private closePanel():void {this.panel?.remove();this.panel=null;this.panelReturnFocus?.focus();this.panelReturnFocus=null;}
-  private openPanel(title:string,kind:'board'|'books'|'bar'|'sirius'):void {
+  private closePanel():void {this.observatoryCleanup?.();this.observatoryCleanup=undefined;this.panel?.remove();this.panel=null;this.panelReturnFocus?.focus();this.panelReturnFocus=null;}
+  private openPanel(title:string,kind:'board'|'books'|'bar'|'observatory'):void {
     if(!this.world)return;this.closeDialogue();this.closePanel();const doc=this.world.ownerDocument;
     this.panelReturnFocus=doc.activeElement instanceof HTMLElement?doc.activeElement:null;
     const overlay=doc.createElement('div');overlay.className='aster-fountain-overlay ks-guild-panel';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',title);
@@ -188,10 +192,8 @@ export class GuildRuntime {
         const stage=this.questStage?.()??0;const box=add('O Despertar da Forja · '+(['Disponível','Aceita','Em andamento','Concluída'][stage]??'Disponível'),(this.questBoard?.()??'')+'\nRecompensa: Espada de Aster, Catalisador, 50 XP, 100 créditos e 25 Shop XP.');if(stage===0)box.append(button('Aceitar missão',()=>{this.acceptQuest?.();render(false);}));};
       nav.append(button('Missões do jogo',()=>render(false)),button('Minhas missões pendentes',()=>render(true)));render(false);
     }else if(kind==='bar'){this.barMenu(body,button);}
-    else if(kind==='sirius'){
-      const info=add('Telescópio de Sirius','Uma descoberta astronômica por hora. Preço planejado: 50 créditos.');
-      const status=doc.createElement('p');status.textContent='A conexão com a NASA ainda não está disponível. Nenhum crédito será descontado.';status.style.color='#e9cf98';info.append(status);
-      const observe=button('Observar · 50 créditos',()=>{});observe.disabled=true;observe.style.opacity='.5';observe.style.cursor='not-allowed';info.append(observe);
+    else if(kind==='observatory'){
+      this.observatoryCleanup=mountObservatoryPanel(body,this.observatoryAccess,()=>this.barWallet?.balance()??0);
     }
     else{const list=doc.createElement('div');const read=doc.createElement('div');body.append(list,read);for(const book of BOOKS){list.append(button(book.title,()=>{read.replaceChildren();const h=doc.createElement('h3');h.textContent=book.title;h.style.color='#e3cfff';const p=doc.createElement('p');p.textContent=book.body;read.append(h,p);read.scrollIntoView({block:'nearest'});}));}const note=doc.createElement('p');note.textContent='Selecione um livro para abrir suas páginas.';read.append(note);}
     card.append(body);overlay.append(card);this.world.append(overlay);this.panel=overlay;close.focus();
@@ -269,7 +271,7 @@ export class GuildRuntime {
   }
   interact(px:number,py:number):void {
     const s=this.station(px,py); if(this.modalOpen)return;if(this.visitorDistance(px,py)<(s?Math.hypot(px-s.at.x,py-s.at.y):Infinity)&&this.interactVisitor(px,py))return;if(!s||!this.message||!this.name||!this.text)return;
-    if(s===TELESCOPE){this.openPanel('Observatório astral','sirius');return;}
+    if(s===TELESCOPE){this.openPanel('Observatório astral','observatory');return;}
     if(s===BAR){this.openPanel('Cantina da Nebulosa','bar');return;}
     if(s.name==='Quadro de missões'){this.openPanel('Mural de missões','board');return;}
     if(s.name==='Arquivo de Aster'){this.openPanel('Biblioteca de Aster','books');return;}

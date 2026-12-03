@@ -33,6 +33,7 @@ export interface PlayerProfile {
 
   receiveBirthdayEmails: boolean;
   characterCreated?: boolean;
+  astronomicalObservationId?: string;
 }
 
 export interface PlayerReward {
@@ -330,6 +331,26 @@ export class PlayerService {
     return true;
   }
 
+  // Observatório: grava o desconto e o desbloqueio juntos no perfil local.
+  unlockAstronomicalObservation(observationId: string, expiresAt: number): boolean {
+    if (!isPlatformBrowser(this.platformId) || !this.accountSession.getAccessToken() ||
+        !observationId || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
+      throw new Error('Observação ou sessão expirada.');
+    }
+    const player = this.p();
+    if (player.astronomicalObservationId === observationId) return true;
+    if (player.credits < 50) return false;
+    const next: PlayerProfile = {
+      ...player,
+      credits: player.credits - 50,
+      astronomicalObservationId: observationId
+    };
+    // Se o armazenamento falhar, não desconta os créditos do saldo em memória.
+    localStorage.setItem(this.storageKey, JSON.stringify(next));
+    this.p.set(next);
+    return true;
+  }
+
   // =========================================
   // SHOP XP
   // =========================================
@@ -436,7 +457,15 @@ export class PlayerService {
     }
 
     try {
-      const saved = JSON.parse(raw) as Partial<PlayerProfile>;
+      const saved = JSON.parse(raw) as Partial<PlayerProfile> & {
+        siriusObservationId?: string;
+      };
+
+      // Compatibilidade com o nome usado na versão anterior do observatório.
+      if (!saved.astronomicalObservationId && typeof saved.siriusObservationId === 'string') {
+        saved.astronomicalObservationId = saved.siriusObservationId;
+      }
+      delete saved.siriusObservationId;
 
       const level = this.safeInteger(saved.level, 0);
       const xp = this.safeInteger(saved.xp, 0);
