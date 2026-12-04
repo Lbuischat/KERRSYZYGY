@@ -47,6 +47,11 @@ const GATHERS:readonly Gather[]=( [
 const COOLDOWN=120_000;
 const MARKET=farmPoint(932,1628);
 const MARKET_RADIUS=48;
+const FARM_SIGNS = [
+  {label:'Celeiro',x:208,y:1397}, {label:'Mercado da Aurora',x:932,y:1378},
+  {label:'Pasto',x:240,y:1624}, {label:'Galinheiro',x:976,y:1712},
+  {label:'Lago de Kepler',x:980,y:2040}, {label:'Horta',x:240,y:2235},
+] as const;
 const ANIMALS=[
  ['TON 618','Vaca · buraco negro',140,1710,270,1810],['Betelgeuse','Vaca · estrela vermelha',210,1668,365,1760],
  ['Quasar','Porco · quasar',120,1990,250,2120],['Kuiper','Porco · cinturão',250,1990,375,2120],
@@ -86,7 +91,28 @@ export class FarmRuntime {
     const distance=this.marketDistance(x,y);
     return distance<=MARKET_RADIUS && distance<npcDistance;
   }
-  constructor(private readonly wallet:Wallet){}
+  // Mantém os textos do DOM sincronizados com o idioma, sem modificar o inventário.
+  private readonly localized = new Map<HTMLElement, () => void>();
+  private lastLanguage = '';
+  constructor(private readonly wallet:Wallet,
+    private readonly tr:(text:string)=>string = text=>text,
+    private readonly currentLanguage:()=>string = ()=> 'pt'){}
+  private bindText(node:HTMLElement, text:()=>string):void {
+    const refresh=()=>{node.textContent=text();};
+    this.localized.set(node,refresh);refresh();
+  }
+  private bindAttribute(node:HTMLElement, attribute:string, text:()=>string):void {
+    const previous=this.localized.get(node);
+    const refresh=()=>{previous?.();node.setAttribute(attribute,text());};
+    this.localized.set(node,refresh);refresh();
+  }
+  private refreshLanguage():void {
+    const language=this.currentLanguage();if(language===this.lastLanguage)return;
+    this.lastLanguage=language;
+    for(const [node,refresh] of this.localized){
+      if(node.isConnected)refresh();else this.localized.delete(node);
+    }
+  }
   get active():boolean{return this.panel!==null;}
   private syncAccount():void {
     const k=this.wallet.key();if(k===this.key)return;
@@ -97,17 +123,17 @@ export class FarmRuntime {
     if(this.layer===layer&&this.root?.isConnected)return;
     this.destroy();this.world=world;this.layer=layer;this.syncAccount();
     const doc=world.ownerDocument;const root=doc.createElement('div');this.root=root;style(root,{position:'absolute',inset:'0',pointerEvents:'none'});
-    const ground=doc.createElement('img');ground.src=ASSETS+'farm-ground.png';ground.alt='Fazenda Astral';style(ground,{position:'absolute',left:`${FARM_LAYOUT.x}px`,top:`${FARM_LAYOUT.y}px`,width:`${FARM_LAYOUT.size}px`,height:`${FARM_LAYOUT.size}px`,imageRendering:'pixelated'});root.append(ground);
-    for(const [text,x,y] of [['Celeiro',208,1397],['Mercado da Aurora',932,1378],['Pasto',240,1624],['Galinheiro',976,1712],['Lago de Kepler',980,2040],['Horta',240,2235]] as const){const n=doc.createElement('span');n.textContent=text;style(n,{position:'absolute',transform:'translate(-50%,-50%)',padding:'4px 8px',background:'#393346',border:'1px solid #887796',color:'#f3ddb0',font:'bold 12px monospace',whiteSpace:'nowrap'});const p=farmPoint(x,y);place(n,p.x,p.y);root.append(n);}
+    const ground=doc.createElement('img');ground.src=ASSETS+'farm-ground.png';this.bindAttribute(ground,'alt',()=>this.tr('Fazenda Astral'));style(ground,{position:'absolute',left:`${FARM_LAYOUT.x}px`,top:`${FARM_LAYOUT.y}px`,width:`${FARM_LAYOUT.size}px`,height:`${FARM_LAYOUT.size}px`,imageRendering:'pixelated'});root.append(ground);
+    for(const {label,x,y} of FARM_SIGNS){const n=doc.createElement('span');this.bindText(n,()=>this.tr(label));style(n,{position:'absolute',transform:'translate(-50%,-50%)',padding:'4px 8px',background:'#393346',border:'1px solid #887796',color:'#f3ddb0',font:'bold 12px monospace',whiteSpace:'nowrap'});const p=farmPoint(x,y);place(n,p.x,p.y);root.append(n);}
     // A placa no chão identifica o ponto de compra, separado da Solara.
-    const marketSign=doc.createElement('span');marketSign.textContent='✦ Comprar';style(marketSign,{position:'absolute',transform:'translate(-50%,-50%)',padding:'3px 6px',border:'1px solid #d3ac67',borderRadius:'4px',background:'#393346',color:'#f3ddb0',font:'bold 10px monospace',whiteSpace:'nowrap',zIndex:'2'});place(marketSign,MARKET.x,MARKET.y-8);root.append(marketSign);
+    const marketSign=doc.createElement('span');this.bindText(marketSign,()=>`✦ ${this.tr('Comprar')}`);style(marketSign,{position:'absolute',transform:'translate(-50%,-50%)',padding:'3px 6px',border:'1px solid #d3ac67',borderRadius:'4px',background:'#393346',color:'#f3ddb0',font:'bold 10px monospace',whiteSpace:'nowrap',zIndex:'2'});place(marketSign,MARKET.x,MARKET.y-8);root.append(marketSign);
     for(const [index,a] of ANIMALS.entries()){
       const node=doc.createElement('div');style(node,{position:'absolute',width:'32px',height:'32px',backgroundImage:`url(${ATLAS})`,backgroundSize:'256px 320px',imageRendering:'pixelated',zIndex:'3',display:'none'});
-      const label=doc.createElement('span');label.textContent=a[0];style(label,{position:'absolute',left:'50%',bottom:'33px',transform:'translateX(-50%)',whiteSpace:'nowrap',font:'bold 10px monospace',color:'#f4e6c9',background:'#2c273b',padding:'2px 4px',border:'1px solid #776589',display:'none'});node.append(label);root.append(node);
+      const label=doc.createElement('span');label.textContent=a[0];this.bindAttribute(label,'title',()=>this.tr(a[1]));style(label,{position:'absolute',left:'50%',bottom:'33px',transform:'translateX(-50%)',whiteSpace:'nowrap',font:'bold 10px monospace',color:'#f4e6c9',background:'#2c273b',padding:'2px 4px',border:'1px solid #776589',display:'none'});node.append(label);root.append(node);
       const start=farmPoint(a[2],a[3]),target=farmPoint(a[4],a[5]);
       this.animals.push({node,label,x:start.x,y:start.y,tx:target.x,ty:target.y,wait:index*.23,index});
     }
-    for(const data of GATHERS){const node=doc.createElement('img');node.src=data.item.icon!;node.alt=data.item.name;style(node,{position:'absolute',width:'24px',height:'24px',imageRendering:'pixelated',transform:'translate(-50%,-50%)',zIndex:'2'});place(node,data.x,data.y);root.append(node);this.resources.push({data,node});}
+    for(const data of GATHERS){const node=doc.createElement('img');node.src=data.item.icon!;this.bindAttribute(node,'alt',()=>this.tr(data.item.name));style(node,{position:'absolute',width:'24px',height:'24px',imageRendering:'pixelated',transform:'translate(-50%,-50%)',zIndex:'2'});place(node,data.x,data.y);root.append(node);this.resources.push({data,node});}
     // Dois peixes, duas borboletas. Um único relógio; nada de loops independentes.
     for(let i=0;i<4;i++){const n=doc.createElement('div');style(n,{position:'absolute',width:i<2?'12px':'8px',height:'6px',background:i<2?'#9bc8c4':'#d2a4e8',clipPath:i<2?'polygon(0 50%,30% 0,75% 0,100% 50%,75% 100%,30% 100%)':'polygon(0 0,50% 40%,100% 0,100% 100%,50% 60%,0 100%)',display:'none'});root.append(n);this.ambient.push(n);}
     const hint=doc.createElement('div');hint.className='ks-context-hint';style(hint,{position:'absolute',transform:'translate(-50%,-100%)',padding:'5px 9px',background:'#242036',border:'1px solid #aa9bd6',color:'#f4e6ff',font:'bold 12px sans-serif',whiteSpace:'nowrap',zIndex:'12',display:'none'});root.append(hint);this.hint=hint;
@@ -138,7 +164,7 @@ export class FarmRuntime {
       style(icon,{width:'23px',height:'23px',objectFit:'contain',imageRendering:'pixelated',flexShrink:'0'});
       node.append(icon);
     }
-    const label=doc.createElement('span');label.textContent=`+1 ${item.name}`;node.append(label);
+    const label=doc.createElement('span');label.textContent=`+1 ${this.tr(item.name)}`;node.append(label);
     const reducedMotion=doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
     const effect:PickupFloat={node,age:0,reducedMotion};
     this.pickupFloats.push(effect);camera.append(node);
@@ -170,16 +196,16 @@ export class FarmRuntime {
     for(const effect of this.pickupFloats)effect.node.remove();
     this.pickupFloats=[];
   }
-  private say(text:string):void {if(this.notice){this.notice.textContent=text;this.notice.style.display='block';this.noticeTime=2.6;}}
+  private say(text:string):void {if(this.notice){this.notice.textContent=this.tr(text);this.notice.style.display='block';this.noticeTime=2.6;}}
   update(dt:number,x:number,y:number,enabled:boolean,npcDistance=Infinity):void {
-    if(!this.root)return;this.syncAccount();this.near=enabled&&this.marketDistance(x,y)<=MARKET_RADIUS;
+    if(!this.root)return;this.refreshLanguage();this.syncAccount();this.near=enabled&&this.marketDistance(x,y)<=MARKET_RADIUS;
     if(this.active&&(!this.near||this.openKey!==this.key))this.close();
     this.updatePickupFloats(dt,x,y,enabled&&!this.active);
     if(this.noticeTime>0){this.noticeTime-=dt;if(this.noticeTime<=0&&this.notice)this.notice.style.display='none';}
     this.elapsed+=dt;if(this.elapsed<.08)return;const step=Math.min(.2,this.elapsed);this.elapsed=0;this.phase+=step;
     if(this.active)this.refresh();
     const g=enabled?this.nearest(x,y):undefined;
-    if(this.hint){const market=this.prefersMarket(x,y,npcDistance);const show=enabled&&!this.active&&(market||(npcDistance===Infinity&&!!g));this.hint.style.display=show?'block':'none';if(show){const p=market?MARKET:g!;place(this.hint,p.x,p.y-24);this.hint.textContent=market?'E · Comprar alimentos':`E · Coletar ${g!.item.name}`;}}
+    if(this.hint){const market=this.prefersMarket(x,y,npcDistance);const show=enabled&&!this.active&&(market||(npcDistance===Infinity&&!!g));this.hint.style.display=show?'block':'none';if(show){const p=market?MARKET:g!;place(this.hint,p.x,p.y-24);this.hint.textContent=market?`E · ${this.tr('Comprar alimentos')}`:`E · ${this.tr('Coletar')} · ${this.tr(g!.item.name)}`;}}
     const now=Date.now();for(const r of this.resources){const visible=enabled&&Math.hypot(x-r.data.x,y-r.data.y)<1100&&this.available(r.data,now);r.node.style.display=visible?'block':'none';}
     const nearby=enabled&&x<1450&&y>1350;
     for(const a of this.animals){const spec=ANIMALS[a.index];a.node.style.display=nearby?'block':'none';if(!nearby)continue;
@@ -187,7 +213,7 @@ export class FarmRuntime {
       if(!close){if(a.wait>0)a.wait-=step;else if(d<1){const target=farmPoint(spec[2]+Math.random()*(spec[4]-spec[2]),spec[3]+Math.random()*(spec[5]-spec[3]));a.tx=target.x;a.ty=target.y;a.wait=1+Math.random()*3;}else{const speed=a.index===8?42:a.index>=10?22:18;const move=Math.min(d,step*speed);a.x+=dx/d*move;a.y+=dy/d*move;}}
       const f=(!close&&a.wait<=0&&!this.wallet.low())?Math.floor(this.phase*5)%2:0;const cell=a.index*2+f;
       const size=a.index<2?44:[2,3,7].includes(a.index)?36:28;const scale=size/32;
-      a.node.style.width=`${size}px`;a.node.style.height=`${size}px`;a.node.style.backgroundSize=`${256*scale}px ${320*scale}px`;a.node.style.backgroundPosition=`${-(cell%8)*32*scale}px ${-(192+Math.floor(cell/8)*32)*scale}px`;place(a.node,Math.round(a.x-size/2),Math.round(a.y-size/2));a.label.style.bottom=`${size+1}px`;a.label.style.display=Math.hypot(x-a.x,y-a.y)<180?'block':'none';a.label.title=spec[1];
+      a.node.style.width=`${size}px`;a.node.style.height=`${size}px`;a.node.style.backgroundSize=`${256*scale}px ${320*scale}px`;a.node.style.backgroundPosition=`${-(cell%8)*32*scale}px ${-(192+Math.floor(cell/8)*32)*scale}px`;place(a.node,Math.round(a.x-size/2),Math.round(a.y-size/2));a.label.style.bottom=`${size+1}px`;a.label.style.display=Math.hypot(x-a.x,y-a.y)<180?'block':'none';
     }
     for(const [i,n] of this.ambient.entries()){const visible=nearby&&!this.wallet.low();n.style.display=visible?'block':'none';if(visible){const t=this.phase*.65+i*2;const p=farmPoint(i<2?982+Math.cos(t)*72:185+Math.cos(t)*44,i<2?2200+Math.sin(t)*40:2255+Math.sin(t*1.3)*28);place(n,p.x,p.y);}}
   }
@@ -199,20 +225,20 @@ export class FarmRuntime {
   private open():void {
     if(!this.world)return;const doc=this.world.ownerDocument;this.openKey=this.key;
     const overlay=doc.createElement('div');overlay.className='aster-fountain-overlay farm-market-overlay';style(overlay,{position:'absolute',inset:'0',zIndex:'99999',display:'grid',placeItems:'center',padding:'16px',background:'rgba(12,10,26,.82)',pointerEvents:'auto'});
-    const card=doc.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label','Mercado da Aurora');style(card,{boxSizing:'border-box',width:'min(720px,100%)',maxHeight:'90vh',overflow:'auto',background:'#241d37',border:'1px solid #ab90d1',borderRadius:'14px',color:'#f5e6d6',font:'14px system-ui',padding:'18px'});
+    const card=doc.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');this.bindAttribute(card,'aria-label',()=>this.tr('Mercado da Aurora'));style(card,{boxSizing:'border-box',width:'min(720px,100%)',maxHeight:'90vh',overflow:'auto',background:'#241d37',border:'1px solid #ab90d1',borderRadius:'14px',color:'#f5e6d6',font:'14px system-ui',padding:'18px'});
     const canopy=doc.createElement('div');style(canopy,{height:'26px',borderRadius:'8px 8px 4px 4px',background:'repeating-linear-gradient(90deg,#74528f 0 48px,#d3ac67 48px 96px)',marginBottom:'12px'});card.append(canopy);
     const header=doc.createElement('div');style(header,{display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap'});
     const portrait=doc.createElement('div');style(portrait,{width:'60px',height:'72px',backgroundImage:`url(${ATLAS})`,backgroundSize:'384px 480px',imageRendering:'pixelated',flexShrink:'0'});header.append(portrait);
-    const title=doc.createElement('div');style(title,{flex:'1'});const h=doc.createElement('h2');h.textContent='✦ Mercado da Aurora';style(h,{font:'bold 24px Georgia,serif',color:'#efd19a',margin:'0 0 6px'});const line=doc.createElement('div');line.textContent='Solara: Até viajantes das estrelas precisam comer!';title.append(h,line);header.append(title);
-    const close=doc.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Fechar mercado');this.buttonStyle(close);close.onclick=()=>this.close();header.append(close);card.append(header);
+    const title=doc.createElement('div');style(title,{flex:'1'});const h=doc.createElement('h2');this.bindText(h,()=>`✦ ${this.tr('Mercado da Aurora')}`);style(h,{font:'bold 24px Georgia,serif',color:'#efd19a',margin:'0 0 6px'});const line=doc.createElement('div');this.bindText(line,()=>this.tr('Solara: Até viajantes das estrelas precisam comer!'));title.append(h,line);header.append(title);
+    const close=doc.createElement('button');close.type='button';close.textContent='×';this.bindAttribute(close,'aria-label',()=>this.tr('Fechar mercado'));this.buttonStyle(close);close.onclick=()=>this.close();header.append(close);card.append(header);
     const balance=doc.createElement('p');style(balance,{color:'#f1ce84',textAlign:'right',fontWeight:'bold'});card.append(balance);this.balanceLabel=balance;
     const grid=doc.createElement('div');style(grid,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))',gap:'9px'});card.append(grid);
     const status=doc.createElement('p');status.setAttribute('role','status');style(status,{minHeight:'20px',color:'#d4c1ef',margin:'12px 0 0'});
-    for(const p of FARM_PRODUCTS){const row=doc.createElement('div');style(row,{background:'#332845',border:'1px solid #605075',borderRadius:'8px',padding:'10px'});const item=doc.createElement('div');style(item,{display:'flex',gap:'8px',alignItems:'center',marginBottom:'8px'});const img=doc.createElement('img');img.src=ICONS[p.key];img.alt='';style(img,{width:'36px',height:'36px',imageRendering:'pixelated'});const text=doc.createElement('div');const name=doc.createElement('strong');name.textContent=p.name;const desc=doc.createElement('div');desc.textContent=effectText(p);style(desc,{fontSize:'12px',color:'#b7dcb0'});text.append(name,desc);item.append(img,text);row.append(item);const b=doc.createElement('button');b.type='button';b.textContent=`Comprar · ${p.price} créditos`;this.buttonStyle(b);style(b,{width:'100%'});b.onclick=()=>{if(this.busy||!this.active||this.openKey!==this.wallet.key())return;this.busy=true;try{if(!this.wallet.spend(p.price)){status.textContent='Créditos insuficientes.';return;}try{this.wallet.grant(foodItem(p));}catch{this.wallet.refund(p.price);status.textContent='Compra não concluída. Créditos devolvidos.';return;}this.wallet.pickup();status.textContent=`${p.name} foi para o inventário.`;}finally{this.busy=false;this.refresh();}};row.append(b);grid.append(row);this.buttons.push(b);}
+    for(const p of FARM_PRODUCTS){const row=doc.createElement('div');style(row,{background:'#332845',border:'1px solid #605075',borderRadius:'8px',padding:'10px'});const item=doc.createElement('div');style(item,{display:'flex',gap:'8px',alignItems:'center',marginBottom:'8px'});const img=doc.createElement('img');img.src=ICONS[p.key];img.alt='';style(img,{width:'36px',height:'36px',imageRendering:'pixelated'});const text=doc.createElement('div');const name=doc.createElement('strong');this.bindText(name,()=>this.tr(p.name));const desc=doc.createElement('div');this.bindText(desc,()=>this.tr(effectText(p)));style(desc,{fontSize:'12px',color:'#b7dcb0'});text.append(name,desc);item.append(img,text);row.append(item);const b=doc.createElement('button');b.type='button';this.bindText(b,()=>`${this.tr('Comprar')} · ${p.price} ${this.tr('créditos')}`);this.buttonStyle(b);style(b,{width:'100%'});b.onclick=()=>{if(this.busy||!this.active||this.openKey!==this.wallet.key())return;this.busy=true;try{if(!this.wallet.spend(p.price)){this.bindText(status,()=>this.tr('Créditos insuficientes.'));return;}try{this.wallet.grant(foodItem(p));}catch{this.wallet.refund(p.price);this.bindText(status,()=>this.tr('Compra não concluída. Créditos devolvidos.'));return;}this.wallet.pickup();this.bindText(status,()=>`${this.tr('Adicionado ao inventário:')} ${this.tr(p.name)}`);}finally{this.busy=false;this.refresh();}};row.append(b);grid.append(row);this.buttons.push(b);}
     card.append(status);overlay.append(card);for(const event of ['mousedown','mouseup','click','contextmenu'])overlay.addEventListener(event,e=>e.stopPropagation());overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();this.close();}});this.world.append(overlay);this.panel=overlay;this.refresh();close.focus();
   }
   private buttonStyle(b:HTMLButtonElement):void{style(b,{background:'#665084',border:'1px solid #a58ac6',color:'#fff2d9',padding:'8px 10px',borderRadius:'6px',fontWeight:'bold',cursor:'pointer'});}
-  private refresh():void{const b=this.wallet.balance();if(this.balanceLabel)this.balanceLabel.textContent=`Saldo: ${b} créditos`;this.buttons.forEach((button,i)=>{button.disabled=b<FARM_PRODUCTS[i].price;button.style.opacity=button.disabled?'.45':'1';});}
-  close():void {this.panel?.remove();this.panel=null;this.balanceLabel=null;this.buttons=[];this.openKey='';}
-  destroy():void {this.close();this.clearPickupFloats();this.root?.remove();this.notice?.remove();this.root=null;this.notice=null;this.hint=null;this.layer=null;this.world=null;this.animals=[];this.resources=[];this.ambient=[];}
+  private refresh():void{const b=this.wallet.balance();if(this.balanceLabel)this.balanceLabel.textContent=`${this.tr('Saldo:')} ${b} ${this.tr('créditos')}`;this.buttons.forEach((button,i)=>{button.disabled=b<FARM_PRODUCTS[i].price;button.style.opacity=button.disabled?'.45':'1';});}
+  close():void {if(this.panel)for(const node of this.localized.keys())if(this.panel.contains(node))this.localized.delete(node);this.panel?.remove();this.panel=null;this.balanceLabel=null;this.buttons=[];this.openKey='';}
+  destroy():void {this.close();this.localized.clear();this.lastLanguage='';this.clearPickupFloats();this.root?.remove();this.notice?.remove();this.root=null;this.notice=null;this.hint=null;this.layer=null;this.world=null;this.animals=[];this.resources=[];this.ambient=[];}
 }

@@ -45,7 +45,7 @@
       <div
         class="xp-bar"
         role="progressbar"
-        aria-label="Player XP progress"
+        [attr.aria-label]="&quot;Player XP progress&quot; | gameText"
         [attr.aria-valuenow]="playerService.xp()"
         [attr.aria-valuemax]="playerService.xpRequired()"
         aria-valuemin="0"
@@ -60,7 +60,7 @@
 
       <!-- SHOP XP -->
       <div class="shop-xp-line">
-        <span>✧ SHOP XP</span>
+        <span>{{ "✧ SHOP XP" | gameText }}</span>
 
         <strong>
           {{ playerService.shopXp() | number }}
@@ -123,7 +123,7 @@
     *ngIf="levelUpVisible()"
     role="status"
   >
-    <small>LEVEL UP!</small>
+    <small>{{ "LEVEL UP!" | gameText }}</small>
 
     <strong>
       LV. {{ levelUpValue() }}

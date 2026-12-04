@@ -42,7 +42,7 @@
     <div
       class="hud-status-stack"
       role="group"
-      aria-label="Estado do jogador"
+      [attr.aria-label]="&quot;Estado do jogador&quot; | gameText"
     >
 
       <!-- VIDA -->
@@ -54,7 +54,7 @@
         <div class="hud-status-heading">
 
           <span class="hud-status-label">
-            {{ isCritical ? '♥ PERIGO' : '♥ VIDA' }}
+            {{ (isCritical ? '♥ PERIGO' : '♥ VIDA') | gameText }}
           </span>
 
           <span class="hud-status-value">
@@ -66,7 +66,7 @@
         <div
           class="hud-status-track"
           role="progressbar"
-          aria-label="Vida do jogador"
+          [attr.aria-label]="&quot;Vida do jogador&quot; | gameText"
           aria-valuemin="0"
           [attr.aria-valuenow]="currentHealth"
           [attr.aria-valuemax]="maxHealth"
@@ -87,7 +87,7 @@
         <div class="hud-status-heading">
 
           <span class="hud-status-label">
-            ✦ STAMINA
+            {{ "✦ STAMINA" | gameText }}
           </span>
 
           <span class="hud-status-value">
@@ -99,7 +99,7 @@
         <div
           class="hud-status-track"
           role="progressbar"
-          aria-label="Stamina do jogador"
+          [attr.aria-label]="&quot;Stamina do jogador&quot; | gameText"
           aria-valuemin="0"
           [attr.aria-valuenow]="currentStamina"
           [attr.aria-valuemax]="maxStamina"
@@ -123,8 +123,8 @@
       aria-controls="hud-quest-content"
       [attr.aria-label]="
         questsCollapsed
-          ? 'Expandir missões'
-          : 'Recolher missões'
+          ? ('Expandir missões' | gameText)
+          : ('Recolher missões' | gameText)
       "
     >
       <span class="hud-quest-toggle-icon">
@@ -134,8 +134,8 @@
       <span>
         {{
           questsCollapsed
-            ? 'ABRIR MISSÕES'
-            : 'RECOLHER MISSÕES'
+            ? ('ABRIR MISSÕES' | gameText)
+            : ('RECOLHER MISSÕES' | gameText)
         }}
       </span>
     </button>

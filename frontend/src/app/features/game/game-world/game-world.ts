@@ -1,3 +1,7 @@
+import { PersonalQuestRecord, questStats } from '../../tasks/task-panel/task.model';
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
+import { LanguageService } from '../../../services/language/language.service';
+import { gameplayText } from '../../../services/language/gameplay-text';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 import { GameSettingsService } from '../settings/settings.service';
 import { ItemEffectsRuntimeService } from '../../../services/Inventory/item-effects-runtime.service';
@@ -72,7 +76,7 @@ interface EnemyShot {
 @Component({
   selector: 'app-game-world',
   standalone: true,
-  imports: [Player, Enemy, Bush],
+  imports: [GameplayTextPipe, Player, Enemy, Bush],
   templateUrl: './game-world.html',
   styleUrl: './game-world.css'
 })
@@ -113,7 +117,11 @@ export class GameWorld implements OnDestroy {
   @ViewChildren(Enemy)
   enemyComponents!: QueryList<Enemy>;
 
-  private readonly village = new VillageRuntime(() => this.fountainAccount.storageKey('aster-discovered-regions-v1'));
+  private readonly language = inject(LanguageService);
+  private readonly village = new VillageRuntime(
+    () => this.fountainAccount.storageKey('aster-discovered-regions-v1'),
+    text => gameplayText(text, this.language.language()),
+  );
   private readonly fountainPlayer = inject(PlayerService);
   private readonly fountainAccount = inject(AccountSessionService);
   private readonly backendRead = inject(BackendReadService);
@@ -132,7 +140,7 @@ export class GameWorld implements OnDestroy {
     grant: item => this.inventoryService.addItem(item, 1),
     pickup: () => this.audioService.playItemPickup(),
     low: () => this.settings.graphicsQuality === 'low'
-  });
+  }, text => gameplayText(text, this.language.language()), () => this.language.language());
   private readonly forge = new ForgeRuntime({
     key: () => this.fountainAccount.storageKey('aster-forge-quest-v1'),
     count: id => this.inventoryService.getItem(id)?.quantity ?? 0,
@@ -338,8 +346,17 @@ export class GameWorld implements OnDestroy {
       try {
         const data: unknown = JSON.parse(localStorage.getItem(this.fountainAccount.storageKey('playerQuests')) || '[]');
         if (!Array.isArray(data)) return [];
-        return data.filter(q => q && !q.completed && !q.archived).map(q => ({name:String(q.name??q.title??'Missão'),details:String(q.details??''),mode:String(q.mode??'normal'),dueDate:typeof q.dueDate==='string'?q.dueDate:undefined}));
+        return data.filter(q => q && !q.completed && !q.archived && !q.privateQuest).map(q => ({name:String(q.name??q.title??'Missão'),details:String(q.details??''),mode:String(q.mode??'normal'),dueDate:typeof q.dueDate==='string'?q.dueDate:undefined}));
       } catch { return []; }
+    };
+    this.village.guild.personalMilestones = () => {
+      if (!isPlatformBrowser(this.platformId)) return [];
+      try {
+        const raw:unknown=JSON.parse(localStorage.getItem(this.fountainAccount.storageKey('playerQuests'))||'[]');
+        if(!Array.isArray(raw))return [];
+        const stats=questStats(raw.filter(q=>q&&typeof q.id==='number') as PersonalQuestRecord[]);
+        return [{label:'Missões pessoais concluídas',value:stats.completed,target:10},{label:'Minutos de foco concluídos (previstos)',value:stats.focus,target:300},{label:'Missões lendárias',value:stats.completed,target:100}];
+      } catch {return [];}
     };
     if (isPlatformBrowser(this.platformId)) {
       this.startGameLoop();

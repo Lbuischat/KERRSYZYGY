@@ -7,7 +7,7 @@
   <div class="inventory-header">
 
     <span class="inventory-hint">
-      [I] / [ESC] TO CLOSE
+      {{ "[I] / [ESC] TO CLOSE" | gameText }}
     </span>
 
   </div>
@@ -26,7 +26,7 @@
     <button
       type="button"
       class="inventory-close"
-      aria-label="Close inventory"
+      [attr.aria-label]="&quot;Close inventory&quot; | gameText"
       (click)="close()"
     >
       <span>×</span>
@@ -44,7 +44,7 @@
         [class.active]="activeFilter === 'all'"
         (click)="selectFilter('all')"
       >
-        All
+        {{ "All" | gameText }}
       </button>
 
       <button
@@ -52,7 +52,7 @@
         [class.active]="activeFilter === 'weapons'"
         (click)="selectFilter('weapons')"
       >
-        Weapons
+        {{ "Weapons" | gameText }}
       </button>
 
       <button
@@ -60,7 +60,7 @@
         [class.active]="activeFilter === 'armor'"
         (click)="selectFilter('armor')"
       >
-        Armor
+        {{ "Armor" | gameText }}
       </button>
 
       <button
@@ -68,7 +68,7 @@
         [class.active]="activeFilter === 'potions'"
         (click)="selectFilter('potions')"
       >
-        Potions
+        {{ "Potions" | gameText }}
       </button>
 
       <button
@@ -76,7 +76,7 @@
         [class.active]="activeFilter === 'items'"
         (click)="selectFilter('items')"
       >
-        Items
+        {{ "Items" | gameText }}
       </button>
 
       <button
@@ -84,7 +84,7 @@
         [class.active]="activeFilter === 'collectables'"
         (click)="selectFilter('collectables')"
       >
-        Collectables
+        {{ "Collectables" | gameText }}
       </button>
 
     </div>
@@ -114,7 +114,7 @@
 
                 <img
                   [src]="item.icon"
-                  [alt]="item.name"
+                  [alt]="item.name | gameText"
                   class="item-icon"
                 />
 
@@ -163,7 +163,7 @@
 
             <img
               [src]="selectedItem.icon"
-              [alt]="selectedItem.name"
+              [alt]="selectedItem.name | gameText"
               class="selected-icon"
             />
 
@@ -175,7 +175,7 @@
           <!-- ----------------------------------------------------- -->
 
           <h2>
-            {{ selectedItem.name }}
+            {{ selectedItem.name | gameText }}
           </h2>
 
 
@@ -193,7 +193,7 @@
           <!-- ----------------------------------------------------- -->
 
           <p class="selected-description">
-            {{ selectedItem.description }}
+            {{ selectedItem.description | gameText }}
           </p>
 
 
@@ -206,7 +206,7 @@
             <div class="buff-panel">
 
               <span class="buff-title">
-                Effect
+                {{ "Effect" | gameText }}
               </span>
 
               <span class="buff-value">
@@ -235,7 +235,7 @@
           @if (isGear(selectedItem)) {
             <p class="selected-description">{{ isEquipped(selectedItem) ? 'EQUIPADO' : 'Não equipado' }}</p>
             @for (slot of equipmentSlots; track slot) {
-              <p class="selected-description">{{ equipmentLabels[slot] }}: {{ equippedName(slot) }}</p>
+              <p class="selected-description">{{ equipmentLabels[slot] | gameText }}: {{ equippedName(slot) | gameText }}</p>
             }
           }
           <div class="selected-actions">
@@ -255,7 +255,7 @@
               type="button"
               (click)="dropItem()"
             >
-              Drop
+              {{ "Drop" | gameText }}
             </button>
 
           </div>
@@ -267,7 +267,7 @@
         <div class="no-selection">
 
           <p>
-            Select an item
+            {{ "Select an item" | gameText }}
           </p>
 
         </div>

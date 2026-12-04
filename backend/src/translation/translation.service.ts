@@ -1,56 +1,89 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-interface TranslationResult {
-  text: string;
-  to: string;
+interface DeepLResponse {
+  translations: Array<{ text: string }>;
 }
 
-interface TranslationResponse {
-  translations: TranslationResult[];
-}
+const targetCodes: Record<string, string> = {
+  en: 'EN-US', pt: 'PT-BR', es: 'ES', fr: 'FR', de: 'DE',
+  ja: 'JA', ko: 'KO', 'zh-Hans': 'ZH-HANS', it: 'IT', ru: 'RU',
+};
 
 @Injectable()
 export class TranslationService {
-  private readonly endpoint = 'https://api.cognitive.microsofttranslator.com';
-
   constructor(private readonly configService: ConfigService) {}
 
-  async translate(
-    text: string,
-    targetLanguage: string,
-    sourceLanguage = 'en',
-  ): Promise<string> {
-    const key = this.configService.getOrThrow<string>('AZURE_TRANSLATOR_KEY');
+  private credentials() {
+    const key = this.configService.getOrThrow<string>('DEEPL_API_KEY').trim();
+    if (!key) throw new Error('DEEPL_API_KEY está vazia.');
+    // Usa o padrão oficial de seleção de endpoint pela chave.
+    const endpoint = key.endsWith(':fx')
+      ? 'https://api-free.deepl.com'
+      : 'https://api.deepl.com';
+    return { key, endpoint };
+  }
 
-    const url = new URL('/translate', this.endpoint);
-
-    url.searchParams.set('api-version', '3.0');
-    url.searchParams.set('from', sourceLanguage);
-    url.searchParams.set('to', targetLanguage);
-
-    const response = await fetch(url, {
-      method: 'POST',
+  private async request(path: string, body?: object): Promise<unknown> {
+    const { key, endpoint } = this.credentials();
+    const response = await fetch(endpoint + path, {
+      method: body ? 'POST' : 'GET',
       headers: {
-        'Ocp-Apim-Subscription-Key': key,
+        Authorization: `DeepL-Auth-Key ${key}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify([{ Text: text }]),
-      signal: AbortSignal.timeout(10000),
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(60000),
     });
-
     if (!response.ok) {
-      throw new Error(`Azure Translator retornou HTTP ${response.status}`);
+      const detail = response.status === 403 ? 'Confira a chave e o plano.'
+        : response.status === 456 ? 'Franquia de tradução esgotada.'
+        : response.status === 429 ? 'Limite de requisições; tente novamente mais tarde.'
+        : 'Confira a configuração ou tente novamente.';
+      throw new Error(`DeepL retornou HTTP ${response.status}. ${detail}`);
     }
+    return response.json();
+  }
 
-    const data = (await response.json()) as TranslationResponse[];
-
-    const translation = data[0]?.translations[0]?.text;
-
-    if (translation === undefined) {
-      throw new Error('Nenhuma tradução foi retornada.');
+  // Consulta a franquia sem traduzir conteúdo e sem exibir a chave.
+  async usage(): Promise<{ character_count: number; character_limit: number }> {
+    const result = await this.request('/v2/usage') as { character_count: number; character_limit: number };
+    if (!Number.isFinite(result.character_count) || !Number.isFinite(result.character_limit)) {
+      throw new Error('Resposta de uso do DeepL inesperada.');
     }
+    return result;
+  }
 
-    return translation;
+  async translate(text: string, targetLanguage: string, sourceLanguage = 'en'): Promise<string> {
+    const [row] = await this.translateBatch([text], [targetLanguage], sourceLanguage);
+    return row[targetLanguage];
+  }
+
+  // Mantém o contrato anterior: cada texto recebe um mapa de idiomas.
+  async translateBatch(texts: readonly string[], targets: readonly string[], source?: string): Promise<Array<Record<string, string>>> {
+    if (!texts.length || !targets.length) return [];
+    if (texts.length > 50) throw new Error('O DeepL aceita até 50 textos por lote.');
+    const rows: Array<Record<string, string>> = texts.map(() => ({}));
+    const sourceCode = source === 'zh-Hans' ? 'ZH' : source?.toUpperCase();
+    for (const target of targets) {
+      const targetCode = targetCodes[target];
+      if (!targetCode) throw new Error(`Idioma não suportado: ${target}`);
+      if (target === source) {
+        texts.forEach((text, index) => { rows[index][target] = text; });
+        continue;
+      }
+      const body = {
+        text: texts,
+        target_lang: targetCode,
+        ...(sourceCode ? { source_lang: sourceCode } : {}),
+      };
+      const data = await this.request('/v2/translate', body) as DeepLResponse;
+      if (!Array.isArray(data.translations) || data.translations.length !== texts.length ||
+          data.translations.some(t => typeof t?.text !== 'string' || !t.text.trim())) {
+        throw new Error('Resposta de tradução incompleta.');
+      }
+      data.translations.forEach((entry, index) => { rows[index][target] = entry.text; });
+    }
+    return rows;
   }
 }

@@ -15,6 +15,7 @@ import {
 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { LanguageService } from '../../../services/language/language.service';
 
 import {
   AccountSessionService
@@ -45,14 +46,14 @@ interface EditableProfile {
         class="outline-button"
         (click)="openEditor()"
       >
-        ✎ EDITAR INFORMAÇÕES
+        ✎ {{ languageService.profileText('Editar informações') }}
       </button>
 
       <dialog #editDialog class="edit-dialog" aria-labelledby="edit-profile-title">
         <div class="dialog-heading">
           <div>
             <span class="eyebrow">PERSONAL DOSSIER</span>
-            <h2 id="edit-profile-title">Editar informações</h2>
+            <h2 id="edit-profile-title">{{ languageService.profileText('Editar informações') }}</h2>
           </div>
 
           <button
@@ -72,7 +73,7 @@ interface EditableProfile {
           (ngSubmit)="saveChanges()"
         >
           <label>
-            <span>Nome do jogador</span>
+            <span>{{ languageService.profileText('Nome do jogador') }}</span>
             <input
               type="text"
               name="username"
@@ -83,7 +84,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Gênero</span>
+            <span>{{ languageService.profileText('Gênero') }}</span>
             <input
               type="text"
               name="gender"
@@ -94,7 +95,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Pronomes</span>
+            <span>{{ languageService.profileText('Pronomes') }}</span>
             <input
               type="text"
               name="pronouns"
@@ -105,7 +106,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Data de nascimento</span>
+            <span>{{ languageService.profileText('Data de nascimento') }}</span>
             <input
               type="date"
               name="birthday"
@@ -116,21 +117,20 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Idioma</span>
+            <span>{{ languageService.profileText('IDIOMA') }}</span>
             <select
               name="language"
               required
               [(ngModel)]="draft.language"
             >
-              <option value="Português">Português</option>
-              <option value="English">English</option>
-              <option value="日本語">日本語</option>
-              <option value="Español">Español</option>
+              @for (option of languageService.options; track option.code) {
+                <option [value]="option.code">{{ option.label }}</option>
+              }
             </select>
           </label>
 
           <label class="full-width">
-            <span>Biografia</span>
+            <span>{{ languageService.profileText('Biografia') }}</span>
             <textarea
               name="bio"
               rows="4"
@@ -150,16 +150,12 @@ interface EditableProfile {
               type="button"
               class="outline-button"
               (click)="cancel()"
-            >
-              CANCELAR
-            </button>
+            >{{ languageService.profileText('CANCELAR') }}</button>
 
             <button
               type="submit"
               class="primary-button"
-            >
-              SALVAR ALTERAÇÕES
-            </button>
+            >{{ languageService.profileText('SALVAR ALTERAÇÕES') }}</button>
           </footer>
         </form>
         </div>
@@ -181,8 +177,8 @@ interface EditableProfile {
         >
           {{
             startCompleted
-              ? 'SALVAR E VOLTAR AO GAME'
-              : 'CONFIRMAR PERSONAGEM E JOGAR'
+              ? languageService.profileText('SALVAR E VOLTAR AO GAME')
+              : languageService.profileText('CONFIRMAR PERSONAGEM E JOGAR')
           }}
 
           <span>→</span>
@@ -381,6 +377,7 @@ export class ProfileFlowControls {
   editDialog?: ElementRef<HTMLDialogElement>;
 
   readonly session = inject(AccountSessionService);
+  readonly languageService = inject(LanguageService);
 
   private readonly playerService = inject(PlayerService);
   private readonly router = inject(Router);
@@ -443,7 +440,7 @@ export class ProfileFlowControls {
     const name = this.draft.username.trim();
     const gender = this.draft.gender.trim();
     const pronouns = this.draft.pronouns.trim();
-    const language = this.draft.language.trim();
+    const language = this.languageService.options.find(option => option.code === this.draft.language);
 
     if (
       !name ||
@@ -453,7 +450,7 @@ export class ProfileFlowControls {
       !this.validBirthday(this.draft.birthday)
     ) {
       this.error =
-        'Preencha todos os campos e informe uma data válida.';
+        this.languageService.profileText('Preencha todos os campos e informe uma data válida.');
       return;
     }
 
@@ -462,11 +459,12 @@ export class ProfileFlowControls {
       gender,
       pronouns,
       birthday: this.draft.birthday,
-      language,
+      language: language.label,
       bio: this.draft.bio.trim()
     });
 
     this.playerService.saveProfile();
+    this.languageService.setLanguage(language.code);
     this.cancel();
   }
 
@@ -542,7 +540,7 @@ export class ProfileFlowControls {
       birthday: this.toIsoDate(
         profile.birthday || ''
       ),
-      language: profile.language || 'Português',
+      language: this.languageService.language(),
       bio: profile.bio || ''
     };
   }

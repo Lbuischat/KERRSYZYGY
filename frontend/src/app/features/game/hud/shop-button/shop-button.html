@@ -6,7 +6,7 @@
     type="button"
     class="currency-shop-btn"
     routerLink="/shop"
-    aria-label="Abrir loja"
+    [attr.aria-label]="&quot;Abrir loja&quot; | gameText"
   >
 
     <svg
@@ -81,7 +81,7 @@
     type="button"
     class="currency-add-btn"
     routerLink="/shop"
-    aria-label="Abrir loja"
+    [attr.aria-label]="&quot;Abrir loja&quot; | gameText"
   >
     <span>+</span>
   </button>

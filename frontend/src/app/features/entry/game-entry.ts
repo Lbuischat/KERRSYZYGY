@@ -53,8 +53,11 @@ export class GameEntry {
     this.showLanguages.set(false);
   }
 
+    // Exibe o nome do idioma atualmente selecionado.
   currentLanguageLabel(): string {
     switch (this.languageService.language()) {
+      case 'en':
+        return 'English';
       case 'pt':
         return 'Português';
       case 'es':
@@ -63,6 +66,16 @@ export class GameEntry {
         return 'Français';
       case 'de':
         return 'Deutsch';
+      case 'ja':
+        return '日本語';
+      case 'ko':
+        return '한국어';
+      case 'zh-Hans':
+        return '简体中文';
+      case 'it':
+        return 'Italiano';
+      case 'ru':
+        return 'Русский';
       default:
         return 'English';
     }

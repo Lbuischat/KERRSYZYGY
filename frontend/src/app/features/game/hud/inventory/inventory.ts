@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import {
   Component,
   Output,
@@ -19,7 +20,7 @@ import {
 @Component({
   selector: 'app-inventory',
 
-  imports: [],
+  imports: [GameplayTextPipe],
 
   templateUrl: './inventory.html',
 

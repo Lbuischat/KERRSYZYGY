@@ -132,7 +132,7 @@
             letter-spacing: 0.04em;
           "
         >
-          VOCÊ MORREU
+          {{ "VOCÊ MORREU" | gameText }}
         </h2>
 
         <!-- MESSAGE -->
@@ -145,10 +145,7 @@
             line-height: 1.8;
           "
         >
-          Até as estrelas mais brilhantes
-          podem se apagar.
-
-          Sua jornada ainda não terminou.
+          {{ "Até as estrelas mais brilhantes podem se apagar. Sua jornada ainda não terminou." | gameText }}
         </p>
 
         <!-- RESTART -->
@@ -178,7 +175,7 @@
             ↻
           </span>
 
-          REINICIAR JOGO
+          {{ "REINICIAR JOGO" | gameText }}
         </button>
 
         <p
@@ -188,7 +185,7 @@
             font-size: 11px;
           "
         >
-          XP, créditos e missões serão mantidos.
+          {{ "XP, créditos e missões serão mantidos." | gameText }}
         </p>
 
       </section>

@@ -25,7 +25,7 @@
 
     <!-- BACK -->
     <button type="button" class="back-button" (click)="goBack()">
-        ← Back
+        {{ "← Back" | gameText }}
     </button>
 
 
@@ -33,13 +33,13 @@
     <header class="settings-header">
         <h1>
             @if (activeSection === 'gameplay') {
-                Gameplay
+                {{ "Gameplay" | gameText }}
             } @else if (activeSection === 'sound') {
-                Sound
+                {{ "Sound" | gameText }}
             } @else if (activeSection === 'accessibility') {
-                Accessibility
+                {{ "Accessibility" | gameText }}
             } @else {
-                Graphics
+                {{ "Graphics" | gameText }}
             }
         </h1>
     </header>
@@ -59,8 +59,8 @@
             <!-- SHOW DAMAGE NUMBERS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Show Damage Numbers</h2>
-                    <p>Display damage values when attacking enemies.</p>
+                    <h2>{{ "Show Damage Numbers" | gameText }}</h2>
+                    <p>{{ "Display damage values when attacking enemies." | gameText }}</p>
                 </div>
 
                 <button
@@ -68,7 +68,7 @@
                     class="star-btn"
                     [class.on]="settings.showDamageNumbers"
                     [attr.aria-pressed]="settings.showDamageNumbers"
-                    aria-label="Toggle Show Damage Numbers"
+                    [attr.aria-label]="&quot;Toggle Show Damage Numbers&quot; | gameText"
                     (click)="settings.toggleDamageNumbers()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -104,8 +104,8 @@
             <!-- SHOW TUTORIALS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Show Tutorials</h2>
-                    <p>Display tutorial prompts and introductory guidance.</p>
+                    <h2>{{ "Show Tutorials" | gameText }}</h2>
+                    <p>{{ "Display tutorial prompts and introductory guidance." | gameText }}</p>
                 </div>
 
                 <button
@@ -113,7 +113,7 @@
                     class="star-btn"
                     [class.on]="settings.showTutorials"
                     [attr.aria-pressed]="settings.showTutorials"
-                    aria-label="Toggle Show Tutorials"
+                    [attr.aria-label]="&quot;Toggle Show Tutorials&quot; | gameText"
                     (click)="settings.toggleTutorials()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -149,8 +149,8 @@
             <!-- HINTS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Hints</h2>
-                    <p>Show contextual hints while playing.</p>
+                    <h2>{{ "Hints" | gameText }}</h2>
+                    <p>{{ "Show contextual hints while playing." | gameText }}</p>
                 </div>
 
                 <button
@@ -158,7 +158,7 @@
                     class="star-btn"
                     [class.on]="settings.hints"
                     [attr.aria-pressed]="settings.hints"
-                    aria-label="Toggle Hints"
+                    [attr.aria-label]="&quot;Toggle Hints&quot; | gameText"
                     (click)="settings.toggleHints()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -194,8 +194,8 @@
             <!-- DIFFICULTY -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Difficulty</h2>
-                    <p>Enemy damage and movement speed. Level 1 keeps original balance; level 10 is harder.</p>
+                    <h2>{{ "Difficulty" | gameText }}</h2>
+                    <p>{{ "Enemy damage and movement speed. Level 1 keeps original balance; level 10 is harder." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -216,7 +216,7 @@
                         step="1"
                         [value]="settings.difficulty"
                         (input)="settings.setDifficulty(+$any($event.target).value)"
-                        aria-label="Difficulty"
+                        [attr.aria-label]="&quot;Difficulty&quot; | gameText"
                     />
 
                 </div>
@@ -226,8 +226,8 @@
             <!-- ENEMY HEALTH BARS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Enemy Health Bars</h2>
-                    <p>Display health bars above enemies.</p>
+                    <h2>{{ "Enemy Health Bars" | gameText }}</h2>
+                    <p>{{ "Display health bars above enemies." | gameText }}</p>
                 </div>
 
                 <button
@@ -235,7 +235,7 @@
                     class="star-btn"
                     [class.on]="settings.enemyHealthBars"
                     [attr.aria-pressed]="settings.enemyHealthBars"
-                    aria-label="Toggle Enemy Health Bars"
+                    [attr.aria-label]="&quot;Toggle Enemy Health Bars&quot; | gameText"
                     (click)="settings.toggleEnemyHealthBars()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -270,8 +270,8 @@
 
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Auto Equip</h2>
-                    <p>Equip newly acquired gear when it improves its slot.</p>
+                    <h2>{{ "Auto Equip" | gameText }}</h2>
+                    <p>{{ "Equip newly acquired gear when it improves its slot." | gameText }}</p>
                 </div>
 
                 <button
@@ -279,7 +279,7 @@
                     class="binary-toggle"
                     [class.on]="settings.autoEquip"
                     [attr.aria-pressed]="settings.autoEquip"
-                    aria-label="Toggle Auto Equip"
+                    [attr.aria-label]="&quot;Toggle Auto Equip&quot; | gameText"
                     (click)="settings.toggleAutoEquip()"
                 >
                     <span class="binary-star binary-star-left">
@@ -297,8 +297,8 @@
             <!-- AUTO SAVE -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Auto Save</h2>
-                    <p>Automatically save your outdoor position. Items, XP and quests always save.</p>
+                    <h2>{{ "Auto Save" | gameText }}</h2>
+                    <p>{{ "Automatically save your outdoor position. Items, XP and quests always save." | gameText }}</p>
                 </div>
 
                 <button
@@ -306,7 +306,7 @@
                     class="binary-toggle"
                     [class.on]="settings.autoSave"
                     [attr.aria-pressed]="settings.autoSave"
-                    aria-label="Toggle Auto Save"
+                    [attr.aria-label]="&quot;Toggle Auto Save&quot; | gameText"
                     (click)="settings.toggleAutoSave()"
                 >
                     <span class="binary-star binary-star-left">
@@ -321,7 +321,7 @@
                 </button>
             </div>
 
-            <div class="setting-row"><div class="setting-info"><h2>Save position now</h2><p aria-live="polite">{{ saveMessage || 'Save your last safe outdoor position.' }}</p></div><button class="settings-action" type="button" (click)="saveNow()">Save</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Save position now" | gameText }}</h2><p aria-live="polite">{{ (saveMessage || 'Save your last safe outdoor position.') | gameText }}</p></div><button class="settings-action" type="button" (click)="saveNow()">{{ "Save" | gameText }}</button></div>
         </section>
 
 
@@ -336,8 +336,8 @@
             <!-- MASTER VOLUME -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Master Volume</h2>
-                    <p>Adjust the overall volume of the game.</p>
+                    <h2>{{ "Master Volume" | gameText }}</h2>
+                    <p>{{ "Adjust the overall volume of the game." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -358,7 +358,7 @@
                         step="1"
                         [value]="settings.masterVolume"
                         (input)="settings.setMasterVolume(+$any($event.target).value)"
-                        aria-label="Master Volume"
+                        [attr.aria-label]="&quot;Master Volume&quot; | gameText"
                     />
 
                 </div>
@@ -368,8 +368,8 @@
             <!-- MUSIC VOLUME -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Music Volume</h2>
-                    <p>Adjust the volume of background music.</p>
+                    <h2>{{ "Music Volume" | gameText }}</h2>
+                    <p>{{ "Adjust the volume of background music." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -390,7 +390,7 @@
                         step="1"
                         [value]="settings.musicVolume"
                         (input)="settings.setMusicVolume(+$any($event.target).value)"
-                        aria-label="Music Volume"
+                        [attr.aria-label]="&quot;Music Volume&quot; | gameText"
                     />
 
                 </div>
@@ -400,8 +400,8 @@
             <!-- SFX VOLUME -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>SFX Volume</h2>
-                    <p>Adjust the volume of sound effects.</p>
+                    <h2>{{ "SFX Volume" | gameText }}</h2>
+                    <p>{{ "Adjust the volume of sound effects." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -422,7 +422,7 @@
                         step="1"
                         [value]="settings.sfxVolume"
                         (input)="settings.setSfxVolume(+$any($event.target).value)"
-                        aria-label="SFX Volume"
+                        [attr.aria-label]="&quot;SFX Volume&quot; | gameText"
                     />
 
                 </div>
@@ -432,8 +432,8 @@
             <!-- ENVIRONMENT -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Environment</h2>
-                    <p>Adjust the volume of environmental sounds.</p>
+                    <h2>{{ "Environment" | gameText }}</h2>
+                    <p>{{ "Adjust the volume of environmental sounds." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -454,7 +454,7 @@
                         step="1"
                         [value]="settings.environmentVolume"
                         (input)="settings.setEnvironmentVolume(+$any($event.target).value)"
-                        aria-label="Environment Volume"
+                        [attr.aria-label]="&quot;Environment Volume&quot; | gameText"
                     />
 
                 </div>
@@ -464,8 +464,8 @@
             <!-- MONSTERS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Monsters</h2>
-                    <p>Adjust the volume of monster sounds.</p>
+                    <h2>{{ "Monsters" | gameText }}</h2>
+                    <p>{{ "Adjust the volume of monster sounds." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -486,7 +486,7 @@
                         step="1"
                         [value]="settings.monstersVolume"
                         (input)="settings.setMonstersVolume(+$any($event.target).value)"
-                        aria-label="Monsters Volume"
+                        [attr.aria-label]="&quot;Monsters Volume&quot; | gameText"
                     />
 
                 </div>
@@ -496,8 +496,8 @@
             <!-- NATURE -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Nature</h2>
-                    <p>Adjust the volume of nature sounds.</p>
+                    <h2>{{ "Nature" | gameText }}</h2>
+                    <p>{{ "Adjust the volume of nature sounds." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -518,7 +518,7 @@
                         step="1"
                         [value]="settings.natureVolume"
                         (input)="settings.setNatureVolume(+$any($event.target).value)"
-                        aria-label="Nature Volume"
+                        [attr.aria-label]="&quot;Nature Volume&quot; | gameText"
                     />
 
                 </div>
@@ -528,8 +528,8 @@
             <!-- SUBTITLES -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Subtitles</h2>
-                    <p>Display captions for important sound events.</p>
+                    <h2>{{ "Subtitles" | gameText }}</h2>
+                    <p>{{ "Display captions for important sound events." | gameText }}</p>
                 </div>
 
                 <button
@@ -537,7 +537,7 @@
                     class="star-btn"
                     [class.on]="settings.subtitles"
                     [attr.aria-pressed]="settings.subtitles"
-                    aria-label="Toggle Subtitles"
+                    [attr.aria-label]="&quot;Toggle Subtitles&quot; | gameText"
                     (click)="settings.toggleSubtitles()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -573,8 +573,8 @@
             <!-- MUTE ALL -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Mute All</h2>
-                    <p>Mute all game audio.</p>
+                    <h2>{{ "Mute All" | gameText }}</h2>
+                    <p>{{ "Mute all game audio." | gameText }}</p>
                 </div>
 
                 <button
@@ -582,7 +582,7 @@
                     class="star-btn"
                     [class.on]="settings.muteAll"
                     [attr.aria-pressed]="settings.muteAll"
-                    aria-label="Toggle Mute All"
+                    [attr.aria-label]="&quot;Toggle Mute All&quot; | gameText"
                     (click)="settings.toggleMuteAll()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -628,8 +628,8 @@
             <!-- REDUCE FLASHES -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Reduce Flashes</h2>
-                    <p>Reduce bright flashes and sudden visual effects.</p>
+                    <h2>{{ "Reduce Flashes" | gameText }}</h2>
+                    <p>{{ "Reduce bright flashes and sudden visual effects." | gameText }}</p>
                 </div>
 
                 <button
@@ -637,7 +637,7 @@
                     class="star-btn"
                     [class.on]="settings.reduceFlashes"
                     [attr.aria-pressed]="settings.reduceFlashes"
-                    aria-label="Toggle Reduce Flashes"
+                    [attr.aria-label]="&quot;Toggle Reduce Flashes&quot; | gameText"
                     (click)="settings.toggleReduceFlashes()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -673,8 +673,8 @@
             <!-- SCREEN SHAKE -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Screen Shake</h2>
-                    <p>Shake the world when hit (disabled on Low graphics).</p>
+                    <h2>{{ "Screen Shake" | gameText }}</h2>
+                    <p>{{ "Shake the world when hit (disabled on Low graphics)." | gameText }}</p>
                 </div>
 
                 <button
@@ -682,7 +682,7 @@
                     class="star-btn"
                     [class.on]="settings.screenShake"
                     [attr.aria-pressed]="settings.screenShake"
-                    aria-label="Toggle Screen Shake"
+                    [attr.aria-label]="&quot;Toggle Screen Shake&quot; | gameText"
                     (click)="settings.toggleScreenShake()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -718,8 +718,8 @@
             <!-- MOTION BLUR -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Motion Blur</h2>
-                    <p>Adds a subtle blur during dash, except on Low graphics.</p>
+                    <h2>{{ "Motion Blur" | gameText }}</h2>
+                    <p>{{ "Adds a subtle blur during dash, except on Low graphics." | gameText }}</p>
                 </div>
 
                 <button
@@ -727,7 +727,7 @@
                     class="star-btn"
                     [class.on]="settings.motionBlur"
                     [attr.aria-pressed]="settings.motionBlur"
-                    aria-label="Toggle Motion Blur"
+                    [attr.aria-label]="&quot;Toggle Motion Blur&quot; | gameText"
                     (click)="settings.toggleMotionBlur()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -763,8 +763,8 @@
             <!-- COLOR BLIND MODE -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Color Blind Mode</h2>
-                    <p>Adds contrasting patterns to health and stamina bars.</p>
+                    <h2>{{ "Color Blind Mode" | gameText }}</h2>
+                    <p>{{ "Adds contrasting patterns to health and stamina bars." | gameText }}</p>
                 </div>
 
                 <button
@@ -772,7 +772,7 @@
                     class="star-btn"
                     [class.on]="settings.colorBlindMode"
                     [attr.aria-pressed]="settings.colorBlindMode"
-                    aria-label="Toggle Color Blind Mode"
+                    [attr.aria-label]="&quot;Toggle Color Blind Mode&quot; | gameText"
                     (click)="settings.toggleColorBlindMode()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -808,8 +808,8 @@
             <!-- UI SCALE -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>UI Scale</h2>
-                    <p>HUD size: 85%, 100% or 115%.</p>
+                    <h2>{{ "UI Scale" | gameText }}</h2>
+                    <p>{{ "HUD size: 85%, 100% or 115%." | gameText }}</p>
                 </div>
 
                 <div class="constellation-slider">
@@ -830,7 +830,7 @@
                         step="1"
                         [value]="settings.uiScale"
                         (input)="settings.setUiScale(+$any($event.target).value)"
-                        aria-label="UI Scale"
+                        [attr.aria-label]="&quot;UI Scale&quot; | gameText"
                     />
 
                 </div>
@@ -840,8 +840,8 @@
             <!-- AUTO PICKUP -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Auto Pickup</h2>
-                    <p>Automatically collect nearby berries.</p>
+                    <h2>{{ "Auto Pickup" | gameText }}</h2>
+                    <p>{{ "Automatically collect nearby berries." | gameText }}</p>
                 </div>
 
                 <button
@@ -849,7 +849,7 @@
                     class="star-btn"
                     [class.on]="settings.autoPickup"
                     [attr.aria-pressed]="settings.autoPickup"
-                    aria-label="Toggle Auto Pickup"
+                    [attr.aria-label]="&quot;Toggle Auto Pickup&quot; | gameText"
                     (click)="settings.toggleAutoPickup()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -885,8 +885,8 @@
             <!-- REDUCED KEYBINDS -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Reduced Keybinds</h2>
-                    <p>Adds Space to dodge and Enter to interact; original keys still work.</p>
+                    <h2>{{ "Reduced Keybinds" | gameText }}</h2>
+                    <p>{{ "Adds Space to dodge and Enter to interact; original keys still work." | gameText }}</p>
                 </div>
 
                 <button
@@ -894,7 +894,7 @@
                     class="star-btn"
                     [class.on]="settings.reducedKeybinds"
                     [attr.aria-pressed]="settings.reducedKeybinds"
-                    aria-label="Toggle Reduced Keybinds"
+                    [attr.aria-label]="&quot;Toggle Reduced Keybinds&quot; | gameText"
                     (click)="settings.toggleReducedKeybinds()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -930,8 +930,8 @@
             <!-- CLICK TO WALK -->
             <div class="setting-row">
                 <div class="setting-info">
-                    <h2>Click to Walk</h2>
-                    <p>Left-click to walk; Ctrl + left-click attacks. Right-click shoots.</p>
+                    <h2>{{ "Click to Walk" | gameText }}</h2>
+                    <p>{{ "Left-click to walk; Ctrl + left-click attacks. Right-click shoots." | gameText }}</p>
                 </div>
 
                 <button
@@ -939,7 +939,7 @@
                     class="star-btn"
                     [class.on]="settings.clickToWalk"
                     [attr.aria-pressed]="settings.clickToWalk"
-                    aria-label="Toggle Click to Walk"
+                    [attr.aria-label]="&quot;Toggle Click to Walk&quot; | gameText"
                     (click)="settings.toggleClickToWalk()"
                 >
                     <svg class="star-system" viewBox="0 0 44 44" aria-hidden="true">
@@ -974,14 +974,14 @@
         </section>
         } @else if (activeSection === 'graphics') {
         <section class="settings-section">
-          <div class="setting-row"><div class="setting-info"><h2>Graphics Quality</h2><p>Adjust visual effects for your computer.</p></div></div>
+          <div class="setting-row"><div class="setting-info"><h2>{{ "Graphics Quality" | gameText }}</h2><p>{{ "Adjust visual effects for your computer." | gameText }}</p></div></div>
           <div class="quality-options">
             @for (quality of ['low','medium','high']; track quality) {
-              <button type="button" class="settings-action" [class.selected]="settings.graphicsQuality === quality" [attr.aria-pressed]="settings.graphicsQuality === quality" (click)="settings.setGraphicsQuality($any(quality))">{{ quality === 'low' ? 'Low · Performance' : quality === 'medium' ? 'Medium · Balanced' : 'High · Visual quality' }}</button>
+              <button type="button" class="settings-action" [class.selected]="settings.graphicsQuality === quality" [attr.aria-pressed]="settings.graphicsQuality === quality" (click)="settings.setGraphicsQuality($any(quality))">{{ (quality === 'low' ? 'Low · Performance' : quality === 'medium' ? 'Medium · Balanced' : 'High · Visual quality') | gameText }}</button>
             }
           </div>
-          <p>Low reduces decorative animations, shadows and blur. Medium reduces blur. High preserves the original effects.</p>
-          <button type="button" class="settings-action" (click)="settings.resetDefaults()">Restore defaults</button>
+          <p>{{ "Low reduces decorative animations, shadows and blur. Medium reduces blur. High preserves the original effects." | gameText }}</p>
+          <button type="button" class="settings-action" (click)="settings.resetDefaults()">{{ "Restore defaults" | gameText }}</button>
         </section>
 
         }
@@ -997,7 +997,7 @@
             [class.active]="activeSection === 'gameplay'"
             (click)="selectSection('gameplay')"
         >
-            Gameplay
+            {{ "Gameplay" | gameText }}
         </button>
 
         <button
@@ -1005,7 +1005,7 @@
             [class.active]="activeSection === 'sound'"
             (click)="selectSection('sound')"
         >
-            Sound
+            {{ "Sound" | gameText }}
         </button>
 
         <button
@@ -1013,10 +1013,10 @@
             [class.active]="activeSection === 'accessibility'"
             (click)="selectSection('accessibility')"
         >
-            Accessibility
+            {{ "Accessibility" | gameText }}
         </button>
 
-        <button type="button" [class.active]="activeSection === 'graphics'" (click)="selectSection('graphics')">Graphics</button>
+        <button type="button" [class.active]="activeSection === 'graphics'" (click)="selectSection('graphics')">{{ "Graphics" | gameText }}</button>
     </nav>
 
 </div>

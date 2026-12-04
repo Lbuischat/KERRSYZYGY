@@ -1,8 +1,9 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import { Component, Output, EventEmitter } from '@angular/core';
 
 @Component({
   selector: 'app-inventory-button',
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './inventory-button.html',
   styleUrl: './inventory-button.css',
 })

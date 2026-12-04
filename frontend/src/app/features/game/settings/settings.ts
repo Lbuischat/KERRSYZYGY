@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -6,7 +7,7 @@ import { GameSettingsService } from './settings.service';
 type SettingsSection = 'gameplay' | 'sound' | 'accessibility' | 'graphics';
 
 @Component({
-  imports: [],
+  imports: [GameplayTextPipe, ],
   selector: 'app-settings',
   styleUrl: './settings.css',
   templateUrl: './settings.html',

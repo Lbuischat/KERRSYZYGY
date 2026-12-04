@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { inject } from '@angular/core';
 import { GameSettingsService } from '../settings/settings.service';
 import { AudioService } from '../../../services/audio/audio.service';
@@ -14,7 +15,7 @@ import {
 @Component({
   selector: 'app-enemy',
   standalone: true,
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './enemy.html',
   styleUrl: './enemy.css'
 })

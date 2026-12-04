@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import {
   ChangeDetectorRef,
   Component,
@@ -43,7 +44,7 @@ type MovementDirection =
 @Component({
   selector: 'app-tutorial',
   standalone: true,
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './tutorial.html',
   styleUrl: './tutorial.css'
 })

@@ -1,9 +1,10 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { Component, input } from '@angular/core';
 import { InventoryService } from '../../../services/Inventory/inventory.service';
 
 @Component({
   selector: 'app-bush',
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './bush.html',
   styleUrl: './bush.css',
 })

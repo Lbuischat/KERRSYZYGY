@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import { CharacterPortrait } from '../../player-info/character-portrait';
 import { resolveCharacter } from '../../player-info/character-catalog';
 
@@ -30,7 +31,7 @@ interface WorldPoint {
 @Component({
   selector: 'app-player-info-bnt',
   standalone: true,
-  imports: [CommonModule, CharacterPortrait],
+  imports: [GameplayTextPipe, CommonModule, CharacterPortrait],
   templateUrl: './player-info-bnt.html',
   styleUrl: './player-info-bnt.css'
 })

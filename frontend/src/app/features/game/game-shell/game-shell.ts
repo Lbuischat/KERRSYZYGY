@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { GameSettingsService } from '../settings/settings.service';
 import { AudioService } from '../../../services/audio/audio.service';
 
@@ -30,7 +31,7 @@ import { resolveCharacter, SPRITES, type SpritePalette, type AccessoryKind } fro
 @Component({
   selector: 'app-game-shell',
   standalone: true,
-  imports: [
+  imports: [GameplayTextPipe, 
     Hud,
     GameWorld,
     Inventory,

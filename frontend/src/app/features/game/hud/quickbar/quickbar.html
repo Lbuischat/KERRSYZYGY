@@ -1,40 +1,38 @@
 
 <div
   class="quickbar-root"
-  aria-label="Atalhos de itens do jogador"
+  [attr.aria-label]="&quot;Atalhos de itens do jogador&quot; | gameText"
 >
 
   <!-- TUTORIAL -->
   @if (quickbar.tutorialVisible()) {
     <section
       class="quickbar-tip ks-context-hint"
-      aria-label="Tutorial da hotbar"
+      [attr.aria-label]="&quot;Tutorial da hotbar&quot; | gameText"
     >
       <button
         type="button"
         class="quickbar-tip-close"
         (click)="quickbar.dismissTutorial()"
-        aria-label="Fechar tutorial"
+        [attr.aria-label]="&quot;Fechar tutorial&quot; | gameText"
       >
         ×
       </button>
 
-      <strong>ATALHOS DE ITENS</strong>
+      <strong>{{ "ATALHOS DE ITENS" | gameText }}</strong>
 
       <p>
-        Clique em um dos três slots vazios e
-        escolha um consumível ou equipamento do inventário.
+        {{ "Clique em um dos três slots vazios e escolha um consumível ou equipamento do inventário." | gameText }}
       </p>
 
       <p>
-        Durante o jogo, aperte
+        {{ "Durante o jogo, aperte" | gameText }}
         <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd>
-        na <b>fileira superior</b> do teclado
-        para usar o item ou equipar a arma.
+        na <b>{{ "fileira superior" | gameText }}</b> {{ "do teclado para usar o item ou equipar a arma." | gameText }}
       </p>
 
       <p>
-        O teclado numérico não ativa os itens.
+        {{ "O teclado numérico não ativa os itens." | gameText }}
       </p>
     </section>
   }
@@ -44,7 +42,7 @@
     <div
       class="quickbar-picker"
       role="dialog"
-      aria-label="Escolher item para a hotbar"
+      [attr.aria-label]="&quot;Escolher item para a hotbar&quot; | gameText"
     >
 
       <div class="quickbar-picker-heading">
@@ -55,7 +53,7 @@
         <button
           type="button"
           (click)="selecting.set(null)"
-          aria-label="Fechar seleção"
+          [attr.aria-label]="&quot;Fechar seleção&quot; | gameText"
         >
           ×
         </button>
@@ -66,7 +64,7 @@
           type="button"
           class="quickbar-option"
           (click)="equip(item.id)"
-          [title]="item.description"
+          [title]="item.description | gameText"
         >
 
           @if (item.icon) {
@@ -77,8 +75,8 @@
           }
 
           <span>
-            <b>{{ item.name }}</b>
-            <small>{{ item.description }}</small>
+            <b>{{ item.name | gameText }}</b>
+            <small>{{ item.description | gameText }}</small>
           </span>
 
           <em>×{{ item.quantity }}</em>
@@ -87,8 +85,7 @@
       } @empty {
 
         <p class="quickbar-empty">
-          Você ainda não tem consumíveis ou equipamentos disponíveis.
-          Colha frutas ou adquira itens na loja.
+          {{ "Você ainda não tem consumíveis ou equipamentos disponíveis. Colha frutas ou adquira itens na loja." | gameText }}
         </p>
 
       }
@@ -102,7 +99,7 @@
           class="quickbar-unequip"
           (click)="unequip(selecting()!)"
         >
-          Remover deste slot
+          {{ "Remover deste slot" | gameText }}
         </button>
       }
 
@@ -138,7 +135,7 @@
           @if (item.icon) {
             <img
               [src]="item.icon"
-              [alt]="item.name"
+              [alt]="item.name | gameText"
             />
           }
 
@@ -161,7 +158,7 @@
       type="button"
       class="quickbar-help"
       (click)="quickbar.showTutorial()"
-      aria-label="Como usar a hotbar"
+      [attr.aria-label]="&quot;Como usar a hotbar&quot; | gameText"
     >
       ?
     </button>

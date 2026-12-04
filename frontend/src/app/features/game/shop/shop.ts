@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { isPlatformBrowser } from '@angular/common';
 import {
   Component,
@@ -67,7 +68,7 @@ interface ShopSaveData {
 @Component({
   selector: 'app-shop',
   standalone: true,
-  imports: [ShopCbb],
+  imports: [ShopCbb, GameplayTextPipe],
   templateUrl: './shop.html',
   styleUrl: './shop.css'
 })

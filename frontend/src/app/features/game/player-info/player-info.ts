@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { isPlatformBrowser } from '@angular/common';
 import { InventoryService } from '../../../services/Inventory/inventory.service';
 import { UpgradeService } from '../../../services/Inventory/upgrade.service';
@@ -16,8 +17,9 @@ import { RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 
 import { PlayerService } from '../../../services/player.service';
+import { LanguageService } from '../../../services/language/language.service';
 import { TaskService } from '../../../services/tasks/task.service';
-import { Task } from '../../tasks/task-panel/task.model';
+import { Task, PersonalQuestRecord, questStats } from '../../tasks/task-panel/task.model';
 
 import { CHARACTERS, resolveCharacter, characterPassiveDescription } from './character-catalog';
 
@@ -31,7 +33,7 @@ import {
 @Component({
   selector: 'app-player-info',
   standalone: true,
-  imports: [
+  imports: [GameplayTextPipe, 
     RouterLink,
     FormsModule,
     CharacterPortrait,
@@ -47,6 +49,7 @@ export class PlayerInfo implements OnDestroy {
   // =========================================
 
   tasks: Task[] = [];
+  readonly languageService = inject(LanguageService);
 
   private readonly inventory = inject(InventoryService);
   private readonly upgrades = inject(UpgradeService);
@@ -79,6 +82,19 @@ export class PlayerInfo implements OnDestroy {
     try { return JSON.parse(localStorage.getItem(this.account.storageKey(key)) || 'null'); }
     catch { return null; }
   }
+  get personalQuests(): PersonalQuestRecord[] {const data=this.readSaved('playerQuests');return Array.isArray(data)?data.filter(q=>q && typeof q.id==='number'):[];}
+  get productivity() {return questStats(this.personalQuests,new Date(),this.restDays);}
+  get campaigns() {const groups=new Map<string,PersonalQuestRecord[]>();for(const q of this.personalQuests){if(!q.campaign||q.privateQuest)continue;groups.set(q.campaign,[...(groups.get(q.campaign)??[]),q]);}return [...groups].map(([name,quests])=>({name,total:quests.length,completed:quests.filter(q=>q.completed).length}));}
+  get milestones() {const p=this.productivity;return [{label:'Apprentice adventurer',value:p.completed,target:10},{label:'Focus keeper',value:p.focus,target:300},{label:'Steady traveler',value:p.streak,target:7},{label:'Legendary adventurer',value:p.completed,target:100}];}
+  readonly restDayOptions=[{day:0,label:'Sunday'},{day:1,label:'Monday'},{day:2,label:'Tuesday'},{day:3,label:'Wednesday'},{day:4,label:'Thursday'},{day:5,label:'Friday'},{day:6,label:'Saturday'}];
+  get restDays():number[]{const days=this.readSaved('quest-rest-days-v1');return Array.isArray(days)?days.filter(d=>Number.isInteger(d)&&d>=0&&d<=6):[];}
+  toggleRestDay(day:number):void {if(!isPlatformBrowser(this.platform))return;const days=this.restDays;const next=days.includes(day)?days.filter(d=>d!==day):[...days,day];if(next.length<7)localStorage.setItem(this.account.storageKey('quest-rest-days-v1'),JSON.stringify(next));}
+  get weeklyGoal():number {const n=Number(this.readSaved('quest-weekly-goal-v1'));return n>0?Math.min(1000,n):5;}
+  set weeklyGoal(n:number){if(isPlatformBrowser(this.platform)&&Number.isFinite(n)&&n>=1&&n<=1000)localStorage.setItem(this.account.storageKey('quest-weekly-goal-v1'),JSON.stringify(Math.floor(n)));}
+  get weeklyFocusGoal():number {const n=Number(this.readSaved('quest-weekly-focus-v1'));return n>0?Math.min(10080,n):60;}
+  set weeklyFocusGoal(n:number){if(isPlatformBrowser(this.platform)&&Number.isFinite(n)&&n>=1&&n<=10080)localStorage.setItem(this.account.storageKey('quest-weekly-focus-v1'),JSON.stringify(Math.floor(n)));}
+  get dayRating():number {const x=this.readSaved('quest-day-rating-v1') as {date:string;rating:number}|null;return x?.date===new Date().toDateString()?x.rating:0;}
+  setDayRating(n:number):void {if(isPlatformBrowser(this.platform))localStorage.setItem(this.account.storageKey('quest-day-rating-v1'),JSON.stringify({date:new Date().toDateString(),rating:n}));}
   get history() {
     const saved = this.readSaved('playerQuests');
     const completed = Array.isArray(saved) ? saved.filter(q=>q && q.completed === true) : [];

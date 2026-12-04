@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 
 import {
   Component,
@@ -21,7 +22,7 @@ import { type InventoryItem, canQuickbar, gearFor } from '../inventory/inventory
 @Component({
   selector: 'app-quickbar',
   standalone: true,
-  imports: [],
+  imports: [GameplayTextPipe],
   templateUrl: './quickbar.html',
   styleUrl: './quickbar.css'
 })

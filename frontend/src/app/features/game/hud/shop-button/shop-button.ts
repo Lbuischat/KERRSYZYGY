@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -8,7 +9,7 @@ import { PlayerService } from '../../../../services/player.service';
 @Component({
   selector: 'app-shop-button',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [GameplayTextPipe, CommonModule, RouterLink],
   templateUrl: './shop-button.html',
   styleUrl: './shop-button.css'
 })

@@ -112,6 +112,8 @@ const SPAWN = local(256,286);
 const ASSETS = '/assets/village/';
 
 export class GuildRuntime {
+  constructor(private readonly tr: (text: string) => string = text => text) {}
+
   private layer: HTMLDivElement | null = null;
   private camera: HTMLElement | null = null;
   private world: HTMLElement | null = null;
@@ -129,6 +131,7 @@ export class GuildRuntime {
   questStage?: () => number;
   acceptQuest?: () => void;
   personalQuests?: () => PersonalQuest[];
+  personalMilestones?: () => {label:string;value:number;target:number}[];
   private mode:'guild'|'city'|'sirius'='guild';
   private floor=0;
   private roomArt:HTMLDivElement|null=null;
@@ -140,12 +143,12 @@ export class GuildRuntime {
   private visitElapsed=0;
   private barMenu(body:HTMLElement,button:(label:string,fn:()=>void)=>HTMLButtonElement):void {
     const doc=body.ownerDocument;const balance=doc.createElement('p');const status=doc.createElement('p');status.setAttribute('role','status');status.style.color='#e8c78f';
-    const intro=doc.createElement('p');intro.textContent=BAR.lines[Math.floor(Math.random()*BAR.lines.length)];intro.style.color='#c4afd9';
+    const intro=doc.createElement('p');intro.textContent=this.tr(BAR.lines[Math.floor(Math.random()*BAR.lines.length)]);intro.style.color='#c4afd9';
     const list=doc.createElement('div');body.append(intro,balance,status,list);
     const render=()=>{balance.textContent=`Saldo: ${this.barWallet?.balance()??0} créditos · Receitas de aventureiro · Sem álcool`;list.replaceChildren();
       for(const p of BAR_WALLET_ITEMS){const row=doc.createElement('article');Object.assign(row.style,{display:'flex',alignItems:'center',gap:'12px',padding:'8px 0',borderBottom:'1px solid #514764'});
         const img=doc.createElement('img');img.src=p.item.icon??'/assets/berry.png';img.alt='';Object.assign(img.style,{width:'32px',height:'32px',objectFit:'contain',imageRendering:'pixelated'});
-        const info=doc.createElement('div');info.style.flex='1';const name=doc.createElement('strong');name.textContent=p.item.name;const desc=doc.createElement('div');desc.textContent=p.item.description;desc.style.fontSize='12px';info.append(name,desc);
+        const info=doc.createElement('div');info.style.flex='1';const name=doc.createElement('strong');name.textContent=this.tr(p.item.name);const desc=doc.createElement('div');desc.textContent=this.tr(p.item.description);desc.style.fontSize='12px';info.append(name,desc);
         const buy=button(`${p.price} créditos`,()=>{const wallet=this.barWallet;if(!wallet||!wallet.spend(p.price)){status.textContent='Créditos insuficientes.';return;}try{wallet.grant(p.item);}catch{wallet.refund(p.price);status.textContent='Compra não concluída.';render();return;}status.textContent=`+1 ${p.item.name} · Adicionado ao inventário`;wallet.pickup();render();});buy.disabled=!this.barWallet||this.barWallet.balance()<p.price;buy.style.opacity=buy.disabled?'.5':'1';row.append(img,info,buy);list.append(row);
       }};render();
   }
@@ -162,7 +165,7 @@ export class GuildRuntime {
       else {const next=route[(a.index+1)%route.length];if(next.scene!==a.scene){a.scene=next.scene;a.x=next.x;a.y=next.y;a.index=(a.index+1)%route.length;a.wait=next.wait;}
         else {const dx=next.x-a.x,dy=next.y-a.y,len=Math.hypot(dx,dy);if(len<=Math.max(.5,52*dt)){a.x=next.x;a.y=next.y;a.index=(a.index+1)%route.length;a.wait=next.wait;}else{a.x+=dx/len*52*dt;a.y+=dy/len*52*dt;a.direction=Math.abs(dx)>Math.abs(dy)?(dx>0?2:3):(dy>0?0:1);a.phase+=dt*7;moving=true;}}}
       if(!paint)return;const parent=a.scene==='inside'?this.layer:exterior;const visible=current===a.scene&&!!parent&&Math.hypot(px-a.x,py-a.y)<1000;if(!visible||!parent){if(a.node)a.node.style.display='none';return;}this.visitorNode(i,parent);const node=a.node!;node.style.display='block';node.style.transform=`translate(${Math.round(a.x-20)}px,${Math.round(a.y-24)}px)`;const sprite=node.firstElementChild as HTMLElement;sprite.style.backgroundPosition=`${-(moving?1+Math.floor(a.phase)%2:0)*40}px ${-a.direction*48}px`;
-      if(a.hint){a.hint.textContent=a.talk>0?`${VISITORS[i].name}: ${VISITORS[i].lines[(a.line+VISITORS[i].lines.length-1)%VISITORS[i].lines.length]}`:`E · ${VISITORS[i].name}`;a.hint.classList.toggle('ks-context-hint',a.talk<=0);a.hint.style.display=a.talk>0||dist<=64?'block':'none';}
+      if(a.hint){a.hint.textContent=a.talk>0?`${VISITORS[i].name}: ${this.tr(VISITORS[i].lines[(a.line+VISITORS[i].lines.length-1)%VISITORS[i].lines.length])}`:`E · ${VISITORS[i].name}`;a.hint.classList.toggle('ks-context-hint',a.talk<=0);a.hint.style.display=a.talk>0||dist<=64?'block':'none';}
     });
   }
   visitorDistance(px:number,py:number):number {const scene=this.active?(this.mode==='guild'?'inside':'city'):'outside';return Math.min(Infinity,...this.visitors.filter(a=>a.scene===scene).map(a=>{const d=Math.hypot(px-a.x,py-a.y);return d<=64?d:Infinity;}));}
@@ -190,12 +193,13 @@ export class GuildRuntime {
       const nav=doc.createElement('div');card.append(nav);
       const render=(personal:boolean)=>{body.replaceChildren();if(personal){const quests=this.personalQuests?.()??[];if(!quests.length)add('Sem missões pendentes','Crie suas missões pessoais pelo painel de missões do HUD.');for(const q of quests)add(q.name,`${q.mode==='focus'?'FOCUS':'NORMAL'}${q.dueDate?' · Prazo: '+q.dueDate:''}\n${q.details||'Sem descrição.'}`);return;}
         const stage=this.questStage?.()??0;const box=add('O Despertar da Forja · '+(['Disponível','Aceita','Em andamento','Concluída'][stage]??'Disponível'),(this.questBoard?.()??'')+'\nRecompensa: Espada de Aster, Catalisador, 50 XP, 100 créditos e 25 Shop XP.');if(stage===0)box.append(button('Aceitar missão',()=>{this.acceptQuest?.();render(false);}));};
-      nav.append(button('Missões do jogo',()=>render(false)),button('Minhas missões pendentes',()=>render(true)));render(false);
+      const milestones=()=>{body.replaceChildren();for(const item of this.personalMilestones?.()??[]) add(this.tr(item.label),`${item.value} / ${item.target} · ${item.value>=item.target?this.tr('Conquista registrada'):this.tr('Em progresso')}`);};
+      nav.append(button('Missões do jogo',()=>render(false)),button('Minhas missões pendentes',()=>render(true)),button(this.tr('Conquistas pessoais'),milestones));render(false);
     }else if(kind==='bar'){this.barMenu(body,button);}
     else if(kind==='observatory'){
       this.observatoryCleanup=mountObservatoryPanel(body,this.observatoryAccess,()=>this.barWallet?.balance()??0);
     }
-    else{const list=doc.createElement('div');const read=doc.createElement('div');body.append(list,read);for(const book of BOOKS){list.append(button(book.title,()=>{read.replaceChildren();const h=doc.createElement('h3');h.textContent=book.title;h.style.color='#e3cfff';const p=doc.createElement('p');p.textContent=book.body;read.append(h,p);read.scrollIntoView({block:'nearest'});}));}const note=doc.createElement('p');note.textContent='Selecione um livro para abrir suas páginas.';read.append(note);}
+    else{const list=doc.createElement('div');const read=doc.createElement('div');body.append(list,read);for(const book of BOOKS){list.append(button(this.tr(book.title),()=>{read.replaceChildren();const h=doc.createElement('h3');h.textContent=this.tr(book.title);h.style.color='#e3cfff';const p=doc.createElement('p');p.textContent=this.tr(book.body);read.append(h,p);read.scrollIntoView({block:'nearest'});}));}const note=doc.createElement('p');note.textContent='Selecione um livro para abrir suas páginas.';read.append(note);}
     card.append(body);overlay.append(card);this.world.append(overlay);this.panel=overlay;close.focus();
   }
   get active(): boolean { return this.layer !== null; }
@@ -217,7 +221,7 @@ export class GuildRuntime {
     const hint = doc.createElement('div'); hint.classList.add('ks-context-hint'); Object.assign(hint.style,{position:'absolute',transform:'translate(-50%,-100%)',padding:'5px 9px',font:'bold 12px sans-serif',background:'#242036',color:'#f5eaff',border:'1px solid #a99bd7',borderRadius:'5px',display:'none',zIndex:'2'}); layer.appendChild(hint);
     const message = doc.createElement('div'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
     Object.assign(message.style,{position:'absolute',zIndex:'3',width:'260px',maxWidth:'72vw',boxSizing:'border-box',transform:'translate(-50%,-100%)',padding:'12px',border:'1px solid #aa9bd6',borderRadius:'8px',background:'#201c32',color:'#f0ecfa',font:'13px/1.4 sans-serif',display:'none'});
-    const name = doc.createElement('div'); Object.assign(name.style,{color:'#d0b9ff',fontWeight:'bold',marginBottom:'5px'}); const text = doc.createElement('div'); const next = doc.createElement('div'); next.textContent='E · Interagir novamente'; Object.assign(next.style,{fontSize:'10px',color:'#ac9dc6',marginTop:'6px'}); message.append(name,text,next); layer.appendChild(message);
+    const name = doc.createElement('div'); Object.assign(name.style,{color:'#d0b9ff',fontWeight:'bold',marginBottom:'5px'}); const text = doc.createElement('div'); const next = doc.createElement('div'); next.textContent=this.tr('E · Interagir novamente'); Object.assign(next.style,{fontSize:'10px',color:'#ac9dc6',marginTop:'6px'}); message.append(name,text,next); layer.appendChild(message);
     camera.appendChild(layer); camera.classList.add('guild-interior');
     this.layer=layer; this.hint=hint; this.message=message; this.name=name; this.text=text;
     this.lastValid = { x: SPAWN.x-size/2, y: SPAWN.y-size/2 };
@@ -275,7 +279,7 @@ export class GuildRuntime {
     if(s===BAR){this.openPanel('Cantina da Nebulosa','bar');return;}
     if(s.name==='Quadro de missões'){this.openPanel('Mural de missões','board');return;}
     if(s.name==='Arquivo de Aster'){this.openPanel('Biblioteca de Aster','books');return;}
-    const i=this.lineIndexes.get(s.name)??0;this.name.textContent=s.name;this.text.textContent=(s.name==='Quadro de missões'?this.questBoard?.():undefined)??s.lines[i];this.lineIndexes.set(s.name,(i+1)%s.lines.length);this.activeStation=s;this.messageTime=10;
+    const i=this.lineIndexes.get(s.name)??0;this.name.textContent=this.tr(s.name);this.text.textContent=this.tr((s.name==='Quadro de missões'?this.questBoard?.():undefined)??s.lines[i]);this.lineIndexes.set(s.name,(i+1)%s.lines.length);this.activeStation=s;this.messageTime=10;
     this.message.style.left=`${Math.max(GUILD_ROOM.x+145,Math.min(GUILD_ROOM.x+GUILD_ROOM.w-145,s.at.x))}px`;this.message.style.top=`${s.at.y-30}px`;this.message.style.display='block';
   }
   closeDialogue():void { this.closePanel();this.activeStation=null;this.messageTime=0;if(this.message)this.message.style.display='none'; }

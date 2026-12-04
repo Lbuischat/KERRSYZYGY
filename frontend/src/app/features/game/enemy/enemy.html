@@ -20,7 +20,7 @@
   <img
     class="enemy-sprite"
     [src]="spritePath"
-    [alt]="enemyName"
+    [alt]="enemyName | gameText"
     [style.filter]="caveTier > 0 ? 'hue-rotate(' + (caveTier * 55) + 'deg)' : null"
     draggable="false"
   />
@@ -35,8 +35,8 @@
 
   <!-- Identificação do slime elite -->
   @if (stone) {
-    <span class="elite-label guardian-label">{{ enemyName }}</span>
+    <span class="elite-label guardian-label">{{ (enemyName) | gameText }}</span>
   } @else if (elite) {
-    <span class="elite-label">ELITE</span>
+    <span class="elite-label">{{ "ELITE" | gameText }}</span>
   }
 </div>

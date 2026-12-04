@@ -47,19 +47,19 @@ button, input, textarea {
   position: relative;
   width: 100%;
   min-height: 100%;
-  padding: 32px 40px 70px;
+  padding: 24px clamp(16px, 3vw, 40px) 48px;
   overflow-x: hidden;
   color: #f5f6ff;
 
   background:
     radial-gradient(
       circle at 15% 10%,
-      rgba(102, 82, 220, .22),
+      rgba(102, 82, 220, .12),
       transparent 30%
     ),
     radial-gradient(
       circle at 85% 25%,
-      rgba(51, 125, 225, .16),
+      rgba(51, 125, 225, .10),
       transparent 32%
     ),
     radial-gradient(
@@ -111,8 +111,8 @@ button, input, textarea {
   gap: 20px;
 
   width: 100%;
-  max-width: 1250px;
-  margin: 0 auto 30px;
+  max-width: 1160px;
+  margin: 0 auto 22px;
 }
 
 .back-button {
@@ -160,9 +160,9 @@ button, input, textarea {
 .header-title h1 {
   margin: 0;
   color: white;
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: clamp(25px, 3vw, 32px);
   font-weight: 800;
-  letter-spacing: 6px;
+  letter-spacing: 2px;
 }
 
 .header-title p {
@@ -188,14 +188,12 @@ button, input, textarea {
   z-index: 2;
 
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.1fr)
-    minmax(360px, .9fr);
-  align-items: start;
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
 
   width: 100%;
-  max-width: 1250px;
+  max-width: 1160px;
   margin: 0 auto;
 }
 
@@ -203,16 +201,16 @@ button, input, textarea {
 .journal-card {
   position: relative;
   min-width: 0;
-  padding: 26px;
+  padding: 22px;
 
-  border: 1px solid rgba(160, 170, 255, .14);
-  border-radius: 20px;
+  border: 1px solid #4a405f;
+  border-radius: 14px;
 
   background:
     linear-gradient(
       145deg,
-      rgba(20, 23, 48, .96),
-      rgba(8, 10, 24, .97)
+      #19182d,
+      #101222
     );
 
   box-shadow:
@@ -249,7 +247,7 @@ button, input, textarea {
   align-items: flex-start;
   justify-content: space-between;
   gap: 15px;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .eyebrow {
@@ -284,7 +282,7 @@ form {
 
 .field {
   position: relative;
-  margin-bottom: 22px;
+  margin-bottom: 17px;
 }
 
 .field > label {
@@ -328,7 +326,7 @@ input {
 }
 
 textarea {
-  min-height: 110px;
+  min-height: 92px;
   padding: 13px 14px;
   resize: vertical;
   line-height: 1.5;
@@ -375,7 +373,7 @@ textarea::placeholder {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 85px;
+  min-height: 78px;
   padding: 14px;
 
   border: 1px solid rgba(255, 255, 255, .08);
@@ -501,7 +499,7 @@ textarea::placeholder {
   justify-content: center;
   gap: 7px;
 
-  min-height: 82px;
+  min-height: 76px;
   height: auto;
   padding: 14px 12px;
 
@@ -556,8 +554,8 @@ textarea::placeholder {
 ========================================= */
 
 .reward-preview {
-  margin-top: 34px;
-  margin-bottom: 26px;
+  margin-top: 18px;
+  margin-bottom: 18px;
   padding: 18px;
 
   border: 1px solid rgba(145, 130, 255, .32);
@@ -1136,6 +1134,7 @@ textarea::placeholder {
 @media (max-width: 1000px) {
   .quest-layout {
     grid-template-columns: 1fr;
+    align-items: start;
   }
 }
 
@@ -1239,8 +1238,8 @@ textarea::placeholder {
   .quest-expanded-actions button {
     transition: none;
   }
+}
 
-  
 /* ==============================================
    KERRSYZYGY — NEW QUEST
    MELHORIAS VISUAIS DO CABEÇALHO
@@ -1394,4 +1393,97 @@ textarea::placeholder {
   }
 }
 
+/* Identidade visual do diário: mesma linguagem dos painéis do jogo. */
+.journal-card {
+  display: flex;
+  flex-direction: column;
 }
+.section-heading {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #403650;
+}
+.section-heading > div { min-width: 0; }
+.section-heading h2,
+.creator-card .section-heading h2 { font-weight: 700; color: #ece3f8; font-size: 21px; }
+.eyebrow { color: #b0a1cf; font-size: 10px; letter-spacing: 1.1px; }
+.header-title p { color: #aaa1bd; font-size: 13px; }
+.field > label { color: #cfc2e2; font-size: 11px; letter-spacing: .7px; }
+.field > label span, .character-count { color: #a29ab5; font-size: 10px; }
+input, textarea { background: #101222; border-color: #403850; font-size: 14px; }
+input::placeholder, textarea::placeholder { color: #938aa7; }
+.choice-card, .difficulty-button, .date-options button {
+  background: #111322;
+  border-color: #37334c;
+}
+.choice-card.selected { border-color: #a18be0; background: #2c2547; }
+.choice-card.selected:has(.choice-icon.focus) { border-color: #75bfe9; background: #172e43; }
+.choice-icon { background: #2d2545; border: 1px solid #4a3b66; }
+.choice-icon.focus { background: #182d43; border-color: #355878; }
+.choice-copy strong, .difficulty-button strong { font-size: 13px; letter-spacing: .4px; }
+.choice-copy small, .difficulty-button span, .field-info { color: #aaa3bb; font-size: 12px; }
+.difficulty-button { align-items: center; text-align: center; gap: 5px; }
+.difficulty-button::before { content: '◇'; font-size: 20px; line-height: 1; }
+.difficulty-button.medium::before { content: '◇ ◇'; }
+.difficulty-button.hard::before { content: '◇ ◇ ◇'; }
+.difficulty-button.easy { color: #8dd2b6; }
+.difficulty-button.medium { color: #e3c17f; }
+.difficulty-button.hard { color: #e797a9; }
+.difficulty-button.selected::before { content: '◆'; }
+.difficulty-button.medium.selected::before { content: '◆ ◆'; }
+.difficulty-button.hard.selected::before { content: '◆ ◆ ◆'; }
+.reward-preview, .weekly-summary { background: #111423; border-color: #39364e; border-radius: 10px; }
+.reward-title, .weekly-title span, .weekly-title strong { font-size: 11px; color: #c4b2e0; }
+.reward-title small { color: #b1a7c1; font-size: 10px; }
+.reward-values, .weekly-rewards { gap: 8px; }
+.reward-values > div, .weekly-rewards > div { min-width: 0; text-align: center; background: #1c1b30; border: 1px solid #38334d; padding: 10px 6px; }
+.reward-values span, .weekly-rewards small { color: #b3a9c6; font-size: 11px; overflow-wrap: anywhere; }
+.reward-values strong, .weekly-rewards strong { font-size: 19px; }
+.reward-values > div:nth-child(1) strong, .weekly-rewards > div:nth-child(1) strong { color: #c2a5f7; }
+.reward-values > div:nth-child(2) strong, .weekly-rewards > div:nth-child(2) strong { color: #ecc88b; }
+.reward-values > div:nth-child(3) strong, .weekly-rewards > div:nth-child(3) strong { color: #90c9de; }
+.duration-grid button, .date-options button { font-size: 11px; color: #b9aecf; }
+.create-button, .cancel-button { font-size: 12px; min-height: 44px; }
+.create-button { flex: 1; background: linear-gradient(135deg, #6855b5, #485ca3); border-color: #9a85d5; }
+.journal-tabs { padding: 0; background: none; gap: 6px; }
+.journal-tabs button { border: 1px solid #38334d; background: #111322; color: #b0a5c5; font-size: 11px; overflow-wrap: anywhere; }
+.journal-tabs button.active { border-color: #9a84ce; background: #2b2545; color: #eee4ff; }
+.empty-journal { flex: 1; min-height: 180px; }
+.empty-journal h3 { font-size: 13px; }
+.empty-journal p { font-size: 12px; color: #a59ab9; }
+.journal-quest { background: #1c1c32; border-color: #48405e; border-radius: 10px; }
+.journal-quest.expanded { background: #25203a; border-color: #8b72b9; }
+.journal-icon { background: #302747; border-color: #514365; }
+.journal-content h3 { font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
+.journal-difficulty, .journal-mode, .journal-meta { font-size: 11px; }
+.journal-mode, .journal-meta { color: #b2a7cc; }
+.expanded-description { font-size: 13px; color: #d0c5e0; }
+.expanded-info span, .quest-expanded-actions button, .view-all-button { font-size: 11px; }
+.journal-footer p { color: #a59ab9; font-size: 11px; }
+button:focus-visible { outline: 2px solid #c2a9f4; outline-offset: 3px; }
+@media (max-width: 1000px) { .empty-journal { flex: initial; } }
+@media (max-width: 650px) { .header-title h1 { letter-spacing: 1px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Opções e visões do diário: mantém a rolagem da página. */
+.quest-layout {align-items:stretch; grid-template-columns:repeat(2,minmax(0,1fr));}
+.quest-advanced,.quest-tools,.quest-progress,.quest-calendar {padding:14px;border:1px solid #493e68;border-radius:9px;background:#121323;display:grid;gap:12px;margin:12px 0;color:#d7cdea;}
+.quest-advanced summary,.quest-tools summary {cursor:pointer;color:#c1a8f1;font-weight:650;}
+.advanced-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
+.quest-advanced label,.quest-tools label,.quest-calendar label {display:grid;gap:6px;font-size:.85rem;color:#c9bedf;}
+.quest-advanced input:not([type=checkbox]),.quest-tools input:not([type=checkbox]),.quest-advanced select,.quest-tools select,.quest-calendar input,.quest-advanced textarea {width:100%;min-width:0;padding:9px;color:#f2eaff;background:#0c0d1a;border:1px solid #4b4166;border-radius:5px;}
+.quest-advanced button,.quest-tools button,.quest-progress button,.quest-calendar button,.quest-board button,.quest-expanded-content .quest-tools-row button {background:#25213b;color:#e5d9fa;border:1px solid #51436c;border-radius:5px;padding:7px 10px;cursor:pointer;white-space:normal;}
+.quest-advanced button.selected,.quest-tools button.selected,.quest-expanded-content button.selected {border-color:#ae93ee;background:#453467;}
+.quest-tools-row,.repeat-days,.step-entry,.advanced-checks {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.step-entry input {flex:1;min-width:80px;}
+.advanced-checks label,.quest-progress label,.quest-tools .privacy-toggle {display:flex;align-items:center;gap:7px;}
+.quest-progress progress {width:100%;accent-color:#ac91eb;}
+.quest-board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.quest-board section,.quest-board article,.quest-calendar article {display:grid;gap:8px;background:#18182c;border:1px solid #3c3553;border-radius:7px;padding:9px;overflow-wrap:anywhere;}
+.quest-board h3 {font-size:.82rem;color:#c7b4eb;}
+.quest-board small,.quest-status-line {color:#b5a3d0;font-size:.78rem;}
+.quest-tools-row span {font-size:.8rem;}
+@media(max-width:900px){.quest-layout{grid-template-columns:1fr;}.quest-board{grid-template-columns:1fr;}}
+@media(max-width:520px){.advanced-grid{grid-template-columns:1fr;}}

@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 
 import { isPlatformBrowser } from '@angular/common';
 
@@ -46,7 +47,7 @@ interface PanelStyle {
 @Component({
   selector: 'app-hud',
   standalone: true,
-  imports: [
+  imports: [GameplayTextPipe, 
     PlayerInfoBnt,
     ShopButton,
     TaskPanel,

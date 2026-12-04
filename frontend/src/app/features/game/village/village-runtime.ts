@@ -41,7 +41,7 @@ export class VillageRuntime {
   private dialogueText: HTMLDivElement | null = null;
   private speaker: Actor | null = null;
   private dialogueRemaining = 0;
-  readonly guild = new GuildRuntime();
+  readonly guild = new GuildRuntime(text => this.tr(text));
   questDialogue?: (residentId: string) => string | undefined;
   private welcome: HTMLDivElement | null = null;
   private welcomeTime = 0;
@@ -49,7 +49,10 @@ export class VillageRuntime {
   private discovered = new Set<string>();
   private welcomeSubtitle: HTMLDivElement | null = null;
 
-  constructor(private readonly regionKey: () => string = () => 'aster-discovered-regions-v1:guest') {}
+  constructor(
+    private readonly regionKey: () => string = () => 'aster-discovered-regions-v1:guest',
+    private readonly tr: (text: string) => string = text => text,
+  ) {}
 
   private discoverRegion(px: number, py: number): void {
     const key = this.regionKey();
@@ -71,8 +74,8 @@ export class VillageRuntime {
     this.discovered.add(id);
     try { localStorage.setItem(key, JSON.stringify([...this.discovered])); } catch { /* Keep current session. */ }
     const title = this.welcome.querySelector('strong');
-    if (title) title.textContent = id === 'village' ? '✦ Vila de Aster ✦' : '✦ Fazenda Astral ✦';
-    this.welcomeSubtitle.textContent = id === 'village' ? 'Onde pequenas conquistas acendem estrelas' : 'Onde a vida floresce sob as estrelas';
+    if (title) title.textContent = this.tr(id === 'village' ? '✦ Vila de Aster ✦' : '✦ Fazenda Astral ✦');
+    this.welcomeSubtitle.textContent = this.tr(id === 'village' ? 'Onde pequenas conquistas acendem estrelas' : 'Onde a vida floresce sob as estrelas');
     this.welcomeTime = 4;
     this.welcome.style.opacity = '1';
   }
@@ -119,7 +122,7 @@ export class VillageRuntime {
     }
     // Placas acima dos telhados, sem bloquear portas.
     for (const b of BUILDINGS.filter(b => b.id !== 'fonte')) {
-      const label = doc.createElement('span'); label.textContent = b.label;
+      const label = doc.createElement('span'); label.textContent = this.tr(b.label);
       Object.assign(label.style, { position: 'absolute', left: `${b.x + b.w / 2}px`, top: `${b.y - 13}px`, transform: 'translate(-50%, -50%)', padding: '3px 7px', font: 'bold 10px monospace', whiteSpace: 'nowrap', color: '#e5d5b4', background: '#393346', border: '1px solid #82728b', zIndex: '2' });
       fragment.appendChild(label);
     }
@@ -142,10 +145,10 @@ export class VillageRuntime {
     dialogue.setAttribute('role', 'status'); dialogue.setAttribute('aria-live', 'polite');
     Object.assign(dialogue.style, { position: 'absolute', left: '0', top: '0', width: '252px', maxWidth: '80vw', boxSizing: 'border-box', padding: '12px', color: '#f0ecfa', background: '#201c32', border: '1px solid #aa9bd6', borderRadius: '8px', font: '13px/1.4 sans-serif', zIndex: '10', pointerEvents: 'none', display: 'none' });
     Object.assign(name.style, { color: '#d0b9ff', fontWeight: 'bold', marginBottom: '5px' });
-    const hint = doc.createElement('div'); hint.textContent = 'E · Próxima fala';
+    const hint = doc.createElement('div'); hint.textContent = this.tr('E · Próxima fala');
     Object.assign(hint.style, { color: '#ac9dc6', fontSize: '10px', marginTop: '7px' });
     dialogue.append(name, text, hint); fragment.appendChild(dialogue);
-    const doorHint = doc.createElement('div'); doorHint.classList.add('ks-context-hint'); doorHint.textContent = 'E · Entrar na guilda';
+    const doorHint = doc.createElement('div'); doorHint.classList.add('ks-context-hint'); doorHint.textContent = this.tr('E · Entrar na guilda');
     Object.assign(doorHint.style,{position:'absolute',left:`${GUILD_DOOR.x}px`,top:`${GUILD_DOOR.y-28}px`,transform:'translate(-50%,-100%)',padding:'5px 8px',font:'bold 12px sans-serif',color:'#f4e6ff',background:'#242036',border:'1px solid #a99bd7',borderRadius:'5px',whiteSpace:'nowrap',display:'none',zIndex:'11'});
     fragment.appendChild(doorHint); this.doorHint=doorHint;
     layer.appendChild(fragment);
@@ -194,7 +197,7 @@ export class VillageRuntime {
     this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
     const atDoor=this.guild.nearDoor(px,py);
-    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const sirius=this.guild.nearSiriusDoor(px,py);const door=sirius?SIRIUS_DOOR:city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=sirius?'E · Entrar na casa de Sirius':city?'E · Entrar na prefeitura':'E · Entrar na guilda';this.doorHint.style.display=atDoor?'block':'none';}
+    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const sirius=this.guild.nearSiriusDoor(px,py);const door=sirius?SIRIUS_DOOR:city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=this.tr(sirius?'E · Entrar na casa de Sirius':city?'E · Entrar na prefeitura':'E · Entrar na guilda');this.doorHint.style.display=atDoor?'block':'none';}
     this.elapsed += dt;
     const paint = this.elapsed >= RENDER_INTERVAL;
     if (paint) {
@@ -249,7 +252,7 @@ export class VillageRuntime {
         const activity = !a.engaged && !a.moving && a.wait > 0 && a.distance < 220 && a.distance > RELEASE_RADIUS;
         a.indicator.style.display = show || activity ? 'block' : 'none';
         if (show) a.indicator.textContent = `E · ${a.data.name}`;
-        else if (activity) a.indicator.textContent = a.data.route[a.target].activity;
+        else if (activity) a.indicator.textContent = this.tr(a.data.route[a.target].activity);
       }
     }
   }
@@ -288,8 +291,8 @@ export class VillageRuntime {
     if(this.guild.visitorDistance(px,py)<(nearest?best:Infinity)&&this.guild.interactVisitor(px,py)){this.closeDialogue();return true;}
     if (!nearest || !this.dialogue || !this.dialogueName || !this.dialogueText) return false;
     this.speaker = nearest; nearest.engaged = true; nearest.indicator.style.display = 'none';
-    this.dialogueName.textContent = `${nearest.data.name} · ${nearest.data.role}`;
-    this.dialogueText.textContent = this.questDialogue?.(nearest.data.id) ?? nearest.data.lines[nearest.line];
+    this.dialogueName.textContent = `${nearest.data.name} · ${this.tr(nearest.data.role)}`;
+    this.dialogueText.textContent = this.tr(this.questDialogue?.(nearest.data.id) ?? nearest.data.lines[nearest.line]);
     nearest.line = (nearest.line+1) % nearest.data.lines.length;
     this.dialogueRemaining = 9;
     this.dialogue.style.left = `${Math.max(12, Math.min(2560-264, nearest.x-126))}px`;
