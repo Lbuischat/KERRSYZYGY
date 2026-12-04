@@ -3,16 +3,22 @@
     [class.transitioning]="isTransitioning()"
     [class.login-visible]="showLogin()">
 
-    <div class="title-layer">
+    <div class="title-layer" [attr.inert]="showLogin() || isTransitioning() ? '' : null">
         <app-title
             #title
+            [zoomingOut]="isTransitioning() || showLogin()"
             (remember)="enterLogin()">
         </app-title>
     </div>
 
-    <div class="login-layer">
+    @if (showLogin()) {
+    <div class="login-layer" [attr.inert]="!showLogin() ? '' : null">
         <app-login></app-login>
+        @if (route.snapshot.queryParamMap.get('saveError') === '1') {
+          <p class="entry-save-error">{{ "Não foi possível consultar o save. Tente entrar novamente." | gameText }}</p>
+        }
     </div>
+    }
 
 </div>
 
@@ -67,7 +73,7 @@
                 type="button"
                 (click)="changeLanguage('de')">
 
-                Deutsh
+                Deutsch
 
             </button>
 

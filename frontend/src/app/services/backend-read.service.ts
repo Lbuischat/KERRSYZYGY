@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AccountSessionService } from './account-session.service';
 import { PlayerService } from './player.service';
+import { CHARACTERS } from '../features/game/player-info/character-catalog';
 
 export interface NasaObservationResponse {
   observation: {
@@ -109,6 +110,41 @@ export class BackendReadService implements ObservatoryAccess {
 
   getCurrentSave(signal?: AbortSignal): Promise<{ save: unknown }> {
     return this.get('/saves/me', signal);
+  }
+
+  // Consulta o save autenticado; a marca antiga no navegador não autoriza entrar no mapa.
+  async verifyConfirmedStart(): Promise<boolean> {
+    const token = this.session.getAccessToken();
+    if (!token) throw new Error('Authentication required');
+    const result = await this.getCurrentSave();
+    if (this.session.getAccessToken() !== token) throw new Error('Session changed');
+    const save = result.save as {start_completed?: boolean; profile?: {characterName?: string}} | null;
+    const character = CHARACTERS.find(c => c.id === save?.profile?.characterName);
+    const completed = save?.start_completed === true && !!character;
+    if (completed && character) {
+      const profile = this.player.profile;
+      if (profile.characterName !== character.nome || !profile.characterCreated) {
+        profile.characterName = character.nome;
+        profile.characterCreated = true;
+        this.player.saveProfile();
+      }
+      this.session.markStartCompleted();
+    }
+    this.session.recordConfirmedStart(token, completed);
+    return completed;
+  }
+
+  // Só confirma a seleção após o servidor aceitar o personagem.
+  async selectCharacter(characterId: string): Promise<void> {
+    const token = this.session.getAccessToken();
+    if (!token) throw new Error('Authentication required');
+    const response = await fetch(`${this.baseUrl}/saves/me/character`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ characterId }), cache: 'no-store', credentials: 'omit', redirect: 'error',
+      signal: AbortSignal.timeout(35000),
+    });
+    if (!response.ok || this.session.getAccessToken() !== token) throw new Error('Character confirmation failed');
+    this.session.recordConfirmedStart(token, true);
   }
 
   getNasaObservation(signal?: AbortSignal): Promise<NasaObservationResponse> {

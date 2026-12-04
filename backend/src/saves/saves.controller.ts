@@ -62,6 +62,13 @@ export class SavesController {
     return { save };
   }
 
+  @Patch('me/character')
+  async selectCharacter(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    if (!request.user) throw new UnauthorizedException();
+    const save = await this.savesService.selectCharacter(request.user.sub, body);
+    return { save };
+  }
+
   @Patch('me/tutorial')
   async completeTutorial(@Req() request: AuthenticatedRequest) {
     if (!request.user) {

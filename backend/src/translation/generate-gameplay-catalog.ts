@@ -188,6 +188,7 @@ for (const character of characters.CHARACTERS) {
 // Extrai as propriedades de apresentação e mensagens dos sistemas integrados.
 const additional = [
   ['features/game/player-info/player-info.ts', 'pt'],
+  ['features/auth/login/login.ts', 'pt'],
   ['features/game/tutorial/tutorial.ts', 'en'],
   ['features/game/enemy/enemy.ts', 'pt'],
   ['features/game/settings/settings.ts', 'en'],
@@ -212,7 +213,7 @@ for (const [file, sourceLang] of additional) {
       function labels(n: ts.Node) { if (ts.isReturnStatement(n) && n.expression) collectLiteral(n.expression, 'pt'); ts.forEachChild(n, labels); }
       labels(node);
     }
-    if (ts.isCallExpression(node) && ['this.showSuccess','this.translate'].includes(node.expression.getText(source)) && node.arguments[0]) collectLiteral(node.arguments[0], sourceLang);
+    if (ts.isCallExpression(node) && ['this.showSuccess','this.translate','gameplayText'].includes(node.expression.getText(source)) && node.arguments[0]) collectLiteral(node.arguments[0], sourceLang);
     if (ts.isMethodDeclaration(node) && node.name.getText(source) === 'dateStatus') {
       function labels(n: ts.Node) { if (ts.isReturnStatement(n) && n.expression) collectLiteral(n.expression, 'en'); ts.forEachChild(n, labels); }
       labels(node);

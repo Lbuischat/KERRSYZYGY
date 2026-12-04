@@ -227,6 +227,23 @@ export class SavesService {
     return save;
   }
 
+  // Confirma somente o personagem. Nunca sobrescreve XP, créditos ou outros dados.
+  async selectCharacter(userId: string, body: unknown) {
+    const id = body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)['characterId'] : null;
+    if (typeof id !== 'string' || !CHARACTER_IDS.has(id)) {
+      throw new BadRequestException('Invalid character.');
+    }
+    await this.createSave(userId);
+    const save = await this.saveModel.findOneAndUpdate(
+      { user_id: new Types.ObjectId(userId), slot: 'main' },
+      { $set: { 'profile.characterName': id, 'profile.characterCreated': true, start_completed: true } },
+      { new: true, runValidators: true },
+    ).exec();
+    if (!save) throw new NotFoundException('Save not found.');
+    return save;
+  }
+
   // CONCLUIR TUTORIAL
   async completeTutorial(userId: string) {
     return this.completeMilestone(userId, 'tutorial_completed');

@@ -8,10 +8,13 @@ import {
   signal
 } from '@angular/core';
 
+export type JourneyStage = 'start' | 'character' | 'productivity' | 'playerinfo' | 'game';
+
 interface SessionInfo {
   accountId: string;
   username: string;
   accessToken?: string;
+  journeyStage?: JourneyStage;
 }
 
 @Injectable({
@@ -42,6 +45,45 @@ export class AccountSessionService {
   private readonly token = signal<string | null>(
     this.initialSession?.accessToken ?? null
   );
+
+  // Etapas da jornada nesta sessão. Não altera os dados do save.
+  private readonly stage = signal<JourneyStage>(this.initialSession?.journeyStage ?? 'start');
+  readonly journeyStage = this.stage.asReadonly();
+
+  advanceJourney(from: JourneyStage, to: JourneyStage): boolean {
+    const next: Partial<Record<JourneyStage, JourneyStage>> = {
+      start: 'character', character: 'productivity',
+      productivity: 'playerinfo', playerinfo: 'game'
+    };
+    if (!this.getAccessToken() || this.stage() !== from || next[from] !== to) return false;
+    this.setJourneyStage(to);
+    return true;
+  }
+
+  resetJourney(): void { this.setJourneyStage('start'); }
+
+  private setJourneyStage(value: JourneyStage): void {
+    this.stage.set(value);
+    const token = this.getAccessToken();
+    const accountId = this.accountId();
+    if (token && accountId && isPlatformBrowser(this.platformId)) {
+      sessionStorage.setItem(this.sessionKey, JSON.stringify({
+        accountId, username: this.accountName(), accessToken: token, journeyStage: value
+      }));
+    }
+  }
+
+  // Verificação do save vinculada ao token atual, nunca ao localStorage.
+  private verifiedStart: { token: string; completed: boolean } | null = null;
+
+  confirmedStartForSession(): boolean | null {
+    const token = this.getAccessToken();
+    return token && this.verifiedStart?.token === token ? this.verifiedStart.completed : null;
+  }
+
+  recordConfirmedStart(token: string, completed: boolean): void {
+    if (token === this.getAccessToken()) this.verifiedStart = { token, completed };
+  }
 
   // The backend verifies the JWT signature. This client-side check
   // only prevents sending expired tokens or tokens from another account.
@@ -126,6 +168,7 @@ export class AccountSessionService {
     const session: SessionInfo = {
       accountId,
       username,
+      journeyStage: 'start',
       ...(accessToken ? { accessToken } : {})
     };
 
@@ -136,6 +179,8 @@ export class AccountSessionService {
       );
     }
 
+    this.verifiedStart = null;
+    this.stage.set('start');
     this.token.set(accessToken);
     this.accountId.set(accountId);
     this.accountName.set(username);
@@ -205,6 +250,8 @@ export class AccountSessionService {
       );
     }
 
+    this.verifiedStart = null;
+    this.stage.set('start');
     this.token.set(null);
     this.accountId.set(null);
     this.accountName.set('');
@@ -255,7 +302,8 @@ export class AccountSessionService {
           typeof session['username'] === 'string'
             ? session['username']
             : '',
-        accessToken: this.validToken(session['accessToken'], session['accountId']) ?? undefined
+        accessToken: this.validToken(session['accessToken'], session['accountId']) ?? undefined,
+        journeyStage: (['start','character','productivity','playerinfo','game'] as const).find(stage => stage === session['journeyStage']) ?? 'start'
       };
     } catch {
       return null;

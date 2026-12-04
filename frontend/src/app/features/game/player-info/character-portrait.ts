@@ -1,5 +1,5 @@
 
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { characterAtlasPosition } from './character-catalog';
 
 export type CharacterKind =
@@ -40,13 +40,15 @@ export interface Personagem {
 
 @Component({
   selector: 'app-character-portrait',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   template: `<span class="portrait-art" role="img"
     [attr.aria-label]="'Retrato de ' + personagem.nome"
-    [style.background-position]="position"
+    [style.background-position]="position" [class.thumbnail]="thumbnail"
     [style.--portrait-accent]="personagem.colour"></span>`,
   styles: [`
     :host {display:block;aspect-ratio:1;min-width:0;max-width:100%;pointer-events:none;}
+    .portrait-art.thumbnail {background-image:url('/assets/sprites/character-thumbnails.webp');}
     .portrait-art {display:block;width:100%;height:100%;border-radius:inherit;
       background-color:#1a192b;background-image:url('/assets/sprites/character-portraits.webp');
       background-repeat:no-repeat;background-size:500% 400%;
@@ -56,6 +58,7 @@ export interface Personagem {
 })
 export class CharacterPortrait {
   @Input({ required: true }) personagem!: Personagem;
+  @Input() thumbnail = false;
   get position(): string {
     return characterAtlasPosition(this.personagem.id);
   }
