@@ -1,18 +1,18 @@
 
-<section class="quest-panel" aria-label="Quest panel">
+<section class="quest-panel" [attr.aria-label]="&quot;Quest panel&quot; | gameText">
 
   <!-- HEADER -->
   <header class="quest-topbar">
     <div>
-      <span class="quest-kicker">MISSION CONTROL</span>
-      <h2>QUESTS</h2>
+      <span class="quest-kicker">{{ "MISSION CONTROL" | gameText }}</span>
+      <h2>{{ "QUESTS" | gameText }}</h2>
     </div>
 
     <div
       class="daily-count"
       [class.daily-limit]="dailyCompletedCount >= maxDaily"
     >
-      <span>DAILY</span>
+      <span>{{ "DAILY" | gameText }}</span>
       <strong>{{ dailyCompletedCount }}/{{ maxDaily }}</strong>
     </div>
   </header>
@@ -26,12 +26,12 @@
     <div class="toast-star">✦</div>
 
     <div class="toast-copy">
-      <strong>{{ feedback.title }}</strong>
+      <strong>{{ (feedback.title) | gameText }}</strong>
 
       <div class="toast-rewards">
         <span>+{{ feedback.xp }} XP</span>
-        <span>+{{ feedback.credits }} Credits</span>
-        <span>+{{ feedback.shopXp }} Shop XP</span>
+        <span>+{{ feedback.credits }} {{ "Credits" | gameText }}</span>
+        <span>+{{ feedback.shopXp }} {{ "Shop XP" | gameText }}</span>
       </div>
     </div>
   </div>
@@ -44,10 +44,9 @@
     <span class="limit-star">✓</span>
 
     <div>
-      <strong>COMPLETED TODAY</strong>
+      <strong>{{ "COMPLETED TODAY" | gameText }}</strong>
       <small>
-        You completed all 10 daily missions.
-        New missions arrive tomorrow.
+        {{ "You completed all 10 daily missions. New missions arrive tomorrow." | gameText }}
       </small>
     </div>
   </div>
@@ -62,7 +61,7 @@
     <div class="quest-header-row">
       <div class="quest-tags">
         <span class="quest-badge daily">
-          DAILY QUEST
+          {{ "DAILY QUEST" | gameText }}
         </span>
       </div>
 
@@ -70,7 +69,7 @@
         class="quest-difficulty"
         [attr.data-difficulty]="daily.difficulty"
       >
-        {{ difficultyLabel(daily.difficulty) }}
+        {{ (difficultyLabel(daily.difficulty)) | gameText }}
       </span>
     </div>
 
@@ -78,15 +77,15 @@
       <span class="quest-symbol">{{ daily.icon }}</span>
 
       <div>
-        <h3>{{ daily.name }}</h3>
-        <p>{{ daily.details }}</p>
+        <h3>{{ (daily.name) | gameText }}</h3>
+        <p>{{ (daily.details) | gameText }}</p>
       </div>
     </div>
 
     <div class="reward-strip">
       <span>✦ +{{ daily.reward }} XP</span>
-      <span>◈ +{{ daily.credits }} Credits</span>
-      <span>✧ +{{ daily.shopXp }} Shop XP</span>
+      <span>◈ +{{ daily.credits }} {{ "Credits" | gameText }}</span>
+      <span>✧ +{{ daily.shopXp }} {{ "Shop XP" | gameText }}</span>
     </div>
 
     <div class="quest-actions">
@@ -96,7 +95,7 @@
         [disabled]="focusActive"
         (click)="completeDaily()"
       >
-        COMPLETE
+        {{ "COMPLETE" | gameText }}
       </button>
 
       <button
@@ -109,14 +108,14 @@
         "
         (click)="changeDailyQuest()"
       >
-        ↻ CHANGE {{ dailyChanges }}/{{ maxDailyChanges }}
+        ↻ {{ "CHANGE" | gameText }} {{ dailyChanges }}/{{ maxDailyChanges }}
       </button>
     </div>
   </article>
 
   <!-- PLAYER QUESTS -->
   <div class="player-section-title">
-    <span>YOUR QUESTS</span>
+    <span>{{ "YOUR QUESTS" | gameText }}</span>
     <i></i>
   </div>
 
@@ -131,13 +130,13 @@
       >
         <div class="quest-header-row">
           <div class="quest-tags">
-            <span class="quest-badge player">PLAYER</span>
+            <span class="quest-badge player">{{ "PLAYER" | gameText }}</span>
 
             <span
               class="quest-badge focus"
               *ngIf="quest.mode === 'focus'"
             >
-              FOCUS
+              {{ "FOCUS" | gameText }}
             </span>
           </div>
 
@@ -145,7 +144,7 @@
             class="quest-difficulty"
             [attr.data-difficulty]="quest.difficulty"
           >
-            {{ difficultyLabel(quest.difficulty) }}
+            {{ (difficultyLabel(quest.difficulty)) | gameText }}
           </span>
         </div>
 
@@ -154,7 +153,7 @@
 
           <div>
             <h4>{{ quest.name }}</h4>
-            <p>{{ quest.details || 'Personal mission.' }}</p>
+            <p>{{ quest.details || ('Personal mission.' | gameText) }}</p>
           </div>
         </div>
 
@@ -163,19 +162,21 @@
           class="focus-duration"
           *ngIf="quest.mode === 'focus'"
         >
-          <span>FOCUS DURATION</span>
+          <span>{{ "FOCUS DURATION" | gameText }}</span>
 
           <strong>
             {{ (quest.durationSeconds || 120) / 60 | number:'1.0-0' }}
-            MIN
+            {{ "MIN" | gameText }}
           </strong>
         </div>
 
+        @if(quest.steps?.length){<div class="quest-tracker">@for(step of quest.steps ?? [];track $index){<label><input type="checkbox" [checked]="step.done" [disabled]="focusActive" (change)="toggleQuestStep(quest,$index)" />{{step.text}}</label>}</div>}
+        @if(quest.target){<div class="quest-tracker"><span>{{quest.progress || 0}} / {{quest.target}} {{quest.unit}}</span><progress [value]="quest.progress || 0" [max]="quest.target || 1"></progress><button type="button" [disabled]="focusActive" (click)="advanceQuest(quest,-1)">−1</button><button type="button" [disabled]="focusActive" (click)="advanceQuest(quest,1)">+1</button></div>}
         <!-- REWARDS -->
         <div class="reward-strip">
           <span>✦ +{{ quest.reward }} XP</span>
-          <span>◈ +{{ quest.credits }} Credits</span>
-          <span>✧ +{{ quest.shopXp }} Shop XP</span>
+          <span>◈ +{{ quest.credits }} {{ "Credits" | gameText }}</span>
+          <span>✧ +{{ quest.shopXp }} {{ "Shop XP" | gameText }}</span>
         </div>
 
         <!-- ACTIONS -->
@@ -184,10 +185,10 @@
             type="button"
             class="quest-action primary"
             *ngIf="quest.mode === 'normal'"
-            [disabled]="focusActive"
+            [disabled]="focusActive || !questReady(quest)"
             (click)="completePlayerQuest(quest)"
           >
-            COMPLETE
+            {{ "COMPLETE" | gameText }}
           </button>
 
           <button
@@ -197,10 +198,10 @@
               quest.mode === 'focus' &&
               activeFocusQuestId !== quest.id
             "
-            [disabled]="focusActive"
+            [disabled]="focusActive || !questReady(quest)"
             (click)="startFocusQuest(quest)"
           >
-            START FOCUS
+            {{ "START FOCUS" | gameText }}
           </button>
 
           <button
@@ -212,7 +213,7 @@
             "
             disabled
           >
-            FOCUS ACTIVE
+            {{ "FOCUS ACTIVE" | gameText }}
           </button>
 
           <button
@@ -220,7 +221,7 @@
             class="quest-action secondary icon-action"
             [disabled]="focusActive"
             (click)="showAnother(slot)"
-            aria-label="Show another quest"
+            [attr.aria-label]="&quot;Show another quest&quot; | gameText"
           >
             ↻
           </button>
@@ -230,9 +231,9 @@
       <!-- EMPTY SLOT -->
       <ng-template #emptyQuest>
         <article class="quest-card empty-card">
-          <h4>NO QUEST</h4>
+          <h4>{{ "NO QUEST" | gameText }}</h4>
 
-          <p>Create a personal mission.</p>
+          <p>{{ "Create a personal mission." | gameText }}</p>
 
           <button
             type="button"
@@ -240,7 +241,7 @@
             [disabled]="focusActive"
             (click)="openNewQuest()"
           >
-            + NEW QUEST
+            {{ "+ NEW QUEST" | gameText }}
           </button>
         </article>
       </ng-template>
@@ -257,8 +258,8 @@
     <span class="journal-icon">☰</span>
 
     <span class="journal-copy">
-      <strong>MISSION JOURNAL</strong>
-      <small>Create, review and manage quests</small>
+      <strong>{{ "MISSION JOURNAL" | gameText }}</strong>
+      <small>{{ "Create, review and manage quests" | gameText }}</small>
     </span>
   </button>
 

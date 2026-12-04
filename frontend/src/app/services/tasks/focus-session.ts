@@ -233,7 +233,7 @@ export class FocusSessionService {
   finish(): void {
     const current = this.session();
 
-    if (!current) return;
+    if (!current || Date.now()<current.endsAt) return;
 
     const completedId = current.questId;
 

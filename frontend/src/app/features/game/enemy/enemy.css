@@ -210,3 +210,10 @@
     animation: none;
   }
 }
+
+/* Guardião de Órion: sprite maior, sem afetar os slimes. */
+.guardian .enemy-sprite {width:64px;height:76px;top:-12px;animation:none;}
+.guardian .enemy-view-range {border-color:#c8a2ec66;}
+.guardian .enemy-view-range.detected {border-color:#e7baffaa;}
+.guardian .health-container {width:64px;}
+.guardian-label {white-space:nowrap;color:#e5c6ff;}

@@ -1,3 +1,5 @@
+import { CharacterPortrait } from './character-portrait';
+import { resolveCharacter } from './character-catalog';
 
 import { isPlatformBrowser } from '@angular/common';
 
@@ -13,6 +15,7 @@ import {
 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { LanguageService } from '../../../services/language/language.service';
 
 import {
   AccountSessionService
@@ -34,7 +37,7 @@ interface EditableProfile {
 @Component({
   selector: 'app-profile-flow-controls',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CharacterPortrait],
 
   template: `
     @if (mode === 'edit') {
@@ -43,14 +46,14 @@ interface EditableProfile {
         class="outline-button"
         (click)="openEditor()"
       >
-        ✎ EDITAR INFORMAÇÕES
+        ✎ {{ languageService.profileText('Editar informações') }}
       </button>
 
-      <dialog #editDialog class="edit-dialog">
+      <dialog #editDialog class="edit-dialog" aria-labelledby="edit-profile-title">
         <div class="dialog-heading">
           <div>
             <span class="eyebrow">PERSONAL DOSSIER</span>
-            <h2>Editar informações</h2>
+            <h2 id="edit-profile-title">{{ languageService.profileText('Editar informações') }}</h2>
           </div>
 
           <button
@@ -63,12 +66,14 @@ interface EditableProfile {
           </button>
         </div>
 
+        <div class="edit-layout">
+          <aside class="edit-avatar"><app-character-portrait [personagem]="avatar"/><h3>{{ avatar.nome }}</h3><p>{{ avatar.classe }}</p></aside>
         <form
           class="edit-form"
           (ngSubmit)="saveChanges()"
         >
           <label>
-            <span>Nome do jogador</span>
+            <span>{{ languageService.profileText('Nome do jogador') }}</span>
             <input
               type="text"
               name="username"
@@ -79,7 +84,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Gênero</span>
+            <span>{{ languageService.profileText('Gênero') }}</span>
             <input
               type="text"
               name="gender"
@@ -90,7 +95,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Pronomes</span>
+            <span>{{ languageService.profileText('Pronomes') }}</span>
             <input
               type="text"
               name="pronouns"
@@ -101,7 +106,7 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Data de nascimento</span>
+            <span>{{ languageService.profileText('Data de nascimento') }}</span>
             <input
               type="date"
               name="birthday"
@@ -112,21 +117,20 @@ interface EditableProfile {
           </label>
 
           <label>
-            <span>Idioma</span>
+            <span>{{ languageService.profileText('IDIOMA') }}</span>
             <select
               name="language"
               required
               [(ngModel)]="draft.language"
             >
-              <option value="Português">Português</option>
-              <option value="English">English</option>
-              <option value="日本語">日本語</option>
-              <option value="Español">Español</option>
+              @for (option of languageService.options; track option.code) {
+                <option [value]="option.code">{{ option.label }}</option>
+              }
             </select>
           </label>
 
           <label class="full-width">
-            <span>Biografia</span>
+            <span>{{ languageService.profileText('Biografia') }}</span>
             <textarea
               name="bio"
               rows="4"
@@ -146,18 +150,15 @@ interface EditableProfile {
               type="button"
               class="outline-button"
               (click)="cancel()"
-            >
-              CANCELAR
-            </button>
+            >{{ languageService.profileText('CANCELAR') }}</button>
 
             <button
               type="submit"
               class="primary-button"
-            >
-              SALVAR ALTERAÇÕES
-            </button>
+            >{{ languageService.profileText('SALVAR ALTERAÇÕES') }}</button>
           </footer>
         </form>
+        </div>
       </dialog>
     }
 
@@ -176,8 +177,8 @@ interface EditableProfile {
         >
           {{
             startCompleted
-              ? 'SALVAR E VOLTAR AO GAME'
-              : 'CONFIRMAR PERSONAGEM E JOGAR'
+              ? languageService.profileText('SALVAR E VOLTAR AO GAME')
+              : languageService.profileText('CONFIRMAR PERSONAGEM E JOGAR')
           }}
 
           <span>→</span>
@@ -354,6 +355,18 @@ interface EditableProfile {
         width: 100%;
       }
     }
+    .edit-dialog {position:fixed;inset:0;margin:auto;width:min(940px,calc(100vw - 28px));max-height:calc(100dvh - 28px);border:1px solid #b5a071;border-radius:18px;background:radial-gradient(ellipse at 0% 100%,#382653,transparent 55%),linear-gradient(150deg,#151425,#090b17);color:#f0e8ff;padding:clamp(16px,3vw,32px);}
+    .dialog-heading h2{font-family:Georgia,serif;color:#f2dfb7;font-size:clamp(23px,3vw,34px);}
+    .eyebrow,label span{color:#d9c296;}
+    .edit-layout{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2.5fr);gap:24px;align-items:start;}
+    .edit-avatar{padding:15px;text-align:center;border-right:1px solid #75618a;}
+    .edit-avatar app-character-portrait{width:100%;border-radius:50%;border:1px solid #c5a773;}
+    .edit-avatar h3{font:24px Georgia,serif;color:#f4db9e;margin:12px 0 5px;}
+    .edit-avatar p{font-size:10px;letter-spacing:.08em;color:#d3badf;}
+    input,textarea,select{border-color:#62536e;border-radius:8px;background:#1c1a2e;}
+    .outline-button,.primary-button{border-radius:7px;}
+    .primary-button{background:linear-gradient(135deg,#6546a2,#44316e);border-color:#b39ce1;}
+    @media(max-width:650px){.edit-layout{grid-template-columns:1fr;gap:12px}.edit-avatar{display:none}.edit-form{grid-template-columns:1fr}}
   `]
 })
 export class ProfileFlowControls {
@@ -364,10 +377,13 @@ export class ProfileFlowControls {
   editDialog?: ElementRef<HTMLDialogElement>;
 
   readonly session = inject(AccountSessionService);
+  readonly languageService = inject(LanguageService);
 
   private readonly playerService = inject(PlayerService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
+
+  get avatar() { return resolveCharacter(this.playerService.p().characterName); }
 
   draft: EditableProfile = this.readProfile();
   error = '';
@@ -424,7 +440,7 @@ export class ProfileFlowControls {
     const name = this.draft.username.trim();
     const gender = this.draft.gender.trim();
     const pronouns = this.draft.pronouns.trim();
-    const language = this.draft.language.trim();
+    const language = this.languageService.options.find(option => option.code === this.draft.language);
 
     if (
       !name ||
@@ -434,7 +450,7 @@ export class ProfileFlowControls {
       !this.validBirthday(this.draft.birthday)
     ) {
       this.error =
-        'Preencha todos os campos e informe uma data válida.';
+        this.languageService.profileText('Preencha todos os campos e informe uma data válida.');
       return;
     }
 
@@ -443,11 +459,12 @@ export class ProfileFlowControls {
       gender,
       pronouns,
       birthday: this.draft.birthday,
-      language,
+      language: language.label,
       bio: this.draft.bio.trim()
     });
 
     this.playerService.saveProfile();
+    this.languageService.setLanguage(language.code);
     this.cancel();
   }
 
@@ -523,7 +540,7 @@ export class ProfileFlowControls {
       birthday: this.toIsoDate(
         profile.birthday || ''
       ),
-      language: profile.language || 'Português',
+      language: this.languageService.language(),
       bio: profile.bio || ''
     };
   }

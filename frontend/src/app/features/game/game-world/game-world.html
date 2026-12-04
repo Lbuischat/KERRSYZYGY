@@ -9,12 +9,16 @@
 
     <div id="map-background"></div>
 
+    <!-- VILA ASTER — camada independente do mapa original -->
+    <div id="village-layer"></div>
+
     <!-- BUSHES -->
     @for (bush of bushes(); track bush.id) {
       <app-bush
         [x]="bush.column * 128"
         [y]="bush.row * 128"
         [harvested]="bush.harvested"
+        [nearby]="nearbyBerry() === bush.id"
       />
     }
 
@@ -45,6 +49,9 @@
         [y]="spawn.y"
         [elite]="spawn.elite"
         [training]="spawn.training"
+        [guardian]="spawn.guardian ?? false"
+        [caveTier]="spawn.caveTier ?? 0"
+        [class.cave-enemy]="(spawn.caveTier ?? 0) > 0"
       />
     }
 
@@ -126,7 +133,7 @@
             letter-spacing: 0.04em;
           "
         >
-          VOCÊ MORREU
+          {{ "VOCÊ MORREU" | gameText }}
         </h2>
 
         <!-- MESSAGE -->
@@ -139,10 +146,7 @@
             line-height: 1.8;
           "
         >
-          Até as estrelas mais brilhantes
-          podem se apagar.
-
-          Sua jornada ainda não terminou.
+          {{ "Até as estrelas mais brilhantes podem se apagar. Sua jornada ainda não terminou." | gameText }}
         </p>
 
         <!-- RESTART -->
@@ -172,7 +176,7 @@
             ↻
           </span>
 
-          REINICIAR JOGO
+          {{ "REINICIAR JOGO" | gameText }}
         </button>
 
         <p
@@ -182,7 +186,7 @@
             font-size: 11px;
           "
         >
-          XP, créditos e missões serão mantidos.
+          {{ "XP, créditos e missões serão mantidos." | gameText }}
         </p>
 
       </section>

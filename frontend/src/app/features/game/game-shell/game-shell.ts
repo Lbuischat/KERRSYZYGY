@@ -1,13 +1,22 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
+import { GameSettingsService } from '../settings/settings.service';
+import { AudioService } from '../../../services/audio/audio.service';
+
 import {
+  AfterViewInit,
   Component,
   HostListener,
   OnDestroy,
   ViewChild,
   effect,
-  inject
+  inject,
+  signal,
+  PLATFORM_ID
 } from '@angular/core';
 
 import { Router } from '@angular/router';
+import { isPlatformBrowser } from '@angular/common';
+import { GameStateService } from '../../../services/game-state/game-state.service';
 
 import { Hud } from '../hud/hud';
 import { GameWorld } from '../game-world/game-world';
@@ -18,156 +27,7 @@ import { FocusMode } from '../../tasks/focus-mode/focus-mode';
 
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 import { PlayerService } from '../../../services/player.service';
-
-// ========================================
-// TYPES
-// ========================================
-
-type SpriteName =
-  | 'aether'
-  | 'selene'
-  | 'kael'
-  | 'vesper'
-  | 'chrona'
-  | 'lumi'
-  | 'ravi'
-  | 'iris'
-  | 'nox'
-  | 'atlas';
-
-type AccessoryKind =
-  | 'explorer'
-  | 'oracle'
-  | 'guardian'
-  | 'hunter'
-  | 'chrono';
-
-interface SpritePalette {
-  skin: string;
-  hair: string;
-  outfit: string;
-  dark: string;
-  accent: string;
-  cape: string;
-  eye: string;
-  accessory: AccessoryKind;
-}
-
-// ========================================
-// CHARACTER SPRITE CONFIGURATION
-// ========================================
-
-const SPRITES: Record<SpriteName, SpritePalette> = {
-  aether: {
-    skin: '#b87959',
-    hair: '#192237',
-    outfit: '#26435e',
-    dark: '#132d40',
-    accent: '#80d9ff',
-    cape: '#142d40',
-    eye: '#1d1830',
-    accessory: 'explorer'
-  },
-
-  selene: {
-    skin: '#d9a889',
-    hair: '#e2d9f3',
-    outfit: '#44406e',
-    dark: '#29234f',
-    accent: '#bda6ff',
-    cape: '#29234f',
-    eye: '#343054',
-    accessory: 'oracle'
-  },
-
-  kael: {
-    skin: '#915c48',
-    hair: '#292027',
-    outfit: '#6e453e',
-    dark: '#4b252d',
-    accent: '#ffd078',
-    cape: '#4b252d',
-    eye: '#211823',
-    accessory: 'guardian'
-  },
-
-  vesper: {
-    skin: '#684234',
-    hair: '#a25568',
-    outfit: '#24505a',
-    dark: '#15343d',
-    accent: '#71e1c6',
-    cape: '#15343d',
-    eye: '#0b2428',
-    accessory: 'hunter'
-  },
-
-  chrona: {
-    skin: '#c28b72',
-    hair: '#c5cede',
-    outfit: '#483b6d',
-    dark: '#302448',
-    accent: '#f29ac8',
-    cape: '#302448',
-    eye: '#312645',
-    accessory: 'chrono'
-  },
-
-  lumi: {
-    skin: '#b9dce7',
-    hair: '#476b84',
-    outfit: '#244e65',
-    dark: '#0b293b',
-    accent: '#69f0ed',
-    cape: '#0b293b',
-    eye: '#08718c',
-    accessory: 'chrono'
-  },
-
-  ravi: {
-    skin: '#b87654',
-    hair: '#30222b',
-    outfit: '#795035',
-    dark: '#4a3036',
-    accent: '#ffb164',
-    cape: '#4a3036',
-    eye: '#241a24',
-    accessory: 'explorer'
-  },
-
-  iris: {
-    skin: '#d09b76',
-    hair: '#354a37',
-    outfit: '#3c6949',
-    dark: '#234b42',
-    accent: '#a2e88d',
-    cape: '#234b42',
-    eye: '#27382b',
-    accessory: 'oracle'
-  },
-
-  nox: {
-    skin: '#88624e',
-    hair: '#15182a',
-    outfit: '#302a51',
-    dark: '#15152d',
-    accent: '#a995ff',
-    cape: '#15152d',
-    eye: '#e8dfff',
-    accessory: 'hunter'
-  },
-
-  atlas: {
-    skin: '#7f533e',
-    hair: '#3a2731',
-    outfit: '#385071',
-    dark: '#5b2944',
-    accent: '#efca73',
-    cape: '#5b2944',
-    eye: '#211823',
-    accessory: 'guardian'
-  }
-};
+import { resolveCharacter, SPRITES, type SpritePalette, type AccessoryKind } from '../player-info/character-catalog';
 
 // ========================================
 // GAME SHELL COMPONENT
@@ -176,7 +36,7 @@ const SPRITES: Record<SpriteName, SpritePalette> = {
 @Component({
   selector: 'app-game-shell',
   standalone: true,
-  imports: [
+  imports: [GameplayTextPipe, 
     Hud,
     GameWorld,
     Inventory,
@@ -186,10 +46,12 @@ const SPRITES: Record<SpriteName, SpritePalette> = {
   templateUrl: './game-shell.html',
   styleUrl: './game-shell.css'
 })
-export class GameShell implements OnDestroy {
+export class GameShell implements AfterViewInit, OnDestroy {
 
   private readonly router = inject(Router);
 
+  readonly settings = inject(GameSettingsService);
+  readonly audio = inject(AudioService);
   readonly focusService = inject(FocusSessionService);
   readonly playerService = inject(PlayerService);
 
@@ -207,17 +69,26 @@ export class GameShell implements OnDestroy {
   // UI STATE
   // ========================================
 
+  readonly worldState = inject(GameStateService);
+  private readonly platformId = inject(PLATFORM_ID);
+  readonly worldReady = signal(false);
+  private entryFrame = 0;
   inventoryOpen = false;
   tutorialMessageVisible = false;
 
   private tutorialMessageTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    this.worldState.resetWorldPanels();
+    this.worldState.enteringWorld.set(true);
 
-    // Close temporary UI when focus mode begins.
+    // Fecha interfaces temporárias ao iniciar o Focus Mode.
     effect(() => {
       if (this.focusService.session()) {
         this.inventoryOpen = false;
+        this.worldState.mapExpanded.set(false);
+        this.worldState.tutorialPaused.set(false);
+        this.worldState.enteringWorld.set(false);
         this.tutorialMessageVisible = false;
       }
     });
@@ -227,51 +98,32 @@ export class GameShell implements OnDestroy {
   // SELECTED CHARACTER
   // ========================================
 
-  get selectedSprite(): SpriteName {
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    // Aguarda a criação do mapa, do jogador e a restauração do tutorial.
+    const checkReady = () => {
+      if (!this.gameWorld?.player || !this.tutorialCmp) {
+        this.entryFrame = requestAnimationFrame(checkReady);
+        return;
+      }
+      this.worldReady.set(true);
+      const firstStep = this.settings.showTutorials && !this.tutorialCmp.isComplete() &&
+        this.tutorialCmp.currentStep === 'movement' && this.tutorialCmp.movementCount === 0;
+      if (!firstStep || this.focusService.active) this.beginWorld();
+    };
+    this.entryFrame = requestAnimationFrame(checkReady);
+  }
 
-    const name = (
-      this.playerService.p().characterName || 'Aether'
-    )
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim()
-      .toLowerCase();
+  beginWorld(): void {
+    if (this.worldReady()) this.worldState.enteringWorld.set(false);
+  }
 
-    switch (name) {
-      case 'aether':
-        return 'aether';
+  get selectedCharacter() {
+    return resolveCharacter(this.playerService.p().characterName);
+  }
 
-      case 'selene':
-        return 'selene';
-
-      case 'kael':
-        return 'kael';
-
-      case 'vesper':
-        return 'vesper';
-
-      case 'chrona':
-      case 'crona':
-        return 'chrona';
-
-      case 'lumi':
-        return 'lumi';
-
-      case 'ravi':
-        return 'ravi';
-
-      case 'iris':
-        return 'iris';
-
-      case 'nox':
-        return 'nox';
-
-      case 'atlas':
-        return 'atlas';
-
-      default:
-        return 'aether';
-    }
+  get selectedSprite(): string {
+    return this.selectedCharacter.id;
   }
 
   // ========================================
@@ -296,7 +148,7 @@ export class GameShell implements OnDestroy {
 
   openSettings(): void {
 
-    if (this.focusService.active) {
+    if (this.focusService.active || this.worldState.gameplayPaused) {
       return;
     }
 
@@ -309,7 +161,7 @@ export class GameShell implements OnDestroy {
 
   toggleInventory(): void {
 
-    if (this.focusService.active) {
+    if (this.focusService.active || this.worldState.gameplayPaused) {
       return;
     }
 
@@ -326,6 +178,7 @@ export class GameShell implements OnDestroy {
   // ========================================
 
   showTutorialMessage(): void {
+    if (!this.settings.showTutorials) return;
 
     if (this.focusService.active) {
       return;
@@ -365,7 +218,6 @@ export class GameShell implements OnDestroy {
   }
 
   onTutorialEnemyStepStarted(): void {
-
     this.gameWorld?.startTutorialEnemyGuide();
   }
 
@@ -380,7 +232,7 @@ export class GameShell implements OnDestroy {
 
     if (this.focusService.active) {
 
-      // Allow page refresh.
+      // Permite atualizar a página.
       if (
         event.key === 'F5' ||
         (event.ctrlKey && key === 'r')
@@ -394,6 +246,9 @@ export class GameShell implements OnDestroy {
         's',
         'd',
         'i',
+        'm',
+        this.settings.inventoryKey,
+        this.settings.mapKey,
         'q',
         'e',
         'f',
@@ -413,8 +268,36 @@ export class GameShell implements OnDestroy {
       return;
     }
 
-    if (key === 'i') {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (this.worldState.enteringWorld()) {
+      if (this.worldReady() && (key === 'enter' || key === ' ')) {
+        event.preventDefault();
+        this.beginWorld();
+      }
+      return;
+    }
+    if (this.worldState.tutorialPaused()) {
+      if (key === 'escape') { event.preventDefault(); this.worldState.tutorialPaused.set(false); }
+      return;
+    }
+    if (key === this.settings.mapKey && !this.inventoryOpen && !document.querySelector('.aster-fountain-overlay, #game-over-title')) {
+      event.preventDefault();
+      this.worldState.mapExpanded.update(value => !value);
+      return;
+    }
+    if (key === 'escape' && this.worldState.mapExpanded()) {
+      event.preventDefault();
+      this.worldState.mapExpanded.set(false);
+      return;
+    }
+    if (this.worldState.mapExpanded()) return;
+    if (key === this.settings.inventoryKey) {
+      event.preventDefault();
       this.toggleInventory();
+    } else if (key === 'escape' && this.inventoryOpen) {
+      this.inventoryOpen = false;
     }
   }
 
@@ -423,6 +306,8 @@ export class GameShell implements OnDestroy {
   // ========================================
 
   ngOnDestroy(): void {
+    if (this.entryFrame && isPlatformBrowser(this.platformId)) cancelAnimationFrame(this.entryFrame);
+    this.worldState.resetWorldPanels();
 
     if (this.tutorialMessageTimer) {
       clearTimeout(this.tutorialMessageTimer);

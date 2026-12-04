@@ -1,3 +1,11 @@
+import { PersonalQuestRecord, questStats } from '../../tasks/task-panel/task.model';
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
+import { LanguageService } from '../../../services/language/language.service';
+import { gameplayText } from '../../../services/language/gameplay-text';
+import { FocusSessionService } from '../../../services/tasks/focus-session';
+import { GameSettingsService } from '../settings/settings.service';
+import { ItemEffectsRuntimeService } from '../../../services/Inventory/item-effects-runtime.service';
+import { inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 import {
@@ -14,6 +22,15 @@ import {
 } from '@angular/core';
 
 import { Bush } from '../bush/bush';
+import { VillageRuntime, WORLD_CHUNKS } from '../village/village-runtime';
+import { GUILD_ROOM } from '../village/guild-runtime';
+import { FarmRuntime } from '../village/farm-runtime';
+import { ForgeRuntime, CAVE_ROOM } from '../village/forge-runtime';
+import { gearFor } from '../hud/inventory/inventory-item.model';
+import { FountainRuntime } from '../village/fountain-runtime';
+import { PlayerService } from '../../../services/player.service';
+import { AccountSessionService } from '../../../services/account-session.service';
+import { BackendReadService } from '../../../services/backend-read.service';
 import { Enemy } from '../enemy/enemy';
 import { Player } from '../player/player';
 
@@ -39,6 +56,8 @@ interface EnemySpawn {
   y: number;
   elite: boolean;
   training: boolean;
+  guardian?: boolean;
+  caveTier?: number;
 }
 
 interface EnemyShot {
@@ -57,11 +76,20 @@ interface EnemyShot {
 @Component({
   selector: 'app-game-world',
   standalone: true,
-  imports: [Player, Enemy, Bush],
+  imports: [GameplayTextPipe, Player, Enemy, Bush],
   templateUrl: './game-world.html',
   styleUrl: './game-world.css'
 })
 export class GameWorld implements OnDestroy {
+  private readonly focusSession = inject(FocusSessionService);
+  private readonly settings = inject(GameSettingsService);
+  private restoredCheckpoint = false;
+  private lastCheckpoint = 0;
+  private lastPickup = 0;
+  private lastRemember = -1000;
+  private startMusic = ():void => { this.audioService.playMusic('music.world'); window.removeEventListener('pointerdown',this.startMusic); window.removeEventListener('keydown',this.startMusic); };
+  private readonly itemEffectsRuntime = inject(ItemEffectsRuntimeService); // SHOP_WORLD_DAMAGE_V1
+
 
   // ========================================
   // EVENTOS DO TUTORIAL
@@ -89,6 +117,45 @@ export class GameWorld implements OnDestroy {
   @ViewChildren(Enemy)
   enemyComponents!: QueryList<Enemy>;
 
+  private readonly language = inject(LanguageService);
+  private readonly village = new VillageRuntime(
+    () => this.fountainAccount.storageKey('aster-discovered-regions-v1'),
+    text => gameplayText(text, this.language.language()),
+  );
+  private readonly fountainPlayer = inject(PlayerService);
+  private readonly fountainAccount = inject(AccountSessionService);
+  private readonly backendRead = inject(BackendReadService);
+  private readonly fountain = new FountainRuntime({
+    key: () => this.fountainAccount.storageKey('aster-fountain-daily-v1'),
+    balance: () => this.fountainPlayer.shopXp(),
+    spend: amount => this.fountainPlayer.spendShopXp(amount),
+    refund: amount => this.fountainPlayer.addShopXp(amount),
+    grant: item => this.inventoryService.addItem(item, 1)
+  });
+  private readonly farm = new FarmRuntime({
+    key: () => this.fountainAccount.storageKey('aster-farm-harvest-v1'),
+    balance: () => this.fountainPlayer.credits(),
+    spend: amount => this.fountainPlayer.spendCredits(amount),
+    refund: amount => this.fountainPlayer.addCredits(amount),
+    grant: item => this.inventoryService.addItem(item, 1),
+    pickup: () => this.audioService.playItemPickup(),
+    low: () => this.settings.graphicsQuality === 'low'
+  }, text => gameplayText(text, this.language.language()), () => this.language.language());
+  private readonly forge = new ForgeRuntime({
+    key: () => this.fountainAccount.storageKey('aster-forge-quest-v1'),
+    count: id => this.inventoryService.getItem(id)?.quantity ?? 0,
+    grant: (item, amount) => this.inventoryService.addItem(item, amount),
+    remove: (id, amount) => this.inventoryService.removeItem(id, amount),
+    reward: () => { this.fountainPlayer.addXp(50); this.fountainPlayer.addCredits(100); this.fountainPlayer.addShopXp(25); },
+    pickup: () => this.audioService.playItemPickup(),
+    low: () => this.settings.graphicsQuality === 'low' || this.settings.reduceFlashes,
+    level: () => this.fountainPlayer.level(),
+    balance: () => this.fountainPlayer.credits(),
+    spend: amount => this.fountainPlayer.spendCredits(amount),
+    refund: amount => this.fountainPlayer.addCredits(amount)
+  });
+  readonly chunks = WORLD_CHUNKS;
+
   private readonly MAP_SIZE = 2560;
   private readonly TILE = 128;
 
@@ -102,15 +169,15 @@ export class GameWorld implements OnDestroy {
   readonly enemySpawns: EnemySpawn[] = [
     {
       id: 'tutorial',
-      x: 650,
-      y: 850,
+      x: 1500,
+      y: 1680,
       elite: false,
       training: true
     },
     {
       id: 'slime-2',
-      x: 350,
-      y: 1770,
+      x: 1490,
+      y: 2220,
       elite: false,
       training: false
     },
@@ -123,18 +190,22 @@ export class GameWorld implements OnDestroy {
     },
     {
       id: 'slime-4',
-      x: 1760,
-      y: 2250,
+      x: 1870,
+      y: 2300,
       elite: false,
       training: false
     },
     {
       id: 'elite',
-      x: 2170,
-      y: 400,
+      x: 2240,
+      y: 2140,
       elite: true,
       training: false
-    }
+    },
+    { id:'orion-guardian', x:2250, y:355, elite:false, training:false, guardian:true },
+    { id:'cave-steel',x:1570,y:1580,elite:false,training:false,caveTier:1 },
+    { id:'cave-ancient',x:1550,y:960,elite:false,training:false,caveTier:2 },
+    { id:'cave-singularity',x:1530,y:320,elite:false,training:false,caveTier:3 }
   ];
 
   // ========================================
@@ -145,7 +216,7 @@ export class GameWorld implements OnDestroy {
     {
       id: 1,
       column: 2,
-      row: 12,
+      row: 11,
       harvested: false
     },
     {
@@ -183,6 +254,39 @@ export class GameWorld implements OnDestroy {
   // Atualização do minimapa a cada 150 ms.
   // Evita forçar o HUD a atualizar 60x por segundo.
   private lastMapSync = 0;
+  private guardianStrike: {x:number;y:number;radius:number;remaining:number;node:HTMLElement;enemy:Enemy}|null=null;
+  private guardianAlternation=0;
+  private guardianRespawnElapsed = 0;
+  // Tempo de jogo exterior acumulado após a morte de cada slime.
+  private readonly slimeRespawnElapsed = new Map<Enemy, number>();
+  private readonly SLIME_RESPAWN_SECONDS = 10;
+  private readonly ELITE_RESPAWN_SECONDS = 30;
+  private readonly RESPAWN_SAFE_DISTANCE = 120;
+  private clearGuardianStrike():void {this.guardianStrike?.node.remove();this.guardianStrike=null;}
+  private updateGuardianStrike(dt:number):void {
+    const strike=this.guardianStrike;if(!strike||!this.player)return;
+    if(strike.enemy.isDead||this.gameOver()||this.village.guild.active||!this.inCombatScene(strike.enemy)){this.clearGuardianStrike();return;}
+    strike.remaining-=dt;
+    if(strike.remaining>0)return;
+    const p=this.player.getPosition(),half=this.player.getSize()/2;
+    this.guardianStrike=null;
+    if(Math.hypot(p.x+half-strike.x,p.y+half-strike.y)<=strike.radius+half*.6)this.damagePlayer(22+strike.enemy.caveTier*5);
+    const node=strike.node;node.style.background='rgba(190,155,118,.32)';node.style.borderColor='#c9ab82';
+    if(this.settings.graphicsQuality==='low'||this.settings.reduceFlashes||typeof node.animate!=='function')node.remove();
+    else {const a=node.animate([{opacity:.9,transform:'translate(-50%,-50%) scale(.85)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.12)'}],{duration:300,fill:'forwards'});a.onfinish=()=>node.remove();a.oncancel=()=>node.remove();}
+  }
+  private startGuardianStrike(enemy:Enemy,px:number,py:number):void {
+    if(this.guardianStrike)return;const layer=document.getElementById('projectile-layer');if(!layer)return;
+    const stomp=this.guardianAlternation++%2===0;
+    const radius=stomp?112:70;
+    const x=stomp?enemy.x+enemy.size/2:px,y=stomp?enemy.y+enemy.size/2:py;
+    const node=layer.ownerDocument.createElement('div');node.className='orion-ground-strike';
+    Object.assign(node.style,{position:'absolute',left:`${x}px`,top:`${y}px`,width:`${radius*2}px`,height:`${radius*2}px`,border:'3px dashed #e7b37e',background:'rgba(191,116,76,.18)',borderRadius:'50%',boxSizing:'border-box',transform:'translate(-50%,-50%)',pointerEvents:'none'});
+    const crack=layer.ownerDocument.createElement('div');Object.assign(crack.style,{position:'absolute',inset:'14%',background:'#c59e76',opacity:'.75',clipPath:'polygon(45% 0,50% 0,47% 33%,68% 18%,74% 22%,53% 46%,98% 50%,98% 55%,53% 53%,72% 84%,67% 87%,48% 58%,26% 100%,20% 96%,42% 53%,0 47%,0 42%,42% 46%,26% 15%,30% 12%)'});node.append(crack);layer.append(node);
+    this.guardianStrike={x,y,radius,remaining:enemy.health<=enemy.maxHealth/2?.65:.95,node,enemy};
+    enemy.spitTimer=enemy.health<=enemy.maxHealth/2?1.8:2.65;
+    if(!this.settings.reduceFlashes&&this.settings.graphicsQuality!=='low')enemy.enemyRef?.nativeElement.querySelector<HTMLElement>('.enemy-sprite')?.animate([{transform:'translateY(0)'},{transform:'translateY(-7px)'},{transform:'translateY(0)'}],{duration:320});
+  }
 
   // ========================================
   // PROJÉTEIS
@@ -226,11 +330,55 @@ export class GameWorld implements OnDestroy {
 
     private readonly audioService: AudioService
   ) {
+    this.village.questDialogue = id => this.forge.resident(id);
+    this.village.guild.barWallet = {
+      balance:()=>this.fountainPlayer.credits(),
+      spend:n=>this.fountainPlayer.spendCredits(n),
+      refund:n=>this.fountainPlayer.addCredits(n),
+      grant:item=>this.inventoryService.addItem(item,1),
+      pickup:()=>this.audioService.playItemPickup()
+    };
+    this.village.guild.observatoryAccess = this.backendRead;
+    this.village.guild.questBoard = () => this.forge.board();
+    this.village.guild.questStage = () => this.forge.questStage;
+    this.village.guild.acceptQuest = () => this.forge.acceptQuest();
+    this.village.guild.personalQuests = () => {
+      try {
+        const data: unknown = JSON.parse(localStorage.getItem(this.fountainAccount.storageKey('playerQuests')) || '[]');
+        if (!Array.isArray(data)) return [];
+        return data.filter(q => q && !q.completed && !q.archived && !q.privateQuest).map(q => ({name:String(q.name??q.title??'Missão'),details:String(q.details??''),mode:String(q.mode??'normal'),dueDate:typeof q.dueDate==='string'?q.dueDate:undefined}));
+      } catch { return []; }
+    };
+    this.village.guild.personalMilestones = () => {
+      if (!isPlatformBrowser(this.platformId)) return [];
+      try {
+        const raw:unknown=JSON.parse(localStorage.getItem(this.fountainAccount.storageKey('playerQuests'))||'[]');
+        if(!Array.isArray(raw))return [];
+        const stats=questStats(raw.filter(q=>q&&typeof q.id==='number') as PersonalQuestRecord[]);
+        return [{label:'Missões pessoais concluídas',value:stats.completed,target:10},{label:'Minutos de foco concluídos (previstos)',value:stats.focus,target:300},{label:'Missões lendárias',value:stats.completed,target:100}];
+      } catch {return [];}
+    };
     if (isPlatformBrowser(this.platformId)) {
       this.startGameLoop();
+      window.addEventListener('pointerdown',this.startMusic);
+      window.addEventListener('keydown',this.startMusic);
     }
   }
 
+  private clearSceneCombat():void {
+    this.clearGuardianStrike();
+    document.querySelectorAll('.orion-ground-strike').forEach(el=>el.remove());
+    for(const shot of [...this.projectileService.getProjectiles()])this.projectileService.removeProjectile(shot.id);
+    for(const el of this.projectileElements.values())el.remove();this.projectileElements.clear();
+    for(const shot of this.enemyShots)shot.element.remove();this.enemyShots=[];this.hitVolleyIds.clear();
+  }
+  private inCombatScene(enemy:Enemy):boolean{
+    if(this.forge.active!==(enemy.caveTier>0))return false;
+    if(!this.forge.active)return true;
+    if(!this.player)return false;
+    const sector=Math.floor((this.player.getPosition().y+this.player.getSize()/2)/640);
+    return sector===3-enemy.caveTier;
+  }
   private get enemies(): Enemy[] {
     return this.enemyComponents?.toArray() ?? [];
   }
@@ -238,6 +386,18 @@ export class GameWorld implements OnDestroy {
   // ========================================
   // LOOP DO JOGO
   // ========================================
+
+  readonly nearbyBerry = signal<string | number | null>(null);
+
+  private updateBerryHint(): void {
+    if (!this.player || this.village.guild.active || this.forge.active || this.fountain.active || this.farm.active || this.forge.trading || (!this.settings.hints && !this.settings.showTutorials)) {
+      this.nearbyBerry.set(null); return;
+    }
+    const p = this.player.getPosition();
+    const half = this.player.getSize() / 2;
+    const bush = this.bushes().find(b => !b.harvested && Math.hypot(p.x + half - (b.column*this.TILE + this.TILE/2), p.y + half - (b.row*this.TILE + this.TILE/2)) <= 85);
+    this.nearbyBerry.set(bush?.id ?? null);
+  }
 
   private startGameLoop(): void {
     let lastTime = performance.now();
@@ -252,6 +412,13 @@ export class GameWorld implements OnDestroy {
 
       lastTime = now;
 
+      if (this.gameStateService.gameplayPaused) {
+        this.updateMiniMap(now);
+        this.updateCamera();
+        this.animationFrameId = requestAnimationFrame(frame);
+        return;
+      }
+
       // Detecta morte de qualquer origem.
       if (
         this.player &&
@@ -261,15 +428,29 @@ export class GameWorld implements OnDestroy {
       }
 
       if (!this.gameOver()) {
-        this.projectileService.update(dt);
-
-        this.checkTutorialBoundary();
-        this.updateEnemies(dt);
-        this.checkPlayerProjectileCollisions();
-        this.updateEnemyShots(dt);
-        this.checkTutorialEnemyDefeated();
-
-        this.renderPlayerProjectiles();
+        if(this.player && !this.restoredCheckpoint) {
+          this.restoredCheckpoint=true;
+          const saved=this.settings.readCheckpoint();
+          if(saved && this.player.canRestorePosition(saved.x,saved.y)) this.player.setPosition(saved.x,saved.y);
+        }
+        this.updateVillage(dt);
+        this.updateBerryHint();
+        if(this.player && !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.farm.active && !this.forge.trading) {
+          if(now-this.lastRemember>=500){this.lastRemember=now; const pos=this.player.getPosition(); if(this.player.canRestorePosition(pos.x,pos.y)) this.settings.rememberPosition(pos.x,pos.y);}
+          if(this.settings.autoSave && now-this.lastCheckpoint>=5000) { this.lastCheckpoint=now; this.settings.saveCheckpoint(); }
+          if(this.settings.autoPickup && !this.focusSession.active && now-this.lastPickup>=250) {this.lastPickup=now; const pos=this.player.getPosition(); const half=this.player.getSize()/2; if(!this.farm.collect(pos.x+half,pos.y+half)&&!this.forge.collectWood(pos.x+half,pos.y+half)) this.collectNearbyBerry();}
+        }
+        // Cena interna independente: não atualiza slimes, tiros ou tutorial de combate.
+        if (!this.village.guild.active) {
+          this.projectileService.update(dt);
+          if(!this.forge.active)this.checkTutorialBoundary();
+          this.updateEnemies(dt);
+          this.updateGuardianStrike(dt);
+          this.checkPlayerProjectileCollisions();
+          this.updateEnemyShots(dt);
+          if(!this.forge.active)this.checkTutorialEnemyDefeated();
+          this.renderPlayerProjectiles();
+        }
       } else if (this.player && this.deathPosition) {
         // O Player usa um loop próprio.
         // Mantemos a posição de morte durante o overlay.
@@ -283,7 +464,8 @@ export class GameWorld implements OnDestroy {
       this.updateMiniMap(now);
 
       this.updateCamera();
-      this.updateTutorialEnemyGuide();
+      if (!this.village.guild.active && !this.forge.active && this.settings.showTutorials) this.updateTutorialEnemyGuide();
+      else this.hideTutorialEnemyGuide();
 
       this.animationFrameId =
         requestAnimationFrame(frame);
@@ -306,7 +488,18 @@ export class GameWorld implements OnDestroy {
     }
 
     this.stopTutorialEnemyGuide();
+    this.clearGuardianStrike();
+    this.ruinsNoticeTime=0;
+    if(this.ruinsNotice)this.ruinsNotice.style.display='none';
+    this.fountain.close();
+    this.farm.close();
+    this.forge.closeTrade();
+    this.village.closeDialogue();
+    this.village.guild.closeDialogue();
+    this.village.hideWelcome();
     this.gameOver.set(true);
+    this.settings.rememberPosition(this.PLAYER_START_X,this.PLAYER_START_Y);
+    if(this.settings.autoSave)this.settings.saveCheckpoint();
   }
 
   // ========================================
@@ -328,6 +521,15 @@ export class GameWorld implements OnDestroy {
     );
 
     this.deathPosition = null;
+    this.clearGuardianStrike();
+    this.guardianAlternation=0;
+    this.guardianRespawnElapsed=0;
+    this.slimeRespawnElapsed.clear();
+    this.fountain.close();
+    this.farm.close();
+    this.forge.closeTrade();
+    this.forge.leave();
+    this.village.reset();
 
     const healthBar =
       document.getElementById('player-health-bar');
@@ -370,7 +572,7 @@ export class GameWorld implements OnDestroy {
       enemy.x = spawn.x;
       enemy.y = spawn.y;
 
-      enemy.maxHealth = enemy.elite ? 350 : 100;
+      enemy.maxHealth = enemy.initialHealth;
       enemy.health = enemy.maxHealth;
 
       enemy.isDead = false;
@@ -419,6 +621,7 @@ export class GameWorld implements OnDestroy {
       }
 
       enemy.updateVisualPosition();
+
     });
 
     this.tutorialEnemyWasDead = false;
@@ -441,9 +644,13 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   handleMouseDown(event: MouseEvent): void {
-    if (!this.player || this.gameOver()) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.focusSession.active || this.fountain.active || this.farm.active || this.forge.trading || this.village.guild.modalOpen) return;
 
+    if (event.button === 0 && this.settings.clickToWalk && !event.ctrlKey && !this.fountain.active && !this.farm.active && !this.forge.trading) {
+      this.player.walkTo(event.clientX-this.cameraX,event.clientY-this.cameraY); return;
+    }
     if (event.button === 0) {
+      this.player.stopWalking();
       this.player.handleMouseDown(event);
     }
 
@@ -469,16 +676,19 @@ export class GameWorld implements OnDestroy {
     mouseX: number;
     mouseY: number;
   }): void {
-    if (!this.player || this.gameOver()) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
 
     const p = this.player.getPosition();
 
+    const equipped=this.inventoryService.equipment('ranged');
+    const weapon=equipped ? gearFor(equipped.id) : undefined;
     this.projectileService.spawnProjectile(
       'player',
       p.x,
       p.y,
       event.mouseX - this.cameraX,
-      event.mouseY - this.cameraY
+      event.mouseY - this.cameraY,
+      weapon ? {damage:10+weapon.bonus,speed:weapon.speed,color:weapon.color,size:weapon.size,lifetime:weapon.lifetime} : {}
     );
   }
 
@@ -487,7 +697,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   playerAttack(): void {
-    if (!this.player || this.gameOver()) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
 
     this.playerAttacked.emit();
 
@@ -498,7 +708,7 @@ export class GameWorld implements OnDestroy {
     let nearestDistance = 70;
 
     for (const enemy of this.enemies) {
-      if (enemy.isDead) continue;
+      if (enemy.isDead||!this.inCombatScene(enemy)) continue;
 
       const distance = Math.hypot(
         p.x + size / 2 -
@@ -513,7 +723,10 @@ export class GameWorld implements OnDestroy {
       }
     }
 
-    nearest?.takeDamage(10);
+    if (nearest) {
+      nearest.takeDamage(this.itemEffectsRuntime.damage(10 + this.inventoryService.equipmentBonus('melee')));
+      if (nearest.guardian && nearest.isDead) this.forge.defeatGuardian();
+    }
   }
 
   // ========================================
@@ -521,11 +734,72 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   playerInteract(): void {
-    if (!this.player || this.gameOver()) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.focusSession.active || this.forge.trading) return;
 
     const p = this.player.getPosition();
     const size = this.player.getSize();
 
+    const px=p.x+size/2, py=p.y+size/2;
+    if (this.forge.active) {
+      this.player.stopWalking();
+      if (this.forge.interactInside(px,py) === 'exit') {
+        this.clearSceneCombat();
+        const outside=this.forge.leave();
+        if(outside)this.player.setPosition(outside.x,outside.y);
+        this.updateCamera();
+      }
+      return;
+    }
+    if (this.village.guild.active) {
+      if(this.village.guild.modalOpen)return;
+      this.player.stopWalking();
+      if (this.village.guild.nearExit(px,py)) {
+        const outside=this.village.leaveGuild();
+        if(outside) this.player.setPosition(outside.x,outside.y);
+        this.updateCamera();
+      } else {
+        const floor=this.village.guild.changeFloor(px,py,size);
+        if(floor){this.player.setPosition(floor.x,floor.y);this.updateCamera();}
+        else this.village.guild.interact(px,py);
+      }
+      return;
+    }
+    if (this.forge.nearDoor(px,py)) {
+      this.player.stopWalking();
+      const camera=document.getElementById('camera');
+      if(camera){
+        const inside=this.forge.enter(camera,p,size);
+        if(inside){this.clearSceneCombat();this.village.closeDialogue();this.village.hideWelcome();this.player.setPosition(inside.x,inside.y);this.updateCamera();}
+      }
+      return;
+    }
+    if (this.fountain.interact(px,py)) { this.player.stopWalking(); this.village.closeDialogue(); return; }
+    if (this.village.guild.nearDoor(px,py)) {
+      const camera=document.getElementById('camera');
+      if(camera) {
+        this.player.stopWalking();
+        this.clearSceneCombat();
+        const inside=this.village.enterGuild(camera,p,size);
+        this.player.setPosition(inside.x,inside.y);
+        this.updateCamera();
+        return;
+      }
+    }
+    if (this.farm.prefersMarket(px,py,this.village.interactionDistance(px,py)) && this.farm.interact(px,py)) {
+      this.player.stopWalking(); this.village.closeDialogue(); return;
+    }
+    if (this.forge.interactTrade(px,py,this.village.interactionDistance(px,py))) {this.player.stopWalking();this.village.closeDialogue();return;}
+    if (this.village.interact(px,py)) { this.player.stopWalking(); return; }
+    if (!this.fountain.active && !this.farm.active && this.interactRuins(px,py)) { this.player.stopWalking(); this.village.closeDialogue(); return; }
+    if (this.forge.collectWood(px,py)) { this.player.stopWalking();return; }
+    if (this.farm.interact(px,py)) { this.player.stopWalking(); this.village.closeDialogue(); return; }
+    this.collectNearbyBerry();
+  }
+
+  private collectNearbyBerry(): void {
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.forge.active || this.fountain.active || this.farm.active || this.forge.trading) return;
+    const p = this.player.getPosition();
+    const size = this.player.getSize();
     for (const bush of this.bushes()) {
       if (bush.harvested) continue;
 
@@ -543,6 +817,7 @@ export class GameWorld implements OnDestroy {
         Math.floor(Math.random() * 4) + 1
       );
 
+      this.audioService.playSfx('environment.bush');
       this.audioService.playItemPickup();
       this.berryGathered.emit();
 
@@ -562,13 +837,216 @@ export class GameWorld implements OnDestroy {
   // IA DOS CINCO SLIMES
   // ========================================
 
+  // Ruínas de Lyra — decoração estática, sem outro loop de jogo.
+  private ruinsRoot: HTMLDivElement | null = null;
+  private ruinsHint: HTMLDivElement | null = null;
+  private ruinsNotice: HTMLDivElement | null = null;
+  private ruinsChest: SVGElement | null = null;
+  private ruinsNoticeTime = 0;
+  private ruinsAccount = '';
+  private ruinsClaimed = false;
+  private readonly ruinsPlaque = { x: 1808, y: 282 };
+  private readonly ruinsTreasure = { x: 1936, y: 282 };
+
+  private mountRuins(layer: HTMLElement): void {
+    if (this.ruinsRoot?.parentElement === layer) return;
+    this.ruinsRoot?.remove();
+    const root = layer.ownerDocument.createElement('div');
+    Object.assign(root.style, {
+      position: 'absolute', left: '1760px', top: '220px',
+      width: '224px', height: '120px', pointerEvents: 'none'
+    });
+    root.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 60" width="224" height="120" shape-rendering="crispEdges" aria-hidden="true">
+      <path d="M8 4H104V56H8Z" fill="#393e40"/>
+      <path d="M12 8H100V52H12Z" fill="#87838a"/>
+      <path d="M12 20H100M12 38H100M34 8V20M78 8V20M56 20V38M34 38V52M78 38V52" stroke="#67636e" stroke-width="2"/>
+      <path d="M14 7H30V14H14ZM82 7H98V14H82ZM14 46H24V51H14ZM90 43H98V51H90Z" fill="#b2a7a4"/>
+      <path d="M12 7H15V11H19V14H12ZM94 45H100V52H91V49Z" fill="#60834e"/>
+      <path d="M56 14L67 30L56 46L45 30Z" fill="#625279" stroke="#b9a5d5" stroke-width="2"/>
+      <path d="M56 23V37M49 30H63" stroke="#e6ca8e" stroke-width="2"/>
+      <path d="M17 25H31V38H17Z" fill="#49424e" stroke="#c0b5aa" stroke-width="2"/>
+      <path d="M20 28H28M20 31H27M20 34H25" stroke="#d5bd89"/>
+      <g id="lyra-chest"><path d="M79 27H97V39H79Z" fill="#785638" stroke="#372c32" stroke-width="2"/><path d="M79 27V23H97V27Z" fill="#ab7952"/><path d="M79 30H97M83 24V39M93 24V39" stroke="#dbb577" stroke-width="2"/><path d="M86 29H90V34H86Z" fill="#e8cc8d"/></g>
+      </svg>`;
+    this.ruinsChest = root.querySelector<SVGElement>('#lyra-chest');
+    const hint = layer.ownerDocument.createElement('div');
+    hint.className = 'ks-context-hint';
+    Object.assign(hint.style, { position:'absolute', top:'0', left:'50%', transform:'translate(-50%,-100%)', whiteSpace:'nowrap', color:'#f5dfb6', background:'#30283d', border:'1px solid #8975a7', padding:'5px 9px', font:'bold 12px monospace', display:'none' });
+    root.append(hint);
+    layer.append(root);
+    this.ruinsRoot = root;
+    this.ruinsHint = hint;
+    const notice = layer.ownerDocument.createElement('div');
+    notice.setAttribute('role','status');
+    Object.assign(notice.style, {position:'absolute', transform:'translate(-50%,-100%)', maxWidth:'280px', width:'max-content', textAlign:'center', padding:'7px 10px', background:'#241f35', border:'1px solid #a997cf', color:'#f5e8ff', font:'bold 12px system-ui', display:'none', pointerEvents:'none', zIndex:'18'});
+    layer.append(notice);
+    this.ruinsNotice?.remove();
+    this.ruinsNotice = notice;
+    this.ruinsAccount = '';
+  }
+
+  private syncRuins(): void {
+    const key = this.fountainAccount.storageKey('lyra-ruins-chest-v1');
+    if (key !== this.ruinsAccount) {
+      this.ruinsAccount = key;
+      try { this.ruinsClaimed = localStorage.getItem(key) === 'true'; }
+      catch { this.ruinsClaimed = true; }
+      this.renderRuinsChest();
+    }
+  }
+
+  private renderRuinsChest(): void {
+    if (this.ruinsChest) this.ruinsChest.style.opacity = this.ruinsClaimed ? '0.45' : '1';
+  }
+
+  private ruinsTarget(x: number, y: number): 'plaque' | 'chest' | null {
+    const a = Math.hypot(x-this.ruinsPlaque.x,y-this.ruinsPlaque.y);
+    const b = Math.hypot(x-this.ruinsTreasure.x,y-this.ruinsTreasure.y);
+    if (Math.min(a,b)>54) return null;
+    return a<=b?'plaque':'chest';
+  }
+
+  private updateRuins(layer: HTMLElement, dt: number, x: number, y: number, enabled: boolean): void {
+    this.mountRuins(layer);
+    this.syncRuins();
+    const target = enabled ? this.ruinsTarget(x,y) : null;
+    if (this.ruinsHint) {
+      const text = target==='plaque'?'E · Ler inscrição':target==='chest'?'E · Examinar baú':'';
+      if (this.ruinsHint.textContent !== text) this.ruinsHint.textContent = text;
+      this.ruinsHint.style.display = target && this.settings.hints ? 'block':'none';
+    }
+    this.ruinsNoticeTime = enabled ? Math.max(0,this.ruinsNoticeTime-dt) : 0;
+    if (this.ruinsNotice) {
+      this.ruinsNotice.style.display = enabled && this.ruinsNoticeTime>0?'block':'none';
+      if (enabled && this.ruinsNoticeTime>0) {
+        this.ruinsNotice.style.left = `${x}px`;
+        this.ruinsNotice.style.top = `${y-38}px`;
+      }
+    }
+  }
+
+  private interactRuins(x: number, y: number): boolean {
+    const target = this.ruinsTarget(x,y);
+    if (!target || !this.ruinsRoot || !this.ruinsNotice) return false;
+    this.syncRuins();
+    let message = '';
+    if (target==='plaque') {
+      message = 'Ruínas de Lyra — “Quando o rio se partiu, guardamos a luz para os viajantes que viriam.”';
+    } else {
+      try {
+        if (localStorage.getItem(this.ruinsAccount)==='true') {
+          this.ruinsClaimed=true;
+          this.renderRuinsChest();
+        }
+        if (this.ruinsClaimed) {
+          this.ruinsNotice.textContent='O baú já foi resgatado.';
+          this.ruinsNoticeTime=3;
+          return true;
+        }
+        localStorage.setItem(this.ruinsAccount,'true');
+      } catch {
+        this.ruinsNotice.textContent = 'Não foi possível salvar a recompensa.';
+        this.ruinsNoticeTime = 3;
+        return true;
+      }
+      this.ruinsClaimed = true;
+      this.renderRuinsChest();
+      this.fountainPlayer.addCredits(60);
+      this.audioService.playItemPickup();
+      message = '+60 créditos · Tesouro de Lyra';
+      if (this.settings.graphicsQuality!=='low' && !this.settings.reduceFlashes) {
+        this.ruinsNotice.animate([{opacity:0,transform:'translate(-50%,-80%)'},{opacity:1,transform:'translate(-50%,-100%)'}],{duration:240});
+      }
+    }
+    this.ruinsNotice.textContent = message;
+    this.ruinsNoticeTime = 4;
+    return true;
+  }
+
+  private updateVillage(dt: number): void {
+    if (!this.player) return;
+    const layer = document.getElementById('village-layer');
+    if (!layer) return;
+    this.village.mount(layer);
+    const p = this.player.getPosition();
+    const size = this.player.getSize();
+    if (this.forge.active) {
+      if(this.ruinsNotice) this.ruinsNotice.style.display='none';
+      this.ruinsNoticeTime=0;
+      const corrected=this.forge.resolve(p.x,p.y,size);
+      if(corrected.x!==p.x||corrected.y!==p.y)this.player.setPosition(corrected.x,corrected.y);
+      this.forge.update(dt,corrected.x+size/2,corrected.y+size/2);
+      return;
+    }
+    const villagePosition = this.village.resolvePlayer(p.x, p.y, size);
+    const corrected = this.village.guild.active ? villagePosition : this.forge.resolve(villagePosition.x,villagePosition.y,size);
+    if (corrected.x !== p.x || corrected.y !== p.y) {
+      this.player.setPosition(corrected.x, corrected.y);
+    }
+    const px=corrected.x+size/2, py=corrected.y+size/2;
+    this.village.update(dt, px, py, this.farm.prefersMarket(px,py,this.village.interactionDistance(px,py)));
+    this.updateRuins(layer,dt,px,py,!this.village.guild.active && !this.focusSession.active && !this.farm.active && !this.fountain.active);
+    const world = document.getElementById('game-world');
+    if (world) {
+      this.forge.mount(layer, world);
+      this.forge.update(dt,px,py,!this.village.guild.active && !this.focusSession.active && !this.farm.active && !this.fountain.active);
+      this.farm.mount(world, layer);
+      this.farm.update(dt, corrected.x + size / 2, corrected.y + size / 2, !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.focusSession.active, this.village.interactionDistance(px,py));
+      this.fountain.mount(world, layer);
+      this.fountain.update(dt, corrected.x + size / 2, corrected.y + size / 2, !this.village.guild.active);
+    }
+  }
+
+  // Reutiliza Enemy.respawn() sem criar timers ou novos componentes.
+  private updateSlimeRespawn(
+    enemy: Enemy, spawn: EnemySpawn | undefined,
+    dt: number, px: number, py: number, playerSize: number
+  ): void {
+    if (!spawn || enemy.stone || enemy.training || this.forge.active) return;
+    if (!enemy.isDead) {
+      this.slimeRespawnElapsed.delete(enemy);
+      return;
+    }
+
+    const delay = enemy.elite ? this.ELITE_RESPAWN_SECONDS : this.SLIME_RESPAWN_SECONDS;
+    const elapsed = Math.min(delay, (this.slimeRespawnElapsed.get(enemy) ?? 0) + dt);
+    this.slimeRespawnElapsed.set(enemy, elapsed);
+    if (elapsed + 1e-6 < delay) return;
+
+    const distance = Math.hypot(px - (spawn.x + enemy.size / 2), py - (spawn.y + enemy.size / 2));
+    const safeDistance = Math.max(this.RESPAWN_SAFE_DISTANCE, (playerSize + enemy.size) / 2 + 16);
+    if (distance < safeDistance) return;
+
+    enemy.respawn(spawn.x, spawn.y);
+    this.slimeRespawnElapsed.delete(enemy);
+  }
+
   private updateEnemies(dt: number): void {
     if (!this.player || this.gameOver()) return;
 
     const p = this.player.getPosition();
     const playerSize = this.player.getSize();
 
-    for (const enemy of this.enemies) {
+    const enemies = this.enemies;
+    for (let index = 0; index < enemies.length; index++) {
+      const enemy = enemies[index];
+      if(!this.inCombatScene(enemy))continue;
+      const wasDead = enemy.isDead;
+      this.updateSlimeRespawn(enemy, this.enemySpawns[index], dt,
+        p.x + playerSize / 2, p.y + playerSize / 2, playerSize);
+      // Não atacar no mesmo frame em que reaparece.
+      if (wasDead && !enemy.isDead) continue;
+      // A vitória salva libera a entrada, mas não controla a vida do guardião.
+      if (enemy.guardian && enemy.isDead) {
+        this.guardianRespawnElapsed += dt;
+        const away = Math.hypot(p.x + playerSize / 2 - 2282, p.y + playerSize / 2 - 387) > 360;
+        if (this.guardianRespawnElapsed >= 30 && away) {
+          enemy.respawn(2250, 355);
+          this.guardianRespawnElapsed = 0;
+        }
+        continue;
+      }
+      if (enemy.guardian) this.guardianRespawnElapsed = 0;
       if (enemy.isDead) continue;
 
       enemy.updateTimers(dt);
@@ -598,11 +1076,11 @@ export class GameWorld implements OnDestroy {
       if (distance < 0.001) continue;
 
       const preferredDistance =
-        enemy.elite ? 155 : 47;
+        enemy.stone ? 74 : enemy.elite ? 155 : 47;
 
       // Perseguir sem aproximar além da
       // distância de combate desejada.
-      if (distance > preferredDistance) {
+      if (distance > preferredDistance && !(enemy.stone && this.guardianStrike?.enemy===enemy)) {
         const movement = Math.min(
           enemy.movementSpeed * dt,
           distance - preferredDistance
@@ -614,11 +1092,19 @@ export class GameWorld implements OnDestroy {
         const nextY =
           enemy.y + (dy / distance) * movement;
 
-        enemy.x = enemy.elite
-          ? Math.max(1940, nextX)
-          : nextX;
-
-        enemy.y = nextY;
+        // Mantém os slimes no quadrante inferior direito.
+        const combat = WORLD_CHUNKS.combat;
+        if(enemy.caveTier>0){
+          const top=1920-enemy.caveTier*640;
+          enemy.x=Math.max(90,Math.min(2470-enemy.size,nextX));
+          enemy.y=Math.max(top+80,Math.min(top+560-enemy.size,nextY));
+        } else if (enemy.guardian) {
+          enemy.x=Math.max(1984,Math.min(2500-enemy.size,nextX));
+          enemy.y=Math.max(220,Math.min(630-enemy.size,nextY));
+        } else {
+          enemy.x = Math.max(enemy.elite ? 1940 : combat.x, Math.min(combat.x + combat.size - enemy.size, nextX));
+          enemy.y = Math.max(combat.y, Math.min(combat.y + combat.size - enemy.size, nextY));
+        }
 
         enemy.updateVisualPosition();
       }
@@ -650,6 +1136,11 @@ export class GameWorld implements OnDestroy {
         updatedDistance <= enemy.attackRange &&
         updatedDistance > contactDistance + 8;
 
+      if(enemy.stone){
+        // Guardião usa esmagamento circular e rachaduras direcionadas, nunca projéteis de slime.
+        if(updatedDistance<=enemy.attackRange&&enemy.spitTimer<=0&&!this.guardianStrike)this.startGuardianStrike(enemy,p.x+playerSize/2,p.y+playerSize/2);
+        this.resolvePlayerEnemyCollision(enemy);continue;
+      }
       // Rajada tripla do mini-chefe.
       if (enemy.elite && enemy.burstCharging) {
         enemy.burstWindup = Math.max(
@@ -710,7 +1201,8 @@ export class GameWorld implements OnDestroy {
       return;
     }
 
-    this.player.takeDamage(amount);
+    const defense=this.inventoryService.equipmentBonus('armor')+this.inventoryService.equipmentBonus('accessory')+this.itemEffectsRuntime.defenseBonus();
+    this.player.takeDamage(Math.max(1, Math.round(amount * this.settings.difficultyMultiplier)-defense));
 
     const health =
       this.player.getHealthPercentage();
@@ -770,6 +1262,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   private showEliteCharge(enemy: Enemy): void {
+    if(this.settings.reduceFlashes || this.settings.graphicsQuality==='low') return;
     const sprite =
       enemy.enemyRef?.nativeElement
         .querySelector<HTMLElement>('.enemy-sprite');
@@ -890,6 +1383,7 @@ export class GameWorld implements OnDestroy {
 
     layer.appendChild(element);
 
+    this.audioService.playSfx('enemy.attack');
     this.enemyShots.push({
       id: this.nextEnemyShotId++,
       x: sx - size / 2,
@@ -989,7 +1483,7 @@ export class GameWorld implements OnDestroy {
       if (shot.ownerId !== 'player') continue;
 
       for (const enemy of this.enemies) {
-        if (enemy.isDead) continue;
+        if (enemy.isDead||!this.inCombatScene(enemy)) continue;
 
         const distance = Math.hypot(
           shot.x + shot.size / 2 -
@@ -1006,7 +1500,8 @@ export class GameWorld implements OnDestroy {
           continue;
         }
 
-        enemy.takeDamage(shot.damage);
+        enemy.takeDamage(this.itemEffectsRuntime.damage(shot.damage));
+        if (enemy.guardian && enemy.isDead) this.forge.defeatGuardian();
 
         this.projectileService.removeProjectile(
           shot.id
@@ -1107,7 +1602,7 @@ export class GameWorld implements OnDestroy {
     this.lastMapSync = now;
 
     if (this.player) {
-      const p = this.player.getPosition();
+      const p = this.forge.active ? this.player.getPosition() : (this.village.guild.returnPosition ?? this.player.getPosition());
 
       this.gameStateService.setPlayerPosition({
         x: p.x + this.player.getSize() / 2,
@@ -1115,9 +1610,29 @@ export class GameWorld implements OnDestroy {
       });
     }
 
-    // Posições reais dos componentes renderizados.
+    const objective = this.settings.showTutorials && this.settings.hints && !this.forge.active && !this.village.guild.active ? this.gameStateService.tutorialObjective() : null;
+    let marker: {x:number;y:number} | null = null;
+    if (objective === 'enemy') {
+      const enemy = this.enemies.find(e => e.training && !e.isDead);
+      if (enemy) marker = {x: enemy.x + enemy.size/2, y: enemy.y + enemy.size/2};
+    } else if (objective === 'berries' && this.player) {
+      const p = this.player.getPosition();
+      let distance = Infinity;
+      for (const bush of this.bushes()) {
+        if (bush.harvested) continue;
+        const x = bush.column*this.TILE + this.TILE/2, y = bush.row*this.TILE + this.TILE/2;
+        const d = Math.hypot(p.x-x, p.y-y);
+        if (d < distance) { distance = d; marker = {x,y}; }
+      }
+    }
+    const previous = this.gameStateService.mapObjective();
+    if (previous?.x !== marker?.x || previous?.y !== marker?.y) this.gameStateService.mapObjective.set(marker);
+    this.gameStateService.setMapScene(this.forge.active ? 'cave' : 'world');
+    this.gameStateService.setMapLevel(this.fountainPlayer.level());
+    this.gameStateService.setMapMinerals(this.forge.mineralPositions);
+    // Somente inimigos da cena atual, nunca os slimes exteriores na caverna.
     const positions = this.enemies
-      .filter(enemy => !enemy.isDead)
+      .filter(enemy => !enemy.isDead && (this.forge.active ? enemy.caveTier > 0 : enemy.caveTier === 0))
       .map(enemy => ({
         x: enemy.x + enemy.size / 2,
         y: enemy.y + enemy.size / 2
@@ -1228,6 +1743,16 @@ export class GameWorld implements OnDestroy {
     const screenWidth = window.innerWidth;
     const screenHeight = window.innerHeight;
 
+    if (this.village.guild.active || this.forge.active) {
+      const room = this.forge.active ? CAVE_ROOM : GUILD_ROOM;
+      const axis = (view:number, origin:number, length:number, center:number):number =>
+        view >= length ? (view-length)/2-origin : Math.max(view-origin-length,Math.min(-origin,view/2-center));
+      this.cameraX=axis(screenWidth,room.x,room.w,p.x+size/2);
+      this.cameraY=axis(screenHeight,room.y,room.h,p.y+size/2);
+      camera.style.transform=`translate(${this.cameraX}px,${this.cameraY}px)`;
+      return;
+    }
+
     const camX = Math.max(
       Math.min(
         screenWidth - this.MAP_SIZE,
@@ -1290,11 +1815,24 @@ export class GameWorld implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.ruinsRoot?.remove();
+    this.ruinsNotice?.remove();
+    this.slimeRespawnElapsed.clear();
+    if(this.player && !this.gameOver() && !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.farm.active && !this.forge.trading) {const p=this.player.getPosition(); if(this.player.canRestorePosition(p.x,p.y))this.settings.rememberPosition(p.x,p.y);}
+    if(this.settings.autoSave)this.settings.saveCheckpoint();
+    this.fountain.destroy();
+    this.farm.destroy();
+    this.clearGuardianStrike();
+    this.forge.destroy();
+    this.village.destroy();
 
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
 
+    window.removeEventListener('pointerdown',this.startMusic);
+    window.removeEventListener('keydown',this.startMusic);
+    this.audioService.stopMusic();
     if (this.animationFrameId) {
       cancelAnimationFrame(
         this.animationFrameId

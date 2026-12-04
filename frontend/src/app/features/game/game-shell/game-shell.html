@@ -1,6 +1,12 @@
 <div
   class="relative min-h-screen w-full"
 
+  [style.--ks-step-duration]="selectedCharacter.motion.duration + 's'"
+  [style.--ks-step-lift]="-selectedCharacter.motion.lift + 'px'"
+  [style.--ks-step-tilt]="selectedCharacter.motion.tilt + 'deg'"
+  [style.--ks-step-sway]="selectedCharacter.motion.sway + 'px'"
+  [style.--ks-step-squash]="selectedCharacter.motion.squash"
+
   [style.--sprite-skin]="spritePalette.skin"
   [style.--sprite-hair]="spritePalette.hair"
   [style.--sprite-outfit]="spritePalette.outfit"
@@ -19,6 +25,7 @@
   <!-- GAME WORLD -->
   <app-game-world
     #gameWorld
+    [attr.inert]="worldState.gameplayPaused ? '' : null"
     (tutorialBoundary)="showTutorialMessage()"
     (playerAttacked)="onPlayerAttack()"
     (enemyDefeated)="onEnemyDefeated()"
@@ -27,6 +34,7 @@
 
   <!-- HUD -->
   <app-hud
+    [attr.inert]="worldState.enteringWorld() || worldState.tutorialPaused() ? '' : null"
     (settingsOpen)="openSettings()"
     (inventoryOpen)="toggleInventory()"
   />
@@ -34,6 +42,7 @@
   <!-- TUTORIAL -->
   <app-tutorial
     #tutorial
+    [style.display]="settings.showTutorials && !worldState.enteringWorld() && !worldState.mapExpanded() && !focusService.session() ? null : 'none'"
     [player]="gameWorld?.player"
     (enemyStepStarted)="onTutorialEnemyStepStarted()"
   />
@@ -46,7 +55,7 @@
   }
 
   <!-- TUTORIAL MESSAGE -->
-  @if (tutorialMessageVisible && !focusService.session()) {
+  @if (settings.showTutorials && tutorialMessageVisible && !focusService.session() && !worldState.gameplayPaused) {
     <div
       class="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center"
     >
@@ -56,13 +65,13 @@
 
         <div class="tutorial-message-content">
           <span class="tutorial-message-label">
-            TUTORIAL
+            {{ "TUTORIAL" | gameText }}
           </span>
 
-          <h2>You can't leave yet.</h2>
+          <h2>{{ "You can't leave yet." | gameText }}</h2>
 
           <p>
-            Complete the tutorial before exploring beyond this area.
+            {{ "Complete the tutorial before exploring beyond this area." | gameText }}
           </p>
         </div>
 
@@ -72,7 +81,24 @@
     </div>
   }
 
+  @if (settings.subtitles && audio.caption()) {
+    <div class="ks-audio-caption" role="status">{{ audio.caption() }}</div>
+  }
   <!-- FOCUS MODE -->
   <app-focus-mode />
 
 </div>
+@if (worldState.enteringWorld()) {
+  <div class="world-entry-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Welcome to the world' | gameText">
+    <section class="world-entry-card">
+      @if (worldReady()) {
+        <h2>{{ "Your adventure begins" | gameText }}</h2>
+        <p>{{ "Learn one control at a time. You can explore at your own pace." | gameText }}</p>
+        <button type="button" (click)="beginWorld()">{{ "Start tutorial" | gameText }}</button>
+        <small>{{ "Press Enter or Space to continue." | gameText }}</small>
+      } @else {
+        <p role="status">{{ "Preparing the world..." | gameText }}</p>
+      }
+    </section>
+  </div>
+}

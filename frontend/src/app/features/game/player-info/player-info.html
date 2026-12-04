@@ -1,33 +1,230 @@
 
 <main class="profile-page">
+  @if (!setup) {<a class="ks-page-close" routerLink="/game" [attr.aria-label]="'Voltar ao jogo' | gameText" [title]="'Voltar ao jogo' | gameText">×</a>}
   <div class="profile-ui">
     <div class="profile-shell">
 
       <!-- HEADER -->
       <header class="profile-header">
         <div class="profile-title">
-          <span class="profile-kicker">PLAYER PROFILE</span>
-          <h1>Personal Dossier</h1>
+          <span class="profile-kicker">{{ "KERRSYZYGY · PERFIL" | gameText }}</span>
+          <h1>@switch (screen) { @case ('character') { {{ "Escolher personagem" | gameText }} } @case ('productivity') { {{ "Produtividade" | gameText }} } @default { {{ languageService.profileText('Dossiê do viajante') }} } }</h1>
           <span class="profile-title-line"></span>
         </div>
 
         <div class="profile-status">
           <span class="status-dot"></span>
-          <span>PROFILE ACTIVE</span>
+          <span>{{ languageService.profileText('PERFIL ATIVO') }}</span>
         </div>
       </header>
 
+      <nav class="profile-route-nav" [attr.aria-label]="'Perfil' | gameText">
+        @if (!setup) {
+          <a routerLink="/character" [queryParams]="setup ? {setup:'1'} : {}" [class.current]="screen === 'character'" [attr.aria-current]="screen === 'character' ? 'page' : null">{{ "Personagem" | gameText }}</a>
+          <a routerLink="/productivity" [queryParams]="setup ? {setup:'1'} : {}" [class.current]="screen === 'productivity'" [attr.aria-current]="screen === 'productivity' ? 'page' : null">{{ "Produtividade" | gameText }}</a>
+          <a routerLink="/playerinfo" [queryParams]="setup ? {setup:'1'} : {}" [class.current]="screen === 'personal'" [attr.aria-current]="screen === 'personal' ? 'page' : null">{{ "Perfil e eventos" | gameText }}</a>
+          <a routerLink="/game" class="route-back">{{ "Voltar ao jogo" | gameText }}</a>
+        }
+      </nav>
       <!-- MAIN CONTENT -->
       <div class="profile-content">
 
         <!-- PERSONAL INFORMATION -->
+        @if (screen === 'character') {
+          <section class="profile-section character-page">
+            <div class="character-selector-section">
+
+              <div class="character-selector-header">
+
+                <div>
+                  <span class="section-kicker">
+                    {{ "REPRESENTAÇÃO" | gameText }}
+                  </span>
+                  <h2>{{ languageService.profileText('Escolha seu viajante') }}</h2>
+                  <p class="roster-intro">{{ "20 histórias, uma jornada. Escolha pela identidade, não por vantagem." | gameText }}</p>
+                </div>
+
+                <div class="character-controls">
+
+                  <button
+                    type="button"
+                    class="character-arrow"
+                    [disabled]="savingCharacter()"
+                    (click)="personagemAnterior()"
+                    [attr.aria-label]="&quot;Personagem anterior&quot; | gameText"
+                  >
+                    ←
+                  </button>
+
+                  <button
+                    type="button"
+                    class="character-arrow"
+                    [disabled]="savingCharacter()"
+                    (click)="proximoPersonagem()"
+                    [attr.aria-label]="&quot;Próximo personagem&quot; | gameText"
+                  >
+                    →
+                  </button>
+
+                </div>
+              </div>
+
+              <p class="selection-hint">{{ "Passe o mouse ou use Tab para visualizar. Clique para selecionar e confirme para salvar." | gameText }}</p>
+              <div class="roster-layout">
+              <!-- PERSONAGEM DOSSIER -->
+              <div class="character-dossier">
+
+                <!-- PERSONAGEM PORTRAIT -->
+                <div class="character-art">
+                  <div class="character-glow"></div>
+
+                  <app-character-portrait [personagem]="personagemAtual" class="featured-portrait" />
+                  <div class="game-sprite-preview" role="img" [attr.aria-label]="personagemAtual.nome" [style.background-position-x]="spriteX()"></div>
+                  <small>{{ "Visual no jogo" | gameText }}</small>
+
+                </div>
+
+                <!-- PERSONAGEM INFORMATION -->
+                <div class="character-information">
+
+                  <span class="field-label">{{ languageService.profileText('PERSONAGEM') }}</span>
+
+                  <h3>{{ personagemAtual.nome }}</h3>
+
+                  <span class="character-class">
+                    {{ (personagemAtual.classe) | gameText }}
+                  </span>
+
+                  <p class="character-quote">
+                    “{{ (personagemAtual.frase) | gameText }}”
+                  </p>
+
+                  <details class="character-lore"><summary>{{ "História e habilidades" | gameText }}</summary>
+                  <p
+                    class="character-quote"
+                    style="margin-top: 10px; color: rgba(255,255,255,.65)"
+                  >
+                    {{ (personagemAtual.descricao) | gameText }}
+                  </p>
+
+                  <div class="character-details">
+                    <div><span>{{ "PERSONALIDADE" | gameText }}</span><p>{{ (personagemAtual.personalidade) | gameText }}</p></div>
+                    <div><span>{{ "MOVIMENTO" | gameText }}</span><p>{{ (personagemAtual.movimento) | gameText }}</p></div>
+                    <div><span>{{ "ARMA / INSTRUMENTO" | gameText }}</span><p>{{ (personagemAtual.weapon) | gameText }}</p></div>
+                    <div><span>{{ "PASSIVA" | gameText }} — {{ (personagemAtual.passive.name) | gameText }}</span><p>{{ (passiveDescription(personagemAtual)) | gameText }}</p></div>
+                  </div>
+                  <div class="character-tags">
+                    <span>{{ (personagemAtual.estilo) | gameText }}</span>
+                    <span>{{ (personagemAtual.tema) | gameText }}</span>
+                  </div>
+                  </details>
+
+                </div>
+              </div>
+
+              <!-- PERSONAGEM NAVIGATION -->
+              <div class="character-navigation">
+
+                <div class="character-roster" (mouseleave)="previewCharacter(null)">
+
+                  @for (personagem of personagens; track personagem.id) {
+                    <button
+                      type="button"
+                      class="character-roster-button"
+                      [disabled]="savingCharacter()"
+                      [class.active]="personagemSelecionado === $index"
+                      (click)="selecionarPersonagem($index)"
+                      (mouseenter)="previewCharacter($index)"
+                      (focus)="previewCharacter($index)" (blur)="previewCharacter(null)"
+                      [attr.aria-label]="'Selecionar ' + personagem.nome"
+                      [attr.aria-pressed]="personagemSelecionado === $index"
+                      [style.--roster-accent]="personagem.colour"
+                    ><app-character-portrait [personagem]="personagem" [thumbnail]="true" /><span>{{ personagem.nome }}</span></button>
+                  }
+
+                </div>
+
+                <span>
+                  {{ languageService.profileText('PERSONAGEM') }}
+                  {{ personagens.indexOf(personagemAtual) + 1 }}
+                  /
+                  {{ personagens.length }}
+                </span>
+
+              </div>
+              </div>
+
+            </div>
+
+            <div class="selection-confirm">
+              @if (pickedIndex() !== null) {<p>{{ "Selecionado" | gameText }}: <strong>{{ personagens[pickedIndex()!].nome }}</strong></p>} @else {<p>{{ "Selecione um personagem para continuar." | gameText }}</p>}
+              @if (characterError()) {<p role="alert">{{ "Não foi possível salvar o personagem. Verifique a conexão e tente novamente." | gameText }}</p>}
+              <button type="button" class="save-profile-button" [disabled]="pickedIndex() === null || savingCharacter()" (click)="confirmSelection()">{{ savingCharacter() ? ("Salvando..." | gameText) : ("Confirmar personagem" | gameText) }} →</button>
+            </div>
+          </section>
+          @if (!setup) {
+        <section class="profile-section journey-section">
+          <div class="section-heading"><div><span class="section-kicker">{{ "✦ JORNADA" | gameText }}</span><h2>{{ languageService.profileText('Atributos e progresso') }}</h2><p>{{ "Atributos permanentes e equipamentos atuais, sem buffs temporários." | gameText }}</p></div></div>
+          <div class="journey-progress">
+            <div><span class="field-label">{{ languageService.profileText('NÍVEL') }}</span><strong>{{ playerService.level() }}</strong></div>
+            <div class="journey-xp"><span>{{ "Experiência" | gameText }} · {{ playerService.xp() }} / {{ playerService.xpRequired() }} XP</span><div class="journey-track" role="progressbar" [attr.aria-label]="&quot;Experiência&quot; | gameText" [attr.aria-valuenow]="playerService.xp()" [attr.aria-valuemax]="playerService.xpRequired()"><i [style.width.%]="playerService.xpProgressPercent()"></i></div></div>
+            <div><span class="field-label">{{ languageService.profileText('CRÉDITOS') }}</span><strong>{{ playerService.credits() }}</strong></div>
+            <div><span class="field-label">SHOP XP</span><strong>{{ playerService.shopXp() }}</strong></div>
+          </div>
+          <div class="journey-stats">
+            @for (stat of attributes; track stat.label) {
+              <div class="journey-stat"><span [style.color]="stat.color">{{ stat.symbol }}</span><div><small>{{ (stat.label) | gameText }}</small><strong>{{ stat.value }}</strong></div></div>
+            }
+          </div>
+          <div class="journey-columns">
+            <div><h3>{{ languageService.profileText('Equipamentos') }}</h3><div class="journey-equipment">
+              @for (gear of equipment; track gear.slot) {
+                <div class="gear-card" [class.gear-equipped]="!!gear.item">
+                  @if (gear.item?.icon) { <img [src]="gear.item?.icon" [alt]="gear.item?.name || gear.label" /> } @else { <span class="gear-symbol">{{ gear.symbol }}</span> }
+                  <small>{{ (gear.label) | gameText }}</small><strong>{{ (gear.item?.name || 'Slot vazio') | gameText }}</strong>
+                  @if (gear.item) { <small class="gear-bonus">+{{ gear.bonus }} {{ (gear.slot === 'melee' || gear.slot === 'ranged' ? 'dano' : 'defesa') | gameText }}</small> }
+                </div>
+              }
+            </div></div>
+            <div><h3>{{ languageService.profileText('Histórico de aventura') }}</h3><div class="journey-history">
+              @for (entry of history; track entry.label) { <div><span>{{ (entry.label) | gameText }}</span><strong>{{ (entry.value) | gameText }}</strong></div> }
+            </div></div>
+          </div>
+        </section>
+
+        <!-- ABOUT YOU -->
+}
+        } @else if (screen === 'productivity') {
+        <section class="profile-section productivity-section">
+          <div class="section-heading"><div><span class="section-kicker">{{ "PRODUCTIVITY" | gameText }}</span><h2>{{ "Your journey" | gameText }}</h2></div></div>
+          <div class="productivity-grid">
+            <div><small>{{ "Completed personal missions" | gameText }}</small><strong>{{productivity.completed}}</strong></div>
+            <div><small>{{ "Completed focus minutes (planned)" | gameText }}</small><strong>{{productivity.focus}}</strong></div>
+            <div><small>{{ "Current streak (days)" | gameText }}</small><strong>{{productivity.streak}}</strong></div>
+            <div><small>{{ "Completion rate" | gameText }}</small><strong>{{productivity.rate}}%</strong></div>
+          </div>
+          <div class="productivity-subgrid">
+            <div class="productivity-panel"><h3>{{ "Weekly goals" | gameText }}</h3><span>{{ "Recorded free timer minutes" | gameText }}: {{productivity.trackedMinutes}}</span><label>{{ "Mission goal" | gameText }}<input type="number" min="1" max="1000" [ngModel]="weeklyGoal" (ngModelChange)="weeklyGoal=$event" /></label><progress [value]="productivity.weekly" [max]="weeklyGoal"></progress><span>{{productivity.weekly}} / {{weeklyGoal}}</span><label>{{ "Focus goal (minutes)" | gameText }}<input type="number" min="1" max="10080" [ngModel]="weeklyFocusGoal" (ngModelChange)="weeklyFocusGoal=$event" /></label><progress [value]="productivity.weeklyFocus" [max]="weeklyFocusGoal"></progress><span>{{productivity.weeklyFocus}} / {{weeklyFocusGoal}}</span></div>
+            <div class="productivity-panel"><h3>{{ "Rest days" | gameText }}</h3><div class="day-rating rest-days">@for(d of restDayOptions;track d.day){<button type="button" [class.selected]="restDays.includes(d.day)" (click)="toggleRestDay(d.day)">{{d.label | gameText}}</button>}</div><small>{{ "Planned rest days do not break your streak." | gameText }}</small><h3>{{ "Last 7 days" | gameText }}</h3><div class="activity-chart">@for(day of productivity.activity;track day.date){<div><span>{{day.count}}</span><div class="activity-track"><i [style.height.%]="day.count ? 100*day.count/(1+productivity.weekly) : 0"></i></div><small>{{day.date.slice(5)}}</small></div>}</div></div>
+            <div class="productivity-panel"><h3>{{ "Daily summary" | gameText }}</h3><span>{{ "Completed" | gameText }}: {{productivity.today}}</span><span>{{ "Focus minutes" | gameText }}: {{productivity.todayFocus}}</span><span>XP: +{{productivity.todayXp}}</span><span>{{ "Credits" | gameText }}: +{{productivity.todayCredits}}</span><span>{{ "How was your day?" | gameText }}</span><div class="day-rating">@for(n of [1,2,3,4,5];track n){<button type="button" [class.selected]="dayRating===n" (click)="setDayRating(n)">{{n}}</button>}</div></div>
+            <div class="productivity-panel"><h3>{{ "Personal milestones" | gameText }}</h3>@for(m of milestones;track m.label){<div class="milestone"><strong>{{m.label | gameText}}</strong><span>{{m.value >= m.target ? '✦' : '◇'}} {{m.value}} / {{m.target}}</span><progress [value]="m.value" [max]="m.target"></progress></div>}</div>
+            <div class="productivity-panel"><h3>{{ "Skill development" | gameText }}</h3>@for(c of productivity.categories;track c.category){<div class="milestone"><strong>{{c.category | gameText}}</strong><span>{{ "Completed" | gameText }}: {{c.count}}</span><progress [value]="c.count % 10" max="10"></progress><small>{{ "Rank" | gameText }} {{1 + (c.count - c.count % 10)/10}}</small></div>}@empty{<p>{{ "Complete categorized missions to develop skills." | gameText }}</p>}</div>
+            <div class="productivity-panel"><h3>{{ "Personal campaigns" | gameText }}</h3>@for(c of campaigns;track c.name){<div class="milestone"><strong>{{c.name}}</strong><span>{{c.completed}} / {{c.total}}</span><progress [value]="c.completed" [max]="c.total"></progress></div>}@empty{<p>{{ "Group missions into a campaign in the quest journal." | gameText }}</p>}</div>
+          </div>
+          <p class="productivity-note">{{ "Progress is stored locally on this device. Milestones are records, not spendable rewards." | gameText }}</p>
+        </section>
+          <div class="screen-actions">
+            @if (setup) {<button type="button" class="profile-route-link primary" (click)="continueToPersonal()">{{ "Perfil e eventos" | gameText }} →</button>}
+            @else {<a class="profile-route-link" routerLink="/new-quest">{{ "Abrir diário de missões" | gameText }}</a><a class="profile-route-link primary" routerLink="/playerinfo">{{ "Perfil e eventos" | gameText }} →</a>}
+          </div>
+        } @else {
         <section class="profile-section identity-section">
 
           <div class="section-heading">
             <div>
-              <span class="section-kicker">IDENTITY</span>
-              <h2>Personal Information</h2>
-              <p>Information selected during your journey.</p>
+              <span class="section-kicker">{{ languageService.profileText('IDENTIDADE') }}</span>
+              <h2>{{ languageService.profileText('Informações pessoais') }}</h2>
+              <p>{{ languageService.profileText('Seu registro de identidade e trajetória em Aster.') }}</p>
             </div>
 
             <app-profile-flow-controls mode="edit" />
@@ -37,52 +234,56 @@
 
             <!-- PLAYER INFORMATION -->
             <div class="identity-data">
+              <div class="identity-hero">
+                <app-character-portrait [personagem]="savedCharacter" />
+                <div><small>{{ "✦ VIAJANTE DE ASTER" | gameText }}</small><h3>{{ playerService.username() || 'Viajante' }}</h3><p>{{ savedCharacter.nome }} · {{ (savedCharacter.classe) | gameText }}</p></div>
+              </div>
 
               <div class="profile-field">
-                <span class="field-label">USERNAME</span>
+                <span class="field-label">{{ languageService.profileText('USUÁRIO') }}</span>
                 <strong>
                   {{ playerService.profile.username || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">GENDER</span>
+                <span class="field-label">{{ languageService.profileText('GÊNERO') }}</span>
                 <strong>
                   {{ playerService.profile.gender || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">PRONOUNS</span>
+                <span class="field-label">{{ languageService.profileText('PRONOMES') }}</span>
                 <strong>
                   {{ playerService.profile.pronouns || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">BIRTHDAY</span>
+                <span class="field-label">{{ languageService.profileText('NASCIMENTO') }}</span>
                 <strong>
                   {{ playerService.profile.birthday || '—' }}
                 </strong>
               </div>
 
               <div class="profile-field">
-                <span class="field-label">LANGUAGE</span>
+                <span class="field-label">{{ languageService.profileText('IDIOMA') }}</span>
                 <strong>
-                  {{ playerService.profile.language || 'Português' }}
+                  {{ languageService.currentLabel() }}
                 </strong>
               </div>
 
             </div>
 
-            <!-- CURRENT AVATAR -->
+            <!-- AVATAR ATUAL -->
             <aside class="profile-character-preview">
 
               <div class="character-preview-header">
-                <span class="field-label">CURRENT AVATAR</span>
+                <span class="field-label">{{ languageService.profileText('AVATAR ATUAL') }}</span>
 
                 <span class="character-index">
-                  {{ personagemSelecionado + 1 }}
+                  {{ savedIndex }}
                   /
                   {{ personagens.length }}
                 </span>
@@ -91,20 +292,12 @@
               <div class="character-preview-frame">
                 <div class="character-glow"></div>
 
-                @for (personagem of personagens; track personagem.id) {
-                  @if (personagemAtual.id === personagem.id) {
-                    <app-character-portrait
-                      [personagem]="personagem"
-                      style="width: min(76%, 190px); display: block"
-                    />
-                  }
-                }
-
+                <app-character-portrait [personagem]="savedCharacter" class="current-portrait" />
               </div>
 
               <div class="character-preview-info">
-                <h3>{{ personagemAtual.nome }}</h3>
-                <span>{{ personagemAtual.classe }}</span>
+                <h3>{{ savedCharacter.nome }}</h3>
+                <span>{{ (savedCharacter.classe) | gameText }}</span>
               </div>
 
             </aside>
@@ -112,14 +305,13 @@
           </div>
         </section>
 
-        <!-- ABOUT YOU -->
         <section class="profile-section about-section">
 
           <div class="section-heading">
             <div>
-              <span class="section-kicker">ABOUT</span>
-              <h2>About You</h2>
-              <p>Add something that represents who you are.</p>
+              <span class="section-kicker">{{ "ABOUT" | gameText }}</span>
+              <h2>{{ languageService.profileText('Sobre você') }}</h2>
+              <p>{{ languageService.profileText('Conte um pouco da sua jornada.') }}</p>
             </div>
           </div>
 
@@ -130,142 +322,31 @@
             (ngSubmit)="criarPerfil(profileForm)"
           >
 
-            <!-- BIOGRAPHY -->
+            <!-- BIOGRAFIA -->
             <div class="profile-field bio-field">
 
               <label class="field-label" for="bio">
-                BIOGRAPHY
+                {{ "BIOGRAFIA" | gameText }}
               </label>
 
               <textarea
                 id="bio"
                 name="bio"
-                placeholder="Tell something about yourself..."
+                [placeholder]="languageService.profileText('Escreva sobre você...')"
                 [(ngModel)]="playerService.profile.bio"
-                required
+                maxlength="500"
                 #bio="ngModel"
               ></textarea>
 
               @if (bio.invalid && bio.touched) {
                 <span class="field-error">
-                  Write a short biography.
+                  {{ "Write a short biography." | gameText }}
                 </span>
               }
 
             </div>
 
-            <!-- CHARACTER SELECTION -->
-            <div class="character-selector-section">
-
-              <div class="character-selector-header">
-
-                <div>
-                  <span class="section-kicker">
-                    REPRESENTATION
-                  </span>
-                  <h2>Character</h2>
-                </div>
-
-                <div class="character-controls">
-
-                  <button
-                    type="button"
-                    class="character-arrow"
-                    (click)="personagemAnterior()"
-                    aria-label="Previous character"
-                  >
-                    ←
-                  </button>
-
-                  <button
-                    type="button"
-                    class="character-arrow"
-                    (click)="proximoPersonagem()"
-                    aria-label="Next character"
-                  >
-                    →
-                  </button>
-
-                </div>
-              </div>
-
-              <!-- CHARACTER DOSSIER -->
-              <div class="character-dossier">
-
-                <!-- CHARACTER PORTRAIT -->
-                <div class="character-art">
-                  <div class="character-glow"></div>
-
-                  @for (personagem of personagens; track personagem.id) {
-                    @if (personagemAtual.id === personagem.id) {
-                      <app-character-portrait
-                        [personagem]="personagem"
-                        style="width: min(85%, 330px); display: block"
-                      />
-                    }
-                  }
-
-                </div>
-
-                <!-- CHARACTER INFORMATION -->
-                <div class="character-information">
-
-                  <span class="field-label">CHARACTER</span>
-
-                  <h3>{{ personagemAtual.nome }}</h3>
-
-                  <span class="character-class">
-                    {{ personagemAtual.classe }}
-                  </span>
-
-                  <p class="character-quote">
-                    “{{ personagemAtual.frase }}”
-                  </p>
-
-                  <p
-                    class="character-quote"
-                    style="margin-top: 10px; color: rgba(255,255,255,.65)"
-                  >
-                    {{ personagemAtual.descricao }}
-                  </p>
-
-                  <div class="character-tags">
-                    <span>{{ personagemAtual.estilo }}</span>
-                    <span>{{ personagemAtual.tema }}</span>
-                  </div>
-
-                </div>
-              </div>
-
-              <!-- CHARACTER NAVIGATION -->
-              <div class="character-navigation">
-
-                <div class="character-dots">
-
-                  @for (personagem of personagens; track personagem.id) {
-                    <button
-                      type="button"
-                      class="character-dot"
-                      [class.active]="personagemSelecionado === $index"
-                      (click)="selecionarPersonagem($index)"
-                      [attr.aria-label]="'Select ' + personagem.nome"
-                      [attr.aria-current]="personagemSelecionado === $index ? 'true' : null"
-                    ></button>
-                  }
-
-                </div>
-
-                <span>
-                  CHARACTER
-                  {{ personagemSelecionado + 1 }}
-                  /
-                  {{ personagens.length }}
-                </span>
-
-              </div>
-
-            </div>
-
+            <!-- PERSONAGEM SELECTION -->
             <!-- PROFILE ACTIONS -->
             <div class="profile-actions">
 
@@ -273,14 +354,9 @@
                 class="save-profile-button"
                 type="submit"
               >
-                <span>SAVE PROFILE</span>
+                <span>{{ languageService.profileText('SALVAR PERFIL') }}</span>
                 <span class="button-arrow" aria-hidden="true">→</span>
               </button>
-
-              <app-profile-flow-controls
-                mode="confirm"
-                [selectedCharacter]="personagemAtual.nome"
-              />
 
               @if (formIncompleto) {
                 <div
@@ -288,7 +364,7 @@
                   role="alert"
                 >
                   <span aria-hidden="true">!</span>
-                  Complete all required information.
+                  {{ "Preencha os campos obrigatórios." | gameText }}
                 </div>
               }
 
@@ -298,17 +374,17 @@
                   role="status"
                 >
                   <span aria-hidden="true">✓</span>
-                  Profile saved successfully.
+                  {{ languageService.profileText('Perfil salvo com sucesso.') }}
                 </div>
               }
 
-              @if (perfilCriado) {
+              @if (perfilCriado && !setup) {
                 <button
                   class="shop-button"
                   type="button"
                   routerLink="/shop"
                 >
-                  GO TO SHOP
+                  {{ "IR À LOJA" | gameText }}
                   <span aria-hidden="true">→</span>
                 </button>
               }
@@ -319,11 +395,15 @@
 
         </section>
 
+        <section class="profile-section"><div class="section-heading"><div><h2>{{ "Próximos eventos" | gameText }}</h2><p>{{ "Missões com data marcada" | gameText }}</p></div>@if (!setup) {<a routerLink="/new-quest" class="profile-route-link">{{ "Abrir diário de missões" | gameText }}</a>}</div>
+          @for (q of upcoming(); track q.id) {<div class="event-row"><strong>{{ q.name }}</strong><time [attr.datetime]="q.dueDate">{{ q.dueDate }}</time></div>} @empty {<p>{{ "Nenhum evento agendado." | gameText }}</p>}
+        </section>          @if (setup) {<div class="screen-actions"><button type="button" class="profile-route-link primary" (click)="enterGame()">{{ "Começar a jogar" | gameText }} →</button></div>}
+        }
         <!-- FOOTER -->
         <footer class="profile-footer">
-          <span>PLAYER PROFILE</span>
+          <span>{{ "KERRSYZYGY · PERFIL" | gameText }}</span>
           <span class="footer-separator" aria-hidden="true">//</span>
-          <span>CELESTIAL JOURNEY</span>
+          <span>{{ "JORNADA CELESTIAL" | gameText }}</span>
         </footer>
 
       </div>

@@ -1,115 +1,123 @@
-import { Routes } from '@angular/router';
+
+import { CanActivateFn, Router, Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { AccountSessionService } from './services/account-session.service';
+import { BackendReadService } from './services/backend-read.service';
+import { FocusSessionService } from './services/tasks/focus-session';
 
 import { GameShell } from './features/game/game-shell/game-shell';
 import { GameEntry } from './features/entry/game-entry';
 import { Start } from './features/start/start';
 import { Settings } from './features/game/settings/settings';
 import { CreateAccount } from './features/auth/create-account/create-account';
-import { PlayerInfo } from './features/game/player-info/player-info';
 import { Shop } from './features/game/shop/shop';
 import { NewQuest } from './features/tasks/new-quest/new-quest';
 
 import {
-  focusExitGuard,
-  focusGuard
+  focusExitGuard
 } from './services/tasks/focus-guard';
+
+// Cada login inicia a sequência. Não há atalhos via Focus, URL ou save antigo.
+const requireJourney: CanActivateFn = (_route, state) => {
+  const account = inject(AccountSessionService);
+  const router = inject(Router);
+  if (!account.getAccessToken()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  const stage = account.journeyStage();
+  const target = state.url.split(/[?#]/)[0];
+  if (stage !== 'game') {
+    return target === `/${stage}` ? true : router.createUrlTree([`/${stage}`]);
+  }
+  return target === '/start' ? router.createUrlTree(['/game']) : true;
+};
+
+// O save continua sendo verificado pelo servidor antes de abrir o jogo.
+const requireConfirmedCharacter: CanActivateFn = async (_route, state) => {
+  const account = inject(AccountSessionService);
+  const router = inject(Router);
+  const backend = inject(BackendReadService);
+  const focus = inject(FocusSessionService);
+  if (!account.getAccessToken()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  try {
+    const completed = account.confirmedStartForSession() ?? await backend.verifyConfirmedStart();
+    if (!completed) {
+      account.resetJourney();
+      return router.createUrlTree(['/start']);
+    }
+    if (account.journeyStage() === 'game' && focus.active && state.url.split(/[?#]/)[0] !== '/game') return router.createUrlTree(['/game']);
+    return true;
+  } catch {
+    return router.createUrlTree(['/'], {queryParams: {login: '1', saveError: '1'}});
+  }
+};
 
 export const routes: Routes = [
 
-  // =========================================
   // ENTRY
-  // =========================================
-
   {
     path: '',
-    component: GameEntry,
-    canActivate: [
-      focusGuard
-    ]
+    component: GameEntry
   },
 
-  // =========================================
   // CREATE ACCOUNT
-  // =========================================
-
   {
     path: 'create-account',
-    component: CreateAccount,
-    canActivate: [
-      focusGuard
-    ]
+    component: CreateAccount
   },
 
-  // =========================================
-  // START / ONBOARDING
-  // =========================================
-
+  // START
   {
     path: 'start',
     component: Start,
-    canActivate: [
-      focusGuard
-    ]
+    canActivate: [requireJourney]
   },
 
-  // =========================================
   // GAME
-  // =========================================
-
   {
     path: 'game',
     component: GameShell,
-    canDeactivate: [
-      focusExitGuard
-    ]
+    canActivate: [requireJourney, requireConfirmedCharacter],
+    canDeactivate: [focusExitGuard]
   },
 
-  // =========================================
   // SETTINGS
-  // =========================================
-
   {
     path: 'settings',
     component: Settings,
-    canActivate: [
-      focusGuard
-    ]
+    canActivate: [requireJourney, requireConfirmedCharacter]
   },
 
-  // =========================================
   // PLAYER INFO
-  // =========================================
-
   {
     path: 'playerinfo',
-    component: PlayerInfo,
-    canActivate: [
-      focusGuard
-    ]
+    loadComponent: () => import('./features/game/player-info/player-info').then(m => m.PlayerInfo),
+    data: { screen: 'personal' },
+    canActivate: [requireJourney, requireConfirmedCharacter]
+  },
+  {
+    path: 'character',
+    loadComponent: () => import('./features/game/player-info/player-info').then(m => m.PlayerInfo),
+    data: { screen: 'character' },
+    canActivate: [requireJourney]
+  },
+  {
+    path: 'productivity',
+    loadComponent: () => import('./features/game/player-info/player-info').then(m => m.PlayerInfo),
+    data: { screen: 'productivity' },
+    canActivate: [requireJourney, requireConfirmedCharacter]
   },
 
-  // =========================================
   // SHOP
-  // =========================================
-
   {
     path: 'shop',
     component: Shop,
-    canActivate: [
-      focusGuard
-    ]
+    canActivate: [requireJourney, requireConfirmedCharacter]
   },
 
-  // =========================================
   // NEW QUEST
-  // =========================================
-
   {
     path: 'new-quest',
     component: NewQuest,
-    canActivate: [
-      focusGuard
-    ]
+    canActivate: [requireJourney, requireConfirmedCharacter]
   }
 
 ];

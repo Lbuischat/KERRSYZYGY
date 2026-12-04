@@ -1,52 +1,64 @@
-import {
-  Component,
-  signal
-} from '@angular/core';
+
+import { Component, HostListener, OnDestroy, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { Title } from '../title/title';
 import { Login } from '../auth/login/login';
 
 import { LanguageService } from '../../services/language/language.service';
+import { GameplayTextPipe } from '../../services/language/gameplay-text';
 import { Language } from '../../services/language/language.types';
 
 @Component({
   selector: 'app-game-entry',
-  imports: [Title, Login],
+  imports: [Title, Login, GameplayTextPipe],
   templateUrl: './game-entry.html',
   styleUrl: './game-entry.css',
 })
-export class GameEntry {
+export class GameEntry implements OnDestroy {
   showLogin = signal(false);
   isTransitioning = signal(false);
-
   showLanguages = signal(false);
 
   private readonly transitionDuration = 1200;
+  private transitionTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     public readonly languageService: LanguageService,
-    private readonly route: ActivatedRoute
+    readonly route: ActivatedRoute
   ) {
-    // Return directly to login after creating an account.
+    // Retorna diretamente ao login após criar uma conta.
     if (this.route.snapshot.queryParamMap.get('login') === '1') {
       this.showLogin.set(true);
     }
   }
 
   enterLogin(): void {
-    if (this.isTransitioning()) {
+    if (this.isTransitioning() || this.showLogin()) {
       return;
     }
 
     this.isTransitioning.set(true);
-
-    // Hide the language menu when entering login.
     this.showLanguages.set(false);
 
-    setTimeout(() => {
+    this.transitionTimer = setTimeout(() => {
       this.showLogin.set(true);
     }, this.transitionDuration);
+  }
+
+  // Enter e Espaço só avançam na capa, nunca em campos de login ou no menu.
+  @HostListener('document:keydown', ['$event'])
+  onEntryKey(event: KeyboardEvent): void {
+    if (event.repeat || event.isComposing || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+        (event.key !== 'Enter' && event.key !== ' ') || this.showLogin() || this.isTransitioning() || this.showLanguages()) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest('input,textarea,select,button,a,[contenteditable=true],[role=button]')) return;
+    event.preventDefault();
+    this.enterLogin();
+  }
+
+  ngOnDestroy(): void {
+    if (this.transitionTimer !== undefined) clearTimeout(this.transitionTimer);
   }
 
   toggleLanguages(): void {
@@ -59,21 +71,6 @@ export class GameEntry {
   }
 
   currentLanguageLabel(): string {
-    switch (this.languageService.language()) {
-      case 'pt':
-        return 'Português';
-
-      case 'es':
-        return 'Español';
-
-      case 'fr':
-        return 'Français';
-
-      case 'de':
-        return 'Deutsch';
-
-      default:
-        return 'English';
-    }
+    return this.languageService.currentLabel();
   }
 }

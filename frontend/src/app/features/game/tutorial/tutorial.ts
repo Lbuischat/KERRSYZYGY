@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import {
   ChangeDetectorRef,
   Component,
@@ -15,6 +16,9 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 
 import { Player } from '../player/player';
+import { GameStateService } from '../../../services/game-state/game-state.service';
+import { GameSettingsService } from '../settings/settings.service';
+import { AccountSessionService } from '../../../services/account-session.service';
 
 // ========================================
 // TYPES
@@ -27,6 +31,7 @@ type TutorialStep =
   | 'attack'
   | 'attackEnemy'
   | 'gatherBerries'
+  | 'controls'
   | 'complete';
 
 type MovementDirection =
@@ -42,7 +47,7 @@ type MovementDirection =
 @Component({
   selector: 'app-tutorial',
   standalone: true,
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './tutorial.html',
   styleUrl: './tutorial.css'
 })
@@ -55,6 +60,12 @@ export class tutorial implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
 
   private readonly cdr = inject(ChangeDetectorRef);
+  readonly worldState = inject(GameStateService);
+  pauseTutorial(): void { this.worldState.tutorialPaused.set(true); }
+  resumeTutorial(): void { this.worldState.tutorialPaused.set(false); }
+  readonly settings = inject(GameSettingsService);
+
+  private readonly accountSession = inject(AccountSessionService);
 
   // ========================================
   // PLAYER INPUT
@@ -179,6 +190,18 @@ export class tutorial implements OnInit, OnDestroy {
       return;
     }
 
+    this.restoreProgress();
+    this.syncMapObjective();
+
+    // If the player returned during the training-enemy step, show the guide again.
+    if (this.currentStep === 'attackEnemy') {
+      requestAnimationFrame(() => this.enemyStepStarted.emit());
+    }
+
+    if (this.completed) {
+      return;
+    }
+
     this.lastTime = performance.now();
 
     this.startTutorialLoop();
@@ -192,7 +215,7 @@ export class tutorial implements OnInit, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onMovementKey(event: KeyboardEvent): void {
 
-    if (this.currentStep !== 'movement') {
+    if (this.worldState.gameplayPaused || this.currentStep !== 'movement') {
       return;
     }
 
@@ -251,6 +274,7 @@ export class tutorial implements OnInit, OnDestroy {
     next.add(direction);
 
     this.completedDirections.set(next);
+    this.saveProgress();
 
     this.cdr.markForCheck();
 
@@ -264,7 +288,7 @@ export class tutorial implements OnInit, OnDestroy {
 
         this.movementAdvanceTimer = undefined;
 
-        if (this.currentStep === 'movement') {
+        if (this.currentStep === 'movement' && !this.worldState.gameplayPaused) {
           this.nextStep();
         }
 
@@ -321,6 +345,7 @@ export class tutorial implements OnInit, OnDestroy {
     }
 
     this.berriesGathered++;
+    this.saveProgress();
 
     this.cdr.markForCheck();
 
@@ -354,7 +379,7 @@ export class tutorial implements OnInit, OnDestroy {
 
       this.lastTime = currentTime;
 
-      this.updateTutorial(deltaTime);
+      if (!this.worldState.gameplayPaused) this.updateTutorial(deltaTime);
 
       if (!this.completed) {
         this.animationFrameId =
@@ -380,7 +405,8 @@ export class tutorial implements OnInit, OnDestroy {
     switch (this.currentStep) {
 
       case 'movement':
-        // Completed by recognizing all four directions.
+        // Se uma pausa interrompeu o avanço, retoma sem perder as direções.
+        if (this.movementCount === 4 && !this.movementAdvanceTimer) this.nextStep();
         break;
 
       case 'sprint':
@@ -494,6 +520,10 @@ export class tutorial implements OnInit, OnDestroy {
   // ADVANCE TUTORIAL
   // ========================================
 
+  private syncMapObjective(): void {
+    this.worldState.tutorialObjective.set(this.currentStep === 'attackEnemy' ? 'enemy' : this.currentStep === 'gatherBerries' ? 'berries' : null);
+  }
+
   private nextStep(): void {
 
     switch (this.currentStep) {
@@ -550,9 +580,12 @@ export class tutorial implements OnInit, OnDestroy {
 
       // BERRIES → COMPLETE
       case 'gatherBerries':
+        this.currentStep = this.settings.showTutorials ? 'controls' : 'complete';
+        this.completed = !this.settings.showTutorials;
+        break;
 
+      case 'controls':
         this.currentStep = 'complete';
-
         this.completed = true;
 
         break;
@@ -562,6 +595,8 @@ export class tutorial implements OnInit, OnDestroy {
 
     }
 
+    this.syncMapObjective();
+    this.saveProgress();
     this.cdr.markForCheck();
 
   }
@@ -595,6 +630,7 @@ export class tutorial implements OnInit, OnDestroy {
           (this.berriesGathered / this.BERRIES_REQUIRED) * 100
         );
 
+      case 'controls':
       case 'complete':
         return 100;
 
@@ -602,8 +638,86 @@ export class tutorial implements OnInit, OnDestroy {
 
   }
 
+  finishControls(): void {
+    if (this.currentStep === 'controls' && !this.worldState.gameplayPaused) this.nextStep();
+  }
+
   public isComplete(): boolean {
     return this.completed;
+  }
+
+  // ========================================
+  // ACCOUNT-SCOPED TUTORIAL PROGRESS
+  // ========================================
+
+  private get progressKey(): string {
+    return this.accountSession.storageKey('kerrsyzygy-tutorial');
+  }
+
+  private saveProgress(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    const state = {
+      currentStep: this.currentStep,
+      directions: [...this.completedDirections()],
+      sprintProgress: this.sprintProgress,
+      sprintTime: this.sprintTime,
+      staminaProgress: this.staminaProgress,
+      attackPerformed: this.attackPerformed,
+      tutorialEnemyDefeated: this.tutorialEnemyDefeated,
+      berriesGathered: this.berriesGathered,
+      completed: this.completed
+    };
+
+    try {
+      localStorage.setItem(this.progressKey, JSON.stringify(state));
+    } catch {
+      // Disabled/full storage must not block gameplay.
+    }
+  }
+
+  private restoreProgress(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    try {
+      const raw = localStorage.getItem(this.progressKey);
+      if (!raw) return;
+      const state: unknown = JSON.parse(raw);
+      if (!state || typeof state !== 'object') return;
+      const saved = state as Record<string, unknown>;
+      const steps: TutorialStep[] = [
+        'movement', 'sprint', 'stamina', 'attack',
+        'attackEnemy', 'gatherBerries', 'controls', 'complete'
+      ];
+
+      if (steps.includes(saved['currentStep'] as TutorialStep)) {
+        this.currentStep = saved['currentStep'] as TutorialStep;
+      }
+      if (Array.isArray(saved['directions'])) {
+        const valid: MovementDirection[] = ['up', 'left', 'down', 'right'];
+        this.completedDirections.set(new Set(
+          saved['directions'].filter((d): d is MovementDirection => valid.includes(d))
+        ));
+      }
+      const bounded = (value: unknown, max: number): number =>
+        typeof value === 'number' && Number.isFinite(value)
+          ? Math.max(0, Math.min(max, value))
+          : 0;
+      this.sprintProgress = bounded(saved['sprintProgress'], 100);
+      this.sprintTime = bounded(saved['sprintTime'], this.SPRINT_REQUIRED);
+      this.staminaProgress = bounded(saved['staminaProgress'], 100);
+      this.attackPerformed = saved['attackPerformed'] === true;
+      this.tutorialEnemyDefeated = saved['tutorialEnemyDefeated'] === true;
+      this.berriesGathered = Math.floor(bounded(saved['berriesGathered'], this.BERRIES_REQUIRED));
+      this.completed = saved['completed'] === true || this.currentStep === 'complete';
+    } catch {
+      // Ignore invalid older data.
+    }
+  }
+
+  @HostListener('window:pagehide')
+  persistBeforeLeaving(): void {
+    this.saveProgress();
   }
 
   // ========================================
@@ -611,6 +725,7 @@ export class tutorial implements OnInit, OnDestroy {
   // ========================================
 
   ngOnDestroy(): void {
+    this.saveProgress();
 
     if (
       isPlatformBrowser(this.platformId) &&

@@ -1,3 +1,5 @@
+import { UpgradeService } from './Inventory/upgrade.service';
+import { BuffService } from './Inventory/Buff/buff.service';
 import { isPlatformBrowser } from '@angular/common';
 
 import {
@@ -31,6 +33,7 @@ export interface PlayerProfile {
 
   receiveBirthdayEmails: boolean;
   characterCreated?: boolean;
+  astronomicalObservationId?: string;
 }
 
 export interface PlayerReward {
@@ -47,6 +50,9 @@ export interface PlayerReward {
   providedIn: 'root'
 })
 export class PlayerService {
+  private readonly itemUpgrades = inject(UpgradeService); // SHOP_XP_MULTIPLIER_V1
+  private readonly itemBuffs = inject(BuffService);
+
 
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
@@ -175,7 +181,7 @@ export class PlayerService {
   // =========================================
 
   addXp(amount: number): number[] {
-    const gained = this.safeAmount(amount);
+    const gained = Math.ceil((this.safeAmount(amount)) * (1 + this.itemUpgrades.get('xpGain') + Math.min(0.5, Math.max(0, this.itemBuffs.getTotalBuffValue('xpGain')))));
     const levelsGained: number[] = [];
 
     this.p.update(player => {
@@ -212,7 +218,7 @@ export class PlayerService {
   // =========================================
 
   applyRewards(reward: PlayerReward): number[] {
-    const gainedXp = this.safeAmount(reward.xp);
+    const gainedXp = Math.ceil((this.safeAmount(reward.xp)) * (1 + this.itemUpgrades.get('xpGain') + Math.min(0.5, Math.max(0, this.itemBuffs.getTotalBuffValue('xpGain')))));
     const gainedCredits = this.safeAmount(reward.credits);
     const gainedShopXp = this.safeAmount(reward.shopXp);
 
@@ -325,6 +331,26 @@ export class PlayerService {
     return true;
   }
 
+  // Observatório: grava o desconto e o desbloqueio juntos no perfil local.
+  unlockAstronomicalObservation(observationId: string, expiresAt: number): boolean {
+    if (!isPlatformBrowser(this.platformId) || !this.accountSession.getAccessToken() ||
+        !observationId || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
+      throw new Error('Observação ou sessão expirada.');
+    }
+    const player = this.p();
+    if (player.astronomicalObservationId === observationId) return true;
+    if (player.credits < 50) return false;
+    const next: PlayerProfile = {
+      ...player,
+      credits: player.credits - 50,
+      astronomicalObservationId: observationId
+    };
+    // Se o armazenamento falhar, não desconta os créditos do saldo em memória.
+    localStorage.setItem(this.storageKey, JSON.stringify(next));
+    this.p.set(next);
+    return true;
+  }
+
   // =========================================
   // SHOP XP
   // =========================================
@@ -431,7 +457,15 @@ export class PlayerService {
     }
 
     try {
-      const saved = JSON.parse(raw) as Partial<PlayerProfile>;
+      const saved = JSON.parse(raw) as Partial<PlayerProfile> & {
+        siriusObservationId?: string;
+      };
+
+      // Compatibilidade com o nome usado na versão anterior do observatório.
+      if (!saved.astronomicalObservationId && typeof saved.siriusObservationId === 'string') {
+        saved.astronomicalObservationId = saved.siriusObservationId;
+      }
+      delete saved.siriusObservationId;
 
       const level = this.safeInteger(saved.level, 0);
       const xp = this.safeInteger(saved.xp, 0);

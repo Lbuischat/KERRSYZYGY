@@ -1,74 +1,224 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model } from 'mongoose';
 import { OAuth2Client } from 'google-auth-library';
+import { ConfigService } from '@nestjs/config';
+import { randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { User, UserDocument } from './user.schema';
+import { Save, SaveDocument } from '../saves/save.schema';
 
 @Injectable()
 export class UsersService {
-    private googleClient = new OAuth2Client();
-    constructor(
-        @InjectModel(User.name)
-        private userModel: Model<UserDocument>,
-    ) { }
+  private readonly googleClient = new OAuth2Client();
 
-    async createUser(
-        username: string,
-        email: string,
-        password: string
+  constructor(
+    @InjectModel(User.name)
+    private userModel: Model<UserDocument>,
+    @InjectModel(Save.name)
+    private readonly saveModel: Model<SaveDocument>,
+    @InjectConnection()
+    private readonly connection: Connection,
+    private readonly config: ConfigService,
+  ) {}
+
+  // CADASTRO
+
+  async createUser(username: string, email: string, password: string) {
+    if (typeof username !== 'string' || !username.trim()) {
+      throw new BadRequestException('Username is required.');
+    }
+
+    if (
+      typeof email !== 'string' ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
     ) {
-        const hashedPassword = await bcrypt.hash(
-            password,
-            10
+      throw new BadRequestException('Invalid email address.');
+    }
+
+    if (typeof password !== 'string' || password.length < 8) {
+      throw new BadRequestException(
+        'Password must have at least 8 characters.',
+      );
+    }
+
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Password is too long.');
+    }
+
+    username = username.trim();
+    email = email.trim();
+
+    const existingUser = await this.userModel.findOne({ email });
+
+    if (existingUser) {
+      throw new ConflictException('Email already registered.');
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Garante os índices antes da transação do cadastro.
+    await Promise.all([this.userModel.init(), this.saveModel.init()]);
+
+    try {
+      // Cria a conta e o save inicial juntos; se um falhar, ambos são revertidos.
+      return await this.connection.transaction(async (session) => {
+        const user = new this.userModel({
+          username,
+          email,
+          password: hashedPassword,
+        });
+        const savedUser = await user.save({ session });
+
+        // Os valores iniciais são definidos pelo SaveSchema.
+        await this.saveModel.create(
+          [{ user_id: savedUser._id, slot: 'main' }],
+          { session },
         );
 
-        const user = new this.userModel({
-            username,
-            email,
-            password: hashedPassword,
-        });
+        return {
+          _id: savedUser._id,
+          username: savedUser.username,
+          email: savedUser.email,
+        };
+      });
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 11000
+      ) {
+        throw new ConflictException('Email already registered.');
+      }
 
-        return user.save();
+      throw error;
+    }
+  }
+
+  // BUSCAR USUARIO POR EMAIL
+
+  async findUserByEmail(email: string) {
+    if (typeof email !== 'string' || !email.trim()) {
+      return null;
     }
 
-    async findUserByEmail(email: string) {
-        return this.userModel.findOne({ email });
+    const user = await this.userModel.findOne({
+      email: email.trim(),
+    });
+
+    if (!user) {
+      return null;
     }
 
-    async login(
-        email: string,
-        password: string
+    return {
+      _id: user._id,
+      username: user.username,
+      email: user.email,
+    };
+  }
+
+  // BUSCAR USUARIO POR ID
+
+  async findUserById(id: string) {
+    const user = await this.userModel.findById(id);
+
+    if (!user) {
+      throw new UnauthorizedException('User not found.');
+    }
+
+    return {
+      _id: user._id,
+      username: user.username,
+      email: user.email,
+    };
+  }
+
+  // LOGIN
+
+  async login(email: string, password: string) {
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password ||
+      Buffer.byteLength(password, 'utf8') > 72
     ) {
-
-        const user = await this.userModel.findOne({
-            email
-        });
-
-        if (!user) {
-            throw new Error('Invalid email or password.');
-        }
-
-        const passwordMatches =
-            await bcrypt.compare(
-                password,
-                user.password
-            );
-
-        if (!passwordMatches) {
-            throw new Error('Invalid email or password.');
-        }
-
-        return user;
+      throw new UnauthorizedException('Invalid email or password.');
     }
 
-    async verifyGoogleToken(token: string) {
-        const ticket = await this.googleClient.verifyIdToken({
-            idToken: token,
-        });
+    const user = await this.userModel.findOne({
+      email: email.trim(),
+    });
 
-        const payload = ticket.getPayload();
-
-        return payload;
+    if (!user || !user.password) {
+      throw new UnauthorizedException('Invalid email or password.');
     }
+
+    const passwordMatches = await bcrypt.compare(password, user.password);
+
+    if (!passwordMatches) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    return {
+      _id: user._id,
+      username: user.username,
+      email: user.email,
+    };
+  }
+
+  // GOOGLE LOGIN
+
+  async verifyGoogleToken(token: string) {
+    // O client ID OAuth é público. Deve coincidir com o frontend.
+    const audience = this.config.get<string>('GOOGLE_CLIENT_ID') ||
+      '736977285616-rsnh65s2a4fqhjb8q85et8n0kobgeb7h.apps.googleusercontent.com';
+    if (typeof token !== 'string' || !token.trim()) {
+      throw new UnauthorizedException('Google credential is required.');
+    }
+    const ticket = await this.googleClient.verifyIdToken({ idToken: token, audience })
+      .catch(() => { throw new UnauthorizedException('Invalid Google credential.'); });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      throw new UnauthorizedException('Google email is not verified.');
+    }
+    const email = payload.email.trim().toLowerCase();
+    const publicUser = (user: UserDocument) => ({
+      _id: user._id, username: user.username, email: user.email,
+    });
+    // Identidade estável do Google; não vincula automaticamente por e-mail.
+    const linked = await this.userModel.findOne({ googleId: payload.sub });
+    if (linked) return publicUser(linked);
+    if (await this.userModel.findOne({ email: { $regex: `^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } })) {
+      throw new ConflictException('Email already registered. Sign in with password.');
+    }
+    await Promise.all([this.userModel.init(), this.saveModel.init()]);
+    const password = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+    try {
+      return await this.connection.transaction(async session => {
+        const existing = await this.userModel.findOne({ googleId: payload.sub }).session(session);
+        if (existing) return publicUser(existing);
+        const user = new this.userModel({
+          username: payload.name?.trim() || email.split('@')[0],
+          email, googleId: payload.sub, password,
+        });
+        await user.save({ session });
+        await this.saveModel.create([{user_id: user._id, slot: 'main'}], {session});
+        return publicUser(user);
+      });
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+        const existing = await this.userModel.findOne({googleId: payload.sub});
+        if (existing) return publicUser(existing);
+        throw new ConflictException('Email already registered. Sign in with password.');
+      }
+      throw error;
+    }
+  }
 }

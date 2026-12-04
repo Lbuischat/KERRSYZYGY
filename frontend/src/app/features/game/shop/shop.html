@@ -3,6 +3,8 @@
 <app-shop-cbb></app-shop-cbb>
 
 <main class="global-shop">
+  <button type="button" class="ks-page-close" (click)="voltarParaOJogo()" [attr.aria-label]="'Voltar ao jogo' | gameText" [title]="'Voltar ao jogo' | gameText">×</button>
+
   <div class="shop-ui">
     <section class="shop-shell">
 
@@ -14,7 +16,7 @@
         type="button"
         class="shop-back-button"
         (click)="voltarParaOJogo()"
-        aria-label="Voltar ao jogo"
+        [attr.aria-label]="&quot;Voltar ao jogo&quot; | gameText"
       >
         <span class="back-arrow">←</span>
       </button>
@@ -27,10 +29,10 @@
 
         <div class="shop-title">
           <span class="shop-title-kicker">
-            SYSTEM // ECONOMY
+            {{ "SYSTEM // ECONOMY" | gameText }}
           </span>
 
-          <h1>SHOP</h1>
+          <h1>{{ "SHOP" | gameText }}</h1>
 
           <span class="shop-title-line"></span>
         </div>
@@ -46,7 +48,7 @@
             </span>
 
             <div class="currency-info">
-              <span>CREDITS</span>
+              <span>{{ "CREDITS" | gameText }}</span>
               <strong>{{ credits }}</strong>
             </div>
           </div>
@@ -74,7 +76,7 @@
 
       <nav
         class="shop-navigation"
-        aria-label="Categorias da loja"
+        [attr.aria-label]="&quot;Categorias da loja&quot; | gameText"
       >
 
         <button
@@ -84,7 +86,7 @@
           (click)="selecionarCategoria('recommended')"
         >
           <span class="category-symbol">✦</span>
-          <span>RECOMMENDED</span>
+          <span>{{ "RECOMMENDED" | gameText }}</span>
         </button>
 
         <button
@@ -94,7 +96,7 @@
           (click)="selecionarCategoria('characters')"
         >
           <span class="category-symbol">◇</span>
-          <span>CHARACTERS</span>
+          <span>{{ "CHARACTERS" | gameText }}</span>
         </button>
 
         <button
@@ -104,7 +106,7 @@
           (click)="selecionarCategoria('weapons')"
         >
           <span class="category-symbol">⌁</span>
-          <span>WEAPONS</span>
+          <span>{{ "WEAPONS" | gameText }}</span>
         </button>
 
         <button
@@ -114,7 +116,7 @@
           (click)="selecionarCategoria('abilities')"
         >
           <span class="category-symbol">✧</span>
-          <span>ABILITIES</span>
+          <span>{{ "ABILITIES" | gameText }}</span>
         </button>
 
         <button
@@ -124,7 +126,7 @@
           (click)="selecionarCategoria('materials')"
         >
           <span class="category-symbol">◆</span>
-          <span>MATERIALS</span>
+          <span>{{ "MATERIALS" | gameText }}</span>
         </button>
 
         <button
@@ -134,7 +136,7 @@
           (click)="selecionarCategoria('consumables')"
         >
           <span class="category-symbol">○</span>
-          <span>CONSUMABLES</span>
+          <span>{{ "CONSUMABLES" | gameText }}</span>
         </button>
 
         <!-- WISHES -->
@@ -145,7 +147,7 @@
           (click)="selecionarCategoria('wishes')"
         >
           <span class="category-symbol">✦</span>
-          <span>WISHES</span>
+          <span>{{ "WISHES" | gameText }}</span>
 
           @if (totalWishes > 0) {
             <span>({{ totalWishes }})</span>
@@ -199,7 +201,7 @@
       @if (historicoAberto) {
 
         <section
-          aria-label="Histórico de compras"
+          [attr.aria-label]="&quot;Histórico de compras&quot; | gameText"
           style="
             margin: 12px 24px 16px;
             padding: 18px;
@@ -227,7 +229,7 @@
                 font-size: 13px;
               "
             >
-              REGISTRO DE TRANSAÇÕES
+              {{ "REGISTRO DE TRANSAÇÕES" | gameText }}
             </strong>
 
             <span
@@ -251,8 +253,7 @@
                 margin: 0;
               "
             >
-              Nenhuma compra registrada ainda.
-              Suas próximas compras aparecerão aqui.
+              {{ "Nenhuma compra registrada ainda. Suas próximas compras aparecerão aqui." | gameText }}
             </p>
 
           } @else {
@@ -303,7 +304,7 @@
                           font-size: 13px;
                         "
                       >
-                        {{ compra.nome }}
+                        {{ compra.nome | gameText }}
 
                         <span style="color: #9d9faf">
                           ×{{ compra.quantidade }}
@@ -381,30 +382,29 @@
 
           <div>
             <span class="section-kicker">
-              CURRENT SELECTION
+              {{ "CURRENT SELECTION" | gameText }}
             </span>
 
             <h2>
               @if (selectedCategory === 'wishes') {
-                CELESTIAL WISHES
+                {{ "CELESTIAL WISHES" | gameText }}
               } @else {
-                PROGRESSION RESOURCES
+                {{ "PROGRESSION RESOURCES" | gameText }}
               }
             </h2>
 
             <p>
               @if (selectedCategory === 'wishes') {
-                Your saved treasures and stellar wishes.
+                {{ "Your saved treasures and stellar wishes." | gameText }}
               } @else {
-                Strengthen your characters, weapons,
-                and abilities using the available resources.
+                {{ "Strengthen your characters, weapons, and abilities using the available resources." | gameText }}
               }
             </p>
           </div>
 
           <div class="section-status">
             <span class="status-dot"></span>
-            AVAILABLE
+            {{ "AVAILABLE" | gameText }}
           </div>
 
         </div>
@@ -444,7 +444,7 @@
                 letter-spacing: 0.1em;
               "
             >
-              NO WISHES YET
+              {{ "NO WISHES YET" | gameText }}
             </h3>
 
             <p
@@ -453,8 +453,7 @@
                 font-size: 13px;
               "
             >
-              Your celestial wishlist is waiting
-              for its first star.
+              {{ "Your celestial wishlist is waiting for its first star." | gameText }}
             </p>
 
           </div>
@@ -531,9 +530,24 @@
 
                 </button>
 
-                <!-- SÍMBOLO DO PRODUTO -->
-                <div class="item-symbol">
-                  {{ boost.icone }}
+                <!-- RARIDADE: somente o rótulo visual, sem alterar o card -->
+                <span
+                  class="item-rarity"
+                  [attr.data-rarity]="boost.raridade"
+                  [attr.aria-label]="'Rarity: ' + boost.raridade"
+                >
+                  {{ boost.raridade.toUpperCase() }}
+                </span>
+
+                <!-- IMAGEM DO PRODUTO: mantém o mesmo espaço do símbolo -->
+                <div class="item-symbol item-symbol-image">
+                  <img
+                    class="item-image"
+                    [src]="boost.imagem"
+                    [alt]="boost.nome | gameText"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
 
                 <!-- QUANTIDADE -->
@@ -555,7 +569,7 @@
 
                 <div class="item-heading">
 
-                  <h3>{{ boost.nome }}</h3>
+                  <h3>{{ boost.nome | gameText }}</h3>
 
                   @if (boost.quantidade > 0) {
                     <span class="item-owned">
@@ -566,7 +580,7 @@
                 </div>
 
                 <p class="item-description">
-                  {{ boost.descricao }}
+                  {{ boost.descricao | gameText }}
                 </p>
 
               </div>
@@ -591,7 +605,7 @@
                   <div>
 
                     <span class="price-label">
-                      PRICE
+                      {{ "PRICE" | gameText }}
                     </span>
 
                     <strong>
@@ -611,7 +625,7 @@
                   (pointerleave)="pararAcaoContinua()"
                   (pointercancel)="pararAcaoContinua()"
                 >
-                  <span>BUY</span>
+                  <span>{{ "BUY" | gameText }}</span>
                   <span class="buy-symbol">+</span>
                 </button>
 

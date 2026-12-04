@@ -1,6 +1,15 @@
-@if (currentStep !== 'complete') {
+@if (worldState.tutorialPaused()) {
+  <div class="tutorial-pause-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Tutorial paused' | gameText">
+    <section class="tutorial-window paused-window">
+      <h2>{{ "Tutorial paused" | gameText }}</h2>
+      <p>{{ "Continue whenever you are ready." | gameText }}</p>
+      <button class="tutorial-finish" type="button" (click)="resumeTutorial()">{{ "Resume tutorial" | gameText }}</button>
+    </section>
+  </div>
+} @else if (currentStep !== 'complete') {
 
-  <div class="tutorial-window">
+  <div class="tutorial-window" [class.tutorial-compact]="currentStep !== 'movement' && currentStep !== 'controls'">
+    <button class="tutorial-pause-button" type="button" (click)="pauseTutorial()" [title]="'Pause tutorial' | gameText" [attr.aria-label]="'Pause tutorial' | gameText">Ⅱ</button>
 
     <!-- ===================================
          MOVEMENT
@@ -8,12 +17,12 @@
 
     @if (currentStep === 'movement') {
 
-      <h2>Movement</h2>
+      <h2>{{ "Movement" | gameText }}</h2>
 
       <p>
-        Try all four directions using
+        {{ "Try all four directions using" | gameText }}
         <strong>WASD</strong> or
-        <strong>Arrow Keys</strong>.
+        <strong>{{ "Arrow Keys" | gameText }}</strong>.
       </p>
 
       <!-- DIRECTION TRACKING -->
@@ -63,7 +72,7 @@
                   : '#bbbccc'
               "
             >
-              {{ direction.label }}
+              {{ (direction.label) | gameText }}
             </span>
 
             <div
@@ -132,7 +141,7 @@
           letter-spacing: .06em;
         "
       >
-        {{ movementCount }} / 4 DIRECTIONS
+        {{ movementCount }} / 4 {{ "DIRECTIONS" | gameText }}
       </p>
 
       @if (movementProgress >= 100) {
@@ -142,7 +151,7 @@
         </div>
 
         <p style="margin-top: 6px; color: #91f4c0">
-          Movement complete!
+          {{ "Movement complete!" | gameText }}
         </p>
 
       }
@@ -155,11 +164,10 @@
 
     @if (currentStep === 'sprint') {
 
-      <h2>Sprint</h2>
+      <h2>{{ "Sprint" | gameText }}</h2>
 
       <p>
-        Hold <strong>SHIFT</strong> while moving
-        to sprint.
+        {{ "Hold" | gameText }} <strong>SHIFT</strong> {{ "while moving to sprint." | gameText }}
       </p>
 
       <div class="progress-container">
@@ -187,11 +195,11 @@
 
     @if (currentStep === 'stamina') {
 
-      <h2>Stamina</h2>
+      <h2>{{ "Stamina" | gameText }}</h2>
 
       <p>
-        Keep sprinting until your
-        <strong>Stamina</strong> runs out.
+        {{ "Keep sprinting until your" | gameText }}
+        <strong>{{ "Stamina" | gameText }}</strong> {{ "runs out." | gameText }}
       </p>
 
       <div class="progress-container">
@@ -219,11 +227,11 @@
 
     @if (currentStep === 'attack') {
 
-      <h2>Attack</h2>
+      <h2>{{ "Attack" | gameText }}</h2>
 
       <p>
-        Use the <strong>Left Mouse Button</strong>
-        to attack.
+        {{ "Use the" | gameText }} <strong>{{ "Left Mouse Button" | gameText }}</strong>
+        {{ "to attack." | gameText }}
       </p>
 
       @if (attackPerformed) {
@@ -242,11 +250,10 @@
 
     @if (currentStep === 'attackEnemy') {
 
-      <h2>Defeat the Enemy</h2>
+      <h2>{{ "Defeat the Enemy" | gameText }}</h2>
 
       <p>
-        Attack the nearby enemy until
-        it's defeated.
+        {{ "Attack the nearby enemy until it's defeated." | gameText }}
       </p>
 
       @if (tutorialEnemyDefeated) {
@@ -265,14 +272,14 @@
 
     @if (currentStep === 'gatherBerries') {
 
-      <h2>Gather Berries</h2>
+      <h2>{{ "Gather Berries" | gameText }}</h2>
 
       <p>
-        Collect berries from a nearby bush.
+        {{ "Approach a berry bush and press" | gameText }} <kbd>E</kbd> {{ "to collect berries." | gameText }}
       </p>
 
       <p class="berry-counter">
-        {{ berriesGathered }} / {{ BERRIES_REQUIRED }} gathered
+        {{ berriesGathered }} / {{ BERRIES_REQUIRED }} {{ "gathered" | gameText }}
       </p>
 
       <!-- BERRY COLLECTION PROGRESS -->
@@ -307,6 +314,15 @@
 
     }
 
+    @if (currentStep === 'controls') {
+      <h2>{{ "Useful shortcuts" | gameText }}</h2>
+      <p><kbd>{{ settings.inventoryKey.toUpperCase() }}</kbd> — {{ "Open or close the inventory" | gameText }}</p>
+      <p>{{ "You can also click the inventory icon." | gameText }}</p>
+      <p><kbd>{{ settings.mapKey.toUpperCase() }}</kbd> — {{ "Expand or minimize the map" | gameText }}</p>
+      <p><kbd>Esc</kbd> — {{ "Close the expanded map" | gameText }}</p>
+      <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> — {{ "Use an item. Press the same key twice on an empty slot to choose an item." | gameText }}</p>
+      <button class="tutorial-finish" type="button" (click)="finishControls()">{{ "Finish tutorial" | gameText }}</button>
+    }
   </div>
 
 }

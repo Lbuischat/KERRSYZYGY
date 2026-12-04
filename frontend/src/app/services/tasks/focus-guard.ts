@@ -8,6 +8,8 @@ import {
   Router
 } from '@angular/router';
 
+import { AccountSessionService } from '../account-session.service';
+
 import {
   FocusSessionService
 } from './focus-session';
@@ -44,6 +46,8 @@ export const focusGuard:
      * navegação normal.
      */
     if (
+      !inject(AccountSessionService).getAccessToken() ||
+      inject(AccountSessionService).confirmedStartForSession() !== true ||
       !focusService.active
     ) {
 

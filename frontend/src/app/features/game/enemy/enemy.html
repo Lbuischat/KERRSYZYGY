@@ -2,12 +2,13 @@
   #enemyRef
   class="enemy"
   [class.elite]="elite"
+  [class.guardian]="stone"
   [style.left.px]="x"
   [style.top.px]="y"
   [style.width.px]="size"
   [style.height.px]="size"
 >
-  <!-- DETECTION RANGE -->
+  <!-- Raio de detecção -->
   <div
     class="enemy-view-range"
     [class.detected]="isPlayerInView"
@@ -15,27 +16,27 @@
     [style.height.px]="viewRange * 2"
   ></div>
 
-  <!-- SLIME SPRITE -->
+  <!-- Sprite do slime -->
   <img
     class="enemy-sprite"
     [src]="spritePath"
-    [alt]="elite ? 'Elite alien slime' : 'Alien slime'"
+    [alt]="enemyName | gameText"
+    [style.filter]="caveTier > 0 ? 'hue-rotate(' + (caveTier * 55) + 'deg)' : null"
     draggable="false"
   />
 
-  <!-- HEALTH BAR -->
+  <!-- Barra de vida -->
   <div class="health-container">
     <div
-      id="enemy-health-bar"
       class="health-bar"
       [style.width.%]="getHealthPercentage()"
     ></div>
   </div>
 
-  <!-- ELITE IDENTIFICATION -->
-  @if (elite) {
-    <span class="elite-label">
-      ELITE
-    </span>
+  <!-- Identificação do slime elite -->
+  @if (stone) {
+    <span class="elite-label guardian-label">{{ (enemyName) | gameText }}</span>
+  } @else if (elite) {
+    <span class="elite-label">{{ "ELITE" | gameText }}</span>
   }
 </div>

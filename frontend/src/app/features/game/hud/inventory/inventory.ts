@@ -1,3 +1,6 @@
+import { GameSettingsService } from '../../settings/settings.service';
+import { inject } from '@angular/core';
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import {
   Component,
   Output,
@@ -5,10 +8,7 @@ import {
   HostListener
 } from '@angular/core';
 
-import {
-  InventoryItem,
-  ItemCategory
-} from './inventory-item.model';
+import { InventoryItem, ItemCategory, GearSlot, GEAR_LABELS, GEAR_SLOTS, gearFor, canQuickbar } from './inventory-item.model';
 
 import {
   InventoryService
@@ -22,13 +22,14 @@ import {
 @Component({
   selector: 'app-inventory',
 
-  imports: [],
+  imports: [GameplayTextPipe],
 
   templateUrl: './inventory.html',
 
   styleUrl: './inventory.css',
 })
 export class Inventory {
+  readonly settings = inject(GameSettingsService);
 
 
   // ==============================================================
@@ -69,6 +70,13 @@ export class Inventory {
       InventoryService
   ) { }
 
+
+  readonly equipmentSlots=GEAR_SLOTS;
+  readonly equipmentLabels=GEAR_LABELS;
+  equippedName(slot:GearSlot):string {this.inventoryService.revision();return this.inventoryService.equipment(slot)?.name??'—';}
+  isGear(item:InventoryItem):boolean{return !!gearFor(item.id);}
+  isEquipped(item:InventoryItem):boolean{this.inventoryService.revision();return this.inventoryService.isEquipped(item.id);}
+  canUse(item:InventoryItem):boolean{return canQuickbar(item);}
 
   // ==============================================================
   // GET FILTERED ITEMS
@@ -119,11 +127,7 @@ export class Inventory {
       )[] = [];
 
 
-    for (
-      let i = 0;
-      i < 30;
-      i++
-    ) {
+    for (let i = 0; i < Math.max(30, items.length); i++) /* SHOP_INVENTORY_ALL_SLOTS_V1 */ {
 
       slots.push(
         items[i] ?? null
@@ -207,10 +211,9 @@ export class Inventory {
       this.selectedItem.id;
 
 
-    const success =
-      this.inventoryService.useItem(
-        itemId
-      );
+    const success = this.isGear(this.selectedItem) && this.isEquipped(this.selectedItem)
+      ? this.inventoryService.unequipItem(itemId)
+      : this.inventoryService.useItem(itemId);
 
 
     if (!success) {

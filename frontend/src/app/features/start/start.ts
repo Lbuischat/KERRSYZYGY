@@ -5,10 +5,12 @@ import {
   ViewChildren
 } from '@angular/core';
 
+import { GameplayTextPipe } from '../../services/language/gameplay-text';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { PlayerService } from '../../services/player.service';
+import { AccountSessionService } from '../../services/account-session.service';
 import { LanguageService } from '../../services/language/language.service';
 
 interface BackgroundStar {
@@ -30,7 +32,7 @@ interface CelestialEvent {
 @Component({
   selector: 'app-start',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, GameplayTextPipe],
   templateUrl: './start.html',
   styleUrl: './start.css'
 })
@@ -118,6 +120,16 @@ export class Start {
 
   // Stages: 0 through 5
   etapa = 0;
+  introPage = 0;
+
+  nextIntro(): void {
+    if (this.introPage < 2) this.introPage++;
+    else this.startJourney();
+  }
+
+  previousIntro(): void {
+    if (this.introPage > 0) this.introPage--;
+  }
 
   // =========================================
   // CONSTRUCTOR
@@ -126,7 +138,8 @@ export class Start {
   constructor(
     public playerService: PlayerService,
     private router: Router,
-    public readonly languageService: LanguageService
+    public readonly languageService: LanguageService,
+    private readonly account: AccountSessionService
   ) {
     this.restoreBirthdaySelections();
   }
@@ -135,12 +148,9 @@ export class Start {
   // NAVIGATION
   // =========================================
 
+  // Todas as contas respondem às perguntas antes de escolher o personagem.
   continue(): void {
-    if (this.etapa !== 0) {
-      return;
-    }
-
-    this.goToNextStage();
+    if (this.etapa === 0) this.goToNextStage();
   }
 
   private goToNextStage(): void {
@@ -151,7 +161,7 @@ export class Start {
     this.etapa++;
 
     requestAnimationFrame(() => {
-      const nextSection = this.stageSections.get(this.etapa);
+      const nextSection = this.stageSections.first;
 
       nextSection?.nativeElement.scrollIntoView({
         behavior: window.matchMedia(
@@ -387,19 +397,14 @@ export class Start {
   // =========================================
 
   startJourney(): void {
-    if (this.etapa !== 5) {
+    if (this.etapa !== 5 || this.introPage !== 2) {
       return;
     }
 
     this.playerService.saveProfile();
 
-    void this.router.navigate(
-      ['/playerinfo'],
-      {
-        queryParams: {
-          setup: '1'
-        }
-      }
-    );
+    if (this.account.advanceJourney('start', 'character')) {
+      void this.router.navigateByUrl('/character');
+    }
   }
 }

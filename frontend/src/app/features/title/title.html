@@ -1,4 +1,4 @@
-<div class="title-screen" [class.zooming-out]="isLeaving">
+<div class="title-screen" [class.zooming-out]="isLeaving || zoomingOut()">
 
     <!-- =====================================================
          BACKGROUND STARS
@@ -312,7 +312,7 @@
 
             <img
                 class="game-logo"
-                src="assets/logo.png"
+                src="assets/logo-optimized.webp"
                 alt="Game logo" />
 
         </div>
@@ -336,7 +336,8 @@
             <button
                 type="button"
                 id="remember"
-                [class.leaving]="isLeaving"
+                [class.leaving]="isLeaving || zoomingOut()"
+                [disabled]="isLeaving || zoomingOut()"
                 (click)="enterGame()">
 
                 {{ languageService.t().title.remember }}

@@ -1,70 +1,113 @@
-<div class="mini-map-wrapper">
 
-    <!-- North -->
-    <svg
-        class="map-star map-star-north"
-        viewBox="0 0 20 20"
-        aria-hidden="true"
-    >
-        <path
-            d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
-        />
-    </svg>
+@if (expanded()) {
+  <div class="map-overlay" (click)="toggle()" aria-hidden="true"></div>
+}
+<div class="mini-map-wrapper" [class.expanded]="expanded()" [attr.role]="expanded() ? 'dialog' : null" [attr.aria-modal]="expanded() ? 'true' : null" [attr.aria-label]="'Map' | gameText">
+  <button type="button" class="map-toggle" (click)="toggle()" [attr.aria-expanded]="expanded()"
+    [attr.aria-label]="expanded() ? ('Minimize map' | gameText) : ('Expand map' | gameText)"
+    [title]="expanded() ? ('Minimize map' | gameText) : ('Expand map' | gameText)">
+    <span aria-hidden="true">{{ expanded() ? '−' : '⤢' }}</span> <kbd>{{ settings.mapKey.toUpperCase() }}</kbd>
+  </button>
 
-    <!-- East -->
-    <svg
-        class="map-star map-star-east"
-        viewBox="0 0 20 20"
-        aria-hidden="true"
-    >
-        <path
-            d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
-        />
-    </svg>
+  <!-- ESTRELA NORTE -->
+  <svg
+    class="map-star map-star-north"
+    viewBox="0 0 20 20"
+    aria-hidden="true"
+  >
+    <path
+      d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
+    />
+  </svg>
 
-    <!-- South -->
-    <svg
-        class="map-star map-star-south"
-        viewBox="0 0 20 20"
-        aria-hidden="true"
-    >
-        <path
-            d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
-        />
-    </svg>
+  <!-- ESTRELA LESTE -->
+  <svg
+    class="map-star map-star-east"
+    viewBox="0 0 20 20"
+    aria-hidden="true"
+  >
+    <path
+      d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
+    />
+  </svg>
 
-    <!-- West -->
-    <svg
-        class="map-star map-star-west"
-        viewBox="0 0 20 20"
-        aria-hidden="true"
-    >
-        <path
-            d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
-        />
-    </svg>
+  <!-- ESTRELA SUL -->
+  <svg
+    class="map-star map-star-south"
+    viewBox="0 0 20 20"
+    aria-hidden="true"
+  >
+    <path
+      d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
+    />
+  </svg>
 
-    <!-- Actual map -->
-    <div class="mini-map">
+  <!-- ESTRELA OESTE -->
+  <svg
+    class="map-star map-star-west"
+    viewBox="0 0 20 20"
+    aria-hidden="true"
+  >
+    <path
+      d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z"
+    />
+  </svg>
 
-        <!-- Player -->
-        <div
-            class="player-marker"
-            [style.left.%]="getPlayerX()"
-            [style.top.%]="getPlayerY()"
-            title="Player"
-        ></div>
-
-        <!-- Living enemies -->
-        @for (enemy of radarEnemies(); track $index) {
-            <div
-                class="enemy-marker"
-                [style.left.%]="getEnemyX(enemy)"
-                [style.top.%]="getEnemyY(enemy)"
-                title="Enemy slime"
-            ></div>
+  <!-- ÁREA DO RADAR -->
+  <div class="mini-map" [class.cave-map]="scene() === 'cave'"
+    [attr.aria-label]="scene() === 'cave' ? ('Mapa da Caverna de Órion' | gameText) : ('Mapa de Aster' | gameText)">
+    @if (scene() === 'world') {
+      @for (place of landmarks; track place.name) {
+        <span class="landmark-marker" [style.left.%]="getEnemyX(place)"
+          [style.top.%]="getEnemyY(place)" [title]="place.name">{{ place.symbol }}</span>
+      }
+    } @else {
+      @for (ore of minerals(); track $index) {
+        <span class="mineral-marker" [style.left.%]="getEnemyX(ore)"
+          [style.top.%]="getEnemyY(ore)" [title]="'Depósito de minério' | gameText"></span>
+      }
+      @for (gate of gates; track gate.level) {
+        @if (level() < gate.level) {
+          <span class="gate-marker" [style.top.%]="gate.y / 2560 * 100"
+            [title]="'Portão · nível ' + gate.level">{{ gate.level }}</span>
         }
+      }
+      <span class="landmark-marker cave-exit" [title]="'Saída' | gameText">↥</span>
+    }
+    <span class="map-caption">{{ scene() === 'cave' ? 'ÓRION' : 'ASTER' }}</span>
 
+    @if (state.mapObjective(); as objective) {
+      <span class="ks-map-objective" [style.left.%]="getEnemyX(objective)" [style.top.%]="getEnemyY(objective)" [title]="'Current objective' | gameText" aria-hidden="true">◆</span>
+    }
+    <!-- JOGADOR -->
+    <div
+      class="player-marker"
+      [style.left.%]="getPlayerX()"
+      [style.top.%]="getPlayerY()"
+      [title]="'Player' | gameText"
+    ></div>
+
+    <!-- INIMIGOS VIVOS -->
+    @for (
+      enemy of radarEnemies();
+      track $index
+    ) {
+
+      <div
+        class="enemy-marker"
+        [style.left.%]="getEnemyX(enemy)"
+        [style.top.%]="getEnemyY(enemy)"
+        [title]="'Enemy' | gameText"
+      ></div>
+
+    }
+
+  </div>
+  @if (expanded()) {
+    <div class="map-legend">
+      <span>◉ {{ "Player" | gameText }}</span><span class="map-enemy-key">● {{ "Enemies" | gameText }}</span><span>✦ {{ "Landmarks" | gameText }}</span>
+      @if (state.mapObjective()) {<span class="ks-map-objective-key">◆ {{ "Current objective" | gameText }}</span>}
+      <small><kbd>{{ settings.mapKey.toUpperCase() }}</kbd> / <kbd>Esc</kbd> — {{ "Minimize map" | gameText }}</small>
     </div>
-
+  }
 </div>

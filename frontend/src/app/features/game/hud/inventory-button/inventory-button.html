@@ -2,11 +2,12 @@
 
   <button
     class="inventory-button"
-    aria-label="Open inventory"
+    [attr.aria-label]="&quot;Open inventory&quot; | gameText"
+    [title]="('Open inventory' | gameText) + ' (' + settings.inventoryKey.toUpperCase() + ')' "
     (mousedown)="$event.stopPropagation()"
     (click)="openInventory()"
   >
-    <img src="assets/inventory.png" alt="Inventory Button" />
+    <img src="assets/inventory.png" alt="" /><kbd class="ks-inventory-key">{{ settings.inventoryKey.toUpperCase() }}</kbd>
   </button>
 
 </div>

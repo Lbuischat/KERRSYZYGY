@@ -1,0 +1,122 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, Types, Schema as MongooseSchema } from 'mongoose';
+import { User } from '../users/user.schema';
+import { PlayerProfile, PlayerProfileSchema } from './player-profile.schema';
+
+export type SaveDocument = HydratedDocument<Save>;
+
+export const EQUIPMENT_SLOTS = [
+  'melee',
+  'ranged',
+  'armor',
+  'accessory',
+] as const;
+export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
+export type EquipmentSlots = Record<EquipmentSlot, string | null>;
+
+export function emptyEquipment(): EquipmentSlots {
+  return { melee: null, ranged: null, armor: null, accessory: null };
+}
+
+const EquipmentSchema = new MongooseSchema<EquipmentSlots>(
+  {
+    melee: { type: String, default: null },
+    ranged: { type: String, default: null },
+    armor: { type: String, default: null },
+    accessory: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+@Schema({
+  collection: 'saves',
+  timestamps: {
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
+  },
+})
+export class Save {
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: User.name,
+    required: true,
+  })
+  user_id!: Types.ObjectId;
+
+  @Prop({ type: String, enum: ['main'] })
+  slot?: string;
+
+  @Prop({ type: String, default: 'world' })
+  current_location!: string;
+
+  @Prop({ type: Number, required: true, default: 1, min: 1 })
+  current_levels!: number;
+
+  @Prop({ type: Number, required: true, default: 100, min: 0 })
+  current_health!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  sol!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  singularities!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  prism!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  xp!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  credits!: number;
+
+  @Prop({ type: Number, default: 0, min: 0 })
+  shop_xp!: number;
+
+  @Prop({ type: Number, default: 1, min: 1 })
+  world_level!: number;
+
+  @Prop({ type: Boolean, default: false })
+  tutorial_completed!: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  start_completed!: boolean;
+
+  @Prop({ type: PlayerProfileSchema, default: undefined })
+  profile?: PlayerProfile;
+
+  // Stable Angular item codes, not MongoDB ObjectIds. One hotbar per save.
+  @Prop({
+    type: [String],
+    default: () => [null, null, null],
+    validate: {
+      validator: (slots: (string | null)[]) =>
+        Array.isArray(slots) &&
+        slots.length === 3 &&
+        slots.every((slot) => slot === null || typeof slot === 'string') &&
+        new Set(slots.filter((slot) => slot !== null)).size ===
+          slots.filter((slot) => slot !== null).length,
+      message: 'Invalid hotbar slots.',
+    },
+  })
+  hotbar?: (string | null)[];
+
+  @Prop({ type: EquipmentSchema, default: emptyEquipment })
+  equipment?: EquipmentSlots;
+
+  created_at!: Date;
+
+  updated_at!: Date;
+}
+
+export const SaveSchema = SchemaFactory.createForClass(Save);
+
+SaveSchema.index(
+  { user_id: 1, slot: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      slot: 'main',
+    },
+  },
+);

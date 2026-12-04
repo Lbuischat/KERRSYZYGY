@@ -1,8 +1,9 @@
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import { Component, Output, EventEmitter } from '@angular/core';
 
 @Component({
   selector: 'app-settings-button',
-  imports: [],
+  imports: [GameplayTextPipe, ],
   templateUrl: './settings-button.html',
   styleUrl: './settings-button.css',
 })

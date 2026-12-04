@@ -25,6 +25,8 @@ import { LanguageService } from '../../../services/language/language.service';
 
 import { AccountSessionService } from '../../../services/account-session.service';
 
+import { gameplayText } from '../../../services/language/gameplay-text';
+import { BackendReadService } from '../../../services/backend-read.service';
 import { PlayerService } from '../../../services/player.service';
 
 import { FocusSessionService } from '../../../services/tasks/focus-session';
@@ -61,6 +63,7 @@ export class Login implements AfterViewInit, OnDestroy {
   // =========================================================
 
   private readonly http = inject(HttpClient);
+  private readonly backendRead = inject(BackendReadService);
 
   private readonly platformId = inject(PLATFORM_ID);
 
@@ -275,9 +278,7 @@ export class Login implements AfterViewInit, OnDestroy {
 
         }
 
-        this.isLoggingIn = false;
-
-        this.finishLogin(response);
+        void this.finishLogin(response);
 
       },
 
@@ -339,7 +340,7 @@ export class Login implements AfterViewInit, OnDestroy {
   // LOGIN SUCCESS
   // =========================================================
 
-  private finishLogin(response: unknown): void {
+  private async finishLogin(response: unknown): Promise<void> {
 
 
     // ---------------------------------------------------------
@@ -350,15 +351,12 @@ export class Login implements AfterViewInit, OnDestroy {
       this.accountSession.activateFromBackend(response);
 
 
-    if (!activated) {
-
-      this.errorMessage =
-        'O backend não retornou uma identificação válida do usuário.';
-
+    if (!activated || !this.accountSession.getAccessToken()) {
+      this.accountSession.endSession();
+      this.isLoggingIn = false;
+      this.errorMessage = 'O backend não retornou uma identificação válida do usuário.';
       return;
-
     }
-
 
     // ---------------------------------------------------------
     // 2. Reload account-specific services
@@ -395,20 +393,24 @@ export class Login implements AfterViewInit, OnDestroy {
     // 4. Check onboarding progress
     // ---------------------------------------------------------
 
-    const completedStart =
-      this.accountSession.hasCompletedStart();
-
-
-    // ---------------------------------------------------------
-    // 5. Determine destination
-    // ---------------------------------------------------------
-
-    const destination = completedStart
-      ? '/game'
-      : '/start';
-
-
-    void this.router.navigateByUrl(destination);
+    const token = this.accountSession.getAccessToken();
+    try {
+      await this.backendRead.verifyConfirmedStart();
+      if (this.destroyed || token !== this.accountSession.getAccessToken()) return;
+      // Ambos os métodos de login abrem a tela Start; nunca o mapa diretamente.
+      // O próprio Start decide o próximo passo após o clique do jogador.
+      if (!await this.router.navigateByUrl('/start')) {
+        throw new Error('Start navigation blocked');
+      }
+    } catch {
+      if (this.destroyed || token !== this.accountSession.getAccessToken()) return;
+      this.accountSession.endSession();
+      this.playerService.reloadForCurrentAccount();
+      this.focusService.reloadForCurrentAccount();
+      this.errorMessage = gameplayText('Não foi possível consultar o save. Tente entrar novamente.', this.languageService.language());
+    } finally {
+      this.isLoggingIn = false;
+    }
 
   }
 
@@ -502,9 +504,7 @@ export class Login implements AfterViewInit, OnDestroy {
 
             }
 
-            this.isLoggingIn = false;
-
-            this.finishLogin(user);
+            void this.finishLogin(user);
 
           },
 
@@ -528,7 +528,9 @@ export class Login implements AfterViewInit, OnDestroy {
 
               ? 'Backend indisponível. Verifique o NestJS.'
 
-              : 'Não foi possível autenticar com o Google.';
+              : error.status === 409
+                ? 'Já existe uma conta com esse e-mail. Entre com e-mail e senha.'
+                : 'Não foi possível autenticar com o Google.';
 
 
             console.error(

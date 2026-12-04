@@ -1,7 +1,11 @@
+import { QuestExtras, PersonalQuestRecord, questExtras, questOrder, materializeQuestRepeats, questReady } from '../task-panel/task.model';
+import { LanguageService } from '../../../services/language/language.service';
+import { GameplayTextPipe, gameplayText } from '../../../services/language/gameplay-text';
 
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
   Component,
+  ChangeDetectorRef,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
@@ -16,7 +20,7 @@ import { AccountSessionService } from '../../../services/account-session.service
 
 type QuestMode = 'normal' | 'focus';
 type QuestDifficulty = 'easy' | 'medium' | 'hard';
-type DateMode = 'today' | 'specific';
+type DateMode = 'today' | 'specific' | 'none';
 type JournalType = 'active' | 'fulfilled' | 'wrapped';
 
 interface QuestReward {
@@ -25,7 +29,7 @@ interface QuestReward {
   shopXp: number;
 }
 
-interface QuestFormModel {
+interface QuestFormModel extends QuestExtras {
   name: string;
   details: string;
   mode: QuestMode;
@@ -35,23 +39,7 @@ interface QuestFormModel {
   dueDate: string;
 }
 
-export interface PlayerQuest {
-  id: number;
-  icon: string;
-  name: string;
-  details: string;
-  mode: QuestMode;
-  difficulty: QuestDifficulty;
-  reward: number;
-  credits: number;
-  shopXp: number;
-  completed: boolean;
-  archived: boolean;
-  createdAt: number;
-  completedAt?: number;
-  dueDate?: string;
-  durationSeconds?: number;
-}
+export type PlayerQuest = PersonalQuestRecord;
 
 interface WeeklySummary {
   completed: number;
@@ -85,12 +73,15 @@ const QUEST_REWARDS: Record<QuestDifficulty, QuestReward> = {
 @Component({
   selector: 'app-new-quest',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [GameplayTextPipe, CommonModule, FormsModule],
   templateUrl: './new-quest.html',
   styleUrl: './new-quest.css'
 })
 export class NewQuest implements OnInit, OnDestroy {
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly language = inject(LanguageService);
+  private translate(text:string):string { return gameplayText(text,this.language.language()); }
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
 
@@ -107,6 +98,7 @@ export class NewQuest implements OnInit, OnDestroy {
   // =========================================
 
   model: QuestFormModel = {
+    ...questExtras({}),
     name: '',
     details: '',
     mode: 'normal',
@@ -133,7 +125,7 @@ export class NewQuest implements OnInit, OnDestroy {
   });
 
   get rewardPreview(): QuestReward {
-    return this.rewardState();
+    return (this.model.noReward || this.model.repeatParent !== undefined) ? {xp:0,credits:0,shopXp:0} : this.rewardState();
   }
 
   selectDifficulty(difficulty: QuestDifficulty): void {
@@ -160,6 +152,11 @@ export class NewQuest implements OnInit, OnDestroy {
   private quests: PlayerQuest[] = [];
 
   private successTimer?: ReturnType<typeof setTimeout>;
+  private trackingTimer?: ReturnType<typeof setInterval>;
+  clock = Date.now();
+  templates: {name:string; model: QuestFormModel}[] = [];
+  templateName = '';
+  dailyLimit = 0;
 
   // =========================================
   // LIFECYCLE
@@ -169,9 +166,15 @@ export class NewQuest implements OnInit, OnDestroy {
     if (!this.isBrowser) return;
 
     this.loadQuests();
+    this.restoreDraft();
+    this.restorePreferences();
+    this.loadTemplates();
+    this.trackingTimer=setInterval(()=>{this.clock=Date.now();this.cdr.markForCheck();},1000);
   }
 
   ngOnDestroy(): void {
+    this.saveDraft();
+    if(this.trackingTimer)clearInterval(this.trackingTimer);
     if (this.successTimer) {
       clearTimeout(this.successTimer);
     }
@@ -215,13 +218,19 @@ export class NewQuest implements OnInit, OnDestroy {
     // selecionada de verdade, não por valor fixo.
     const difficulty = this.selectedDifficulty();
 
-    const rewards = QUEST_REWARDS[difficulty];
+    const rewards = this.rewardPreview;
 
     const dueDate =
       this.model.dateMode === 'today'
         ? this.todayKey()
-        : this.model.dueDate;
+        : this.model.dateMode === 'none' ? undefined : this.model.dueDate;
 
+    if (this.model.dateMode === 'specific' && !dueDate) { this.showSuccess('Choose a date.'); return; }
+    if (this.model.mode === 'focus' && (!Number.isInteger(this.model.focusMinutes) || this.model.focusMinutes < 1 || this.model.focusMinutes > 240)) return;
+    const extras = questExtras(this.model);
+    if (extras.repeatParent !== undefined) extras.noReward = true;
+    if (extras.repeat === 'custom' && !extras.repeatDays?.length) { this.showSuccess('Choose at least one repeat day.'); return; }
+    if (extras.dependsOn && !this.validDependency(extras.dependsOn)) { this.showSuccess('Invalid mission dependency.'); return; }
     const durationSeconds =
       this.model.mode === 'focus'
         ? this.model.focusMinutes * 60
@@ -239,6 +248,7 @@ export class NewQuest implements OnInit, OnDestroy {
 
         return {
           ...quest,
+          ...extras,
           name,
           details: this.model.details.trim(),
           mode: this.model.mode,
@@ -261,7 +271,8 @@ export class NewQuest implements OnInit, OnDestroy {
 
     else {
       const newQuest: PlayerQuest = {
-        id: Date.now(),
+        ...extras,
+        id: Math.max(Date.now(), ...this.quests.map(q=>q.id+1)),
         icon: this.model.mode === 'focus' ? '◎' : '✦',
         name,
         details: this.model.details.trim(),
@@ -289,6 +300,7 @@ export class NewQuest implements OnInit, OnDestroy {
 
     this.resetForm();
     form.resetForm(this.model);
+    this.saveDraft();
   }
 
   // =========================================
@@ -301,6 +313,7 @@ export class NewQuest implements OnInit, OnDestroy {
     this.editingId = quest.id;
 
     this.model = {
+      ...questExtras(quest),
       name: quest.name,
       details: quest.details,
       mode: quest.mode,
@@ -311,9 +324,7 @@ export class NewQuest implements OnInit, OnDestroy {
         : 5,
 
       dateMode:
-        quest.dueDate && quest.dueDate !== this.todayKey()
-          ? 'specific'
-          : 'today',
+        !quest.dueDate ? 'none' : quest.dueDate !== this.todayKey() ? 'specific' : 'today',
 
       dueDate: quest.dueDate ?? this.todayKey()
     };
@@ -322,15 +333,13 @@ export class NewQuest implements OnInit, OnDestroy {
     this.selectedDifficulty.set(quest.difficulty);
 
     if (this.isBrowser) {
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
+      this.scrollForm();
     }
   }
 
   cancelEdit(): void {
     this.resetForm();
+    this.saveDraft();
   }
 
   // =========================================
@@ -341,6 +350,7 @@ export class NewQuest implements OnInit, OnDestroy {
     this.editingId = null;
 
     this.model = {
+      ...questExtras({}),
       name: '',
       details: '',
       mode: 'normal',
@@ -360,7 +370,7 @@ export class NewQuest implements OnInit, OnDestroy {
   get activeQuests(): PlayerQuest[] {
     return this.quests
       .filter(quest => !quest.completed && !quest.archived)
-      .sort((a, b) => b.createdAt - a.createdAt);
+      .sort(questOrder);
   }
 
   get fulfilledQuests(): PlayerQuest[] {
@@ -383,6 +393,7 @@ export class NewQuest implements OnInit, OnDestroy {
 
   selectJournal(tab: JournalType): void {
     this.selectedJournal = tab;
+    this.savePreferences();
     this.expandedQuestId = null;
     this.showAll = false;
   }
@@ -403,7 +414,8 @@ export class NewQuest implements OnInit, OnDestroy {
         quests = this.activeQuests;
     }
 
-    return this.showAll
+    quests = this.filterQuests(quests);
+    return this.showAll || this.view !== 'list'
       ? quests
       : quests.slice(0, 5);
   }
@@ -437,9 +449,11 @@ export class NewQuest implements OnInit, OnDestroy {
   // =========================================
 
   deleteQuest(questId: number): void {
+    if (!this.confirmDelete()) return;
+    if (this.quests.some(q=>q.dependsOn===questId)) { this.showSuccess('Other missions depend on this mission.'); return; }
     this.quests = this.quests.filter(
       quest => quest.id !== questId
-    );
+    ).map(q=>q.dependsOn===questId?{...q,dependsOn:undefined}:q);
 
     this.saveQuests();
 
@@ -493,6 +507,8 @@ export class NewQuest implements OnInit, OnDestroy {
   // =========================================
 
   deleteHistoryQuest(questId: number): void {
+    if (!this.confirmDelete()) return;
+    if (this.quests.some(q=>q.dependsOn===questId)) { this.showSuccess('Other missions depend on this mission.'); return; }
     this.quests = this.quests.filter(
       quest => quest.id !== questId
     );
@@ -552,6 +568,7 @@ export class NewQuest implements OnInit, OnDestroy {
       this.quests = Array.isArray(saved)
         ? saved.map(quest => this.normalizeQuest(quest))
         : [];
+      if (materializeQuestRepeats(this.quests)) this.saveQuests();
     } catch {
       console.warn('Erro ao carregar missões.');
       this.quests = [];
@@ -590,6 +607,7 @@ export class NewQuest implements OnInit, OnDestroy {
     };
 
     return {
+      ...questExtras(raw ?? {}),
       id: Number(raw?.id) || Date.now(),
       icon: raw?.icon ?? '✦',
       name: raw?.name ?? raw?.title ?? 'Unnamed Quest',
@@ -599,15 +617,15 @@ export class NewQuest implements OnInit, OnDestroy {
 
       reward: completed
         ? historicalValue(raw?.reward, rewards.xp)
-        : rewards.xp,
+        : (raw?.noReward || raw?.repeatParent != null) ? 0 : rewards.xp,
 
       credits: completed
         ? historicalValue(raw?.credits, rewards.credits)
-        : rewards.credits,
+        : (raw?.noReward || raw?.repeatParent != null) ? 0 : rewards.credits,
 
       shopXp: completed
         ? historicalValue(raw?.shopXp, rewards.shopXp)
-        : rewards.shopXp,
+        : (raw?.noReward || raw?.repeatParent != null) ? 0 : rewards.shopXp,
 
       completed,
       archived: Boolean(raw?.archived),
@@ -617,7 +635,7 @@ export class NewQuest implements OnInit, OnDestroy {
         ? Number(raw.completedAt)
         : undefined,
 
-      dueDate: raw?.dueDate ?? this.todayKey(),
+      dueDate: raw?.dueDate,
 
       durationSeconds: raw?.durationSeconds
         ? Number(raw.durationSeconds)
@@ -654,7 +672,73 @@ export class NewQuest implements OnInit, OnDestroy {
   // NAVIGATION
   // =========================================
 
+  search = '';
+  categoryFilter = '';
+  difficultyFilter = '';
+  modeFilter = '';
+  periodFilter = '';
+  view: 'list'|'board'|'calendar' = 'list';
+  hidePrivate = false;
+  stepText = '';
+  calendarDate = this.todayKey();
+  readonly repeatDayOptions = [{day:0,label:'Sunday'},{day:1,label:'Monday'},{day:2,label:'Tuesday'},{day:3,label:'Wednesday'},{day:4,label:'Thursday'},{day:5,label:'Friday'},{day:6,label:'Saturday'}];
+  readonly categories = [{value:'Study',label:'Study'},{value:'Work',label:'Work'},{value:'Health',label:'Health'},{value:'Personal',label:'Personal'},{value:'Creativity',label:'Creativity'},{value:'Other',label:'Other'}];
+  readonly priorities = [{value:'low',label:'Low'},{value:'normal',label:'Normal'},{value:'high',label:'High'},{value:'urgent',label:'Urgent'}];
+  get dependencyOptions(): PlayerQuest[] { return this.quests.filter(q=>q.id!==this.editingId&&!q.archived&&!q.privateQuest); }
+  get filteredAll(): PlayerQuest[] {return this.filterQuests(this.quests.filter(q=>!q.archived));}
+  get boardColumns() {return [{label:'Pending',items:this.filteredAll.filter(q=>!q.completed&&!q.started)},{label:'In progress',items:this.filteredAll.filter(q=>!q.completed&&q.started)},{label:'Completed',items:this.filteredAll.filter(q=>q.completed)}];}
+  get calendarQuests() {return this.filteredAll.filter(q=>q.dueDate===this.calendarDate).sort(questOrder);}
+  get todayPlannedCount() {return this.activeQuests.filter(q=>!q.paused&&(!q.dueDate||q.dueDate<=this.todayKey())).length;}
+  get plannedMinutes() {return this.activeQuests.filter(q=>!q.paused&&(!q.dueDate||q.dueDate<=this.todayKey())).reduce((n,q)=>n+(q.estimatedMinutes||Math.ceil((q.durationSeconds||0)/60)),0);}
+  get dueReminders() {return this.activeQuests.filter(q=>q.remind&&!q.paused&&q.dueDate&&q.dueDate<=this.todayKey()).length;}
+  filterQuests(quests: PlayerQuest[]):PlayerQuest[] {
+    const term=this.search.trim().toLocaleLowerCase();
+    return quests.filter(q=>(!this.hidePrivate||!q.privateQuest)&&(!term||`${q.name} ${q.details} ${q.campaign??''}`.toLocaleLowerCase().includes(term))&&
+      (!this.categoryFilter||q.category===this.categoryFilter)&&(!this.difficultyFilter||q.difficulty===this.difficultyFilter)&&
+      (!this.modeFilter||q.mode===this.modeFilter)&&(!this.periodFilter||q.period===this.periodFilter));
+  }
+  dateStatus(q:PlayerQuest):string {return q.completed?'Completed':q.paused?'Paused':!q.dueDate?'No deadline':q.dueDate<this.todayKey()?'Overdue':q.dueDate===this.todayKey()?'Today':'Upcoming';}
+  isReady(q:PlayerQuest):boolean {return questReady(q,this.quests);}
+  validDependency(id:number):boolean {
+    const visited=new Set<number>(this.editingId===null?[]:[this.editingId]);
+    let next:number|undefined=id;
+    while(next!==undefined){if(visited.has(next))return false;visited.add(next);const q=this.quests.find(x=>x.id===next);if(!q)return false;next=q.dependsOn;}
+    return true;
+  }
+  toggleRepeatDay(day:number):void {const days=this.model.repeatDays??[];this.model.repeatDays=days.includes(day)?days.filter(d=>d!==day):[...days,day];this.saveDraft();}
+  addStep():void {const text=this.stepText.trim().slice(0,120);if(!text||(this.model.steps?.length??0)>=30)return;this.model.steps=[...(this.model.steps??[]),{text,done:false}];this.stepText='';this.saveDraft();}
+  removeStep(i:number):void {this.model.steps=(this.model.steps??[]).filter((_,j)=>j!==i);this.saveDraft();}
+  toggleStep(q:PlayerQuest,i:number):void {if(q.completed||q.paused||!q.steps?.[i])return;q.steps[i].done=!q.steps[i].done;this.saveQuests();}
+  changeProgress(q:PlayerQuest,delta:number):void {if(q.completed||q.paused)return;q.progress=Math.max(0,Math.min(q.target??0,(q.progress??0)+delta));this.saveQuests();}
+  togglePin(q:PlayerQuest):void {q.pinned=!q.pinned;this.saveQuests();}
+  togglePause(q:PlayerQuest):void {if(q.completed)return;if(!q.paused&&q.trackingSince)this.stopTracking(q);q.paused=!q.paused;this.saveQuests();}
+  toggleStarted(q:PlayerQuest):void {if(q.completed||q.paused)return;q.started=!q.started;this.saveQuests();}
+  rateQuest(q:PlayerQuest,rating:number):void {if(!q.completed)return;q.rating=rating;this.saveQuests();}
+  duplicateQuest(q:PlayerQuest):void {
+    const extras=questExtras(q);
+    this.editingId=null;this.model={...extras,name:q.name,details:q.details,mode:q.mode,difficulty:q.difficulty,focusMinutes:Math.round((q.durationSeconds??300)/60),dateMode:'today',dueDate:this.todayKey(),
+      noReward:true,repeat:'none',repeatGenerated:false,repeatParent:undefined,dependsOn:undefined,paused:false,started:false,rating:undefined,progress:0,trackedSeconds:0,trackingSince:undefined,alternativeGroup:'',steps:(extras.steps??[]).map(s=>({...s,done:false}))};
+    this.selectedDifficulty.set(q.difficulty);this.saveDraft();this.scrollForm();
+  }
+  quickQuest():void {this.resetForm();this.model.noReward=true;this.model.dateMode='none';this.saveDraft();this.scrollForm();}
+  private scrollForm():void {if(this.isBrowser)document.querySelector('.creator-card')?.scrollIntoView({behavior:'smooth'});}
+  private confirmDelete():boolean {return this.isBrowser&&window.confirm(this.translate('Delete this quest permanently?'));}
+  saveDraft():void {if(!this.isBrowser)return;try {const key=this.accountSession.storageKey('quest-draft-v1');if(!this.model.name&&!this.model.details&&this.editingId===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify({model:this.model,editingId:this.editingId}));}catch{/* storage unavailable */}}
+  private restoreDraft():void {try {const raw=JSON.parse(localStorage.getItem(this.accountSession.storageKey('quest-draft-v1'))||'null');if(!raw?.model||typeof raw.model.name!=='string')return; if(raw.editingId!=null&&!this.quests.some(q=>q.id===raw.editingId&&!q.completed))return;this.model={...this.model,...raw.model,...questExtras(raw.model)};this.editingId=raw.editingId??null;this.selectedDifficulty.set(this.model.difficulty);}catch{/* invalid draft */}}
+  savePreferences():void {if(!this.isBrowser)return;localStorage.setItem(this.accountSession.storageKey('quest-journal-preferences-v1'),JSON.stringify({search:this.search,categoryFilter:this.categoryFilter,difficultyFilter:this.difficultyFilter,modeFilter:this.modeFilter,periodFilter:this.periodFilter,view:this.view,selectedJournal:this.selectedJournal,hidePrivate:this.hidePrivate,dailyLimit:this.dailyLimit}));}
+  private restorePreferences():void {try{const p=JSON.parse(localStorage.getItem(this.accountSession.storageKey('quest-journal-preferences-v1'))||'null');if(!p)return;for(const key of ['search','categoryFilter','difficultyFilter','modeFilter','periodFilter'] as const)if(typeof p[key]==='string')this[key]=p[key];if(['list','board','calendar'].includes(p.view))this.view=p.view;if(['active','fulfilled','wrapped'].includes(p.selectedJournal))this.selectedJournal=p.selectedJournal;this.hidePrivate=!!p.hidePrivate;this.dailyLimit=Math.max(0,Math.min(100,Number(p.dailyLimit)||0));}catch{/* invalid preferences */}}
+  private loadTemplates():void {try{const raw=JSON.parse(localStorage.getItem(this.accountSession.storageKey('quest-templates-v1'))||'[]');if(Array.isArray(raw))this.templates=raw.filter(t=>t&&typeof t.name==='string'&&typeof t.model?.name==='string').slice(0,30);}catch{/* invalid data */}}
+  private persistTemplates():void {if(this.isBrowser)localStorage.setItem(this.accountSession.storageKey('quest-templates-v1'),JSON.stringify(this.templates));}
+  saveTemplate():void {const name=this.templateName.trim();if(!name||!this.model.name.trim()||this.templates.length>=30)return;this.templates=[...this.templates,{name,model:{...this.model,...questExtras(this.model),privateQuest:this.model.privateQuest,trackingSince:undefined,trackedSeconds:0,progress:0,steps:(this.model.steps??[]).map(s=>({...s,done:false}))}}];this.templateName='';this.persistTemplates();}
+  useTemplate(index:number):void {const t=this.templates[index];if(!t)return;this.resetForm();this.model={...this.model,...t.model,...questExtras(t.model),dateMode:'today',dueDate:this.todayKey(),noReward:true,repeatGenerated:false,repeatParent:undefined,dependsOn:undefined,alternativeGroup:'',trackingSince:undefined,trackedSeconds:0,paused:false,started:false,progress:0,rating:undefined,steps:(t.model.steps??[]).map(s=>({...s,done:false}))};this.selectedDifficulty.set(this.model.difficulty);this.saveDraft();this.scrollForm();}
+  deleteTemplate(index:number):void {if(!this.confirmDelete())return;this.templates=this.templates.filter((_,i)=>i!==index);this.persistTemplates();}
+  trackedTime(q:PlayerQuest):number {return Math.floor((q.trackedSeconds??0)+(q.trackingSince?Math.max(0,this.clock-q.trackingSince)/1000:0));}
+  stopTracking(q:PlayerQuest):void {if(!q.trackingSince)return;q.trackedSeconds=Math.floor((q.trackedSeconds??0)+Math.max(0,Date.now()-q.trackingSince)/1000);q.trackingSince=undefined;this.saveQuests();}
+  toggleTracking(q:PlayerQuest):void {if(q.completed||q.paused)return;if(q.trackingSince){this.stopTracking(q);return;}for(const other of this.quests)if(other.trackingSince)this.stopTracking(other);q.trackingSince=Date.now();q.started=true;this.clock=Date.now();this.saveQuests();}
+  exportHistory():void {if(!this.isBrowser)return;const data=this.quests.filter(q=>!q.privateQuest);const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='quest-history.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+
   backToGame(): void {
+    this.saveDraft();
     void this.router.navigate(['/game']);
   }
 }
