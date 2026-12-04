@@ -507,3 +507,8 @@
 .player-marker { width:11px; height:11px; }
 
 .mineral-marker {position:absolute; width:5px; height:5px; background:#c3b5ff; border:1px solid #4f416b; transform:translate(-50%,-50%) rotate(45deg); z-index:5;}
+
+.map-toggle{position:absolute;right:3px;top:3px;z-index:12;display:flex;align-items:center;gap:5px;padding:4px 6px;background:#14201cee;color:#f5f5ef;border:1px solid #a5b6a0;border-radius:5px;cursor:pointer;font:600 12px system-ui}.map-toggle:focus-visible{outline:2px solid white;outline-offset:2px}.map-toggle kbd,.map-legend kbd{font:inherit;color:#f4dba4}.map-overlay{position:fixed;inset:0;z-index:10010;background:rgba(5,8,17,.72);cursor:pointer}.mini-map-wrapper.expanded{position:fixed;z-index:10011;left:50%;top:50%;transform:translate(-50%,-50%);width:min(70vh,calc(100vw - 40px),680px);height:auto;max-height:94vh;overflow:auto;padding:4px;box-sizing:border-box;background:#15211de8;border:1px solid #8eac89;border-radius:12px}.expanded .mini-map{width:100%;height:auto;aspect-ratio:1;transform:none}.expanded .map-star{display:none}.expanded .map-toggle{right:10px;top:10px}.map-legend{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:8px;color:#f1f6ee;font:600 12px system-ui}.map-legend small{flex-basis:100%;text-align:center}.map-enemy-key{color:#ffacac}
+
+.ks-map-objective { position:absolute; transform:translate(-50%,-50%); z-index:7; color:#ffdf80; font-size:16px; line-height:1; text-shadow:0 1px 2px #141016,0 -1px 2px #141016; pointer-events:none; }
+.ks-map-objective-key { color:#ffdf80; }

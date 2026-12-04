@@ -1,3 +1,5 @@
+import { GameSettingsService } from '../../settings/settings.service';
+import { inject } from '@angular/core';
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import {
   Component,
@@ -27,6 +29,7 @@ import {
   styleUrl: './inventory.css',
 })
 export class Inventory {
+  readonly settings = inject(GameSettingsService);
 
 
   // ==============================================================

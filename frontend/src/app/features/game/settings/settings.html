@@ -1,4 +1,6 @@
 <div class="settings-page">
+  <button type="button" class="ks-page-close" (click)="goBack()" [attr.aria-label]="'Voltar ao jogo' | gameText" [title]="'Voltar ao jogo' | gameText">×</button>
+
 
     <!-- STAR FIELD -->
     <div class="star-field" aria-hidden="true">
@@ -146,6 +148,19 @@
             </div>
 
 
+            <div class="setting-row">
+                <details class="controls-review">
+                    <summary>{{ "Review tutorial controls" | gameText }}</summary>
+                    <p><kbd>W A S D</kbd> — {{ "Movement" | gameText }}</p>
+                    <p><kbd>SHIFT</kbd> — {{ "Sprint" | gameText }}</p>
+                    <p><kbd>LMB</kbd> — {{ "Attack" | gameText }}</p>
+                    <p><kbd>F</kbd> — {{ "Dodge" | gameText }} · <kbd>Q</kbd> — {{ "Dash" | gameText }}</p>
+                    <p><kbd>E</kbd> — {{ "Collect and interact" | gameText }}</p>
+                    <p><kbd>{{ settings.inventoryKey.toUpperCase() }}</kbd> — {{ "Open or close the inventory" | gameText }}</p>
+                    <p><kbd>{{ settings.mapKey.toUpperCase() }}</kbd> — {{ "Expand or minimize the map" | gameText }} · <kbd>Esc</kbd> — {{ "Close the expanded map" | gameText }}</p>
+                    <p><kbd>1 2 3</kbd> — {{ "Use an item. Press the same key twice on an empty slot to choose an item." | gameText }}</p>
+                </details>
+            </div>
             <!-- HINTS -->
             <div class="setting-row">
                 <div class="setting-info">
@@ -625,6 +640,38 @@
 
         <section class="settings-section">
 
+            <div class="setting-row">
+                <div class="setting-info"><h2>{{ "HUD layout" | gameText }}</h2><p>{{ "Choose how much information to show while exploring." | gameText }}</p></div>
+                <div class="ks-setting-options" role="group" [attr.aria-label]="'HUD layout' | gameText">
+                  <button type="button" [attr.aria-pressed]="settings.hudMode === 'full'" (click)="settings.setHudMode('full')">{{ "Complete" | gameText }}</button>
+                  <button type="button" [attr.aria-pressed]="settings.hudMode === 'normal'" (click)="settings.setHudMode('normal')">{{ "Normal" | gameText }}</button>
+                  <button type="button" [attr.aria-pressed]="settings.hudMode === 'minimal'" (click)="settings.setHudMode('minimal')">{{ "Minimal" | gameText }}</button>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info"><h2>{{ "High contrast" | gameText }}</h2><p>{{ "Make interface text and borders easier to see." | gameText }}</p></div>
+                <button type="button" class="settings-action" [attr.aria-pressed]="settings.highContrast" (click)="settings.toggleHighContrast()">{{ (settings.highContrast ? 'Enabled' : 'Disabled') | gameText }}</button>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info"><h2>{{ "Reduced motion" | gameText }}</h2><p>{{ "Reduce decorative animations and camera shake." | gameText }}</p></div>
+                <button type="button" class="settings-action" [attr.aria-pressed]="settings.reducedMotion" (click)="settings.toggleReducedMotion()">{{ (settings.reducedMotion ? 'Enabled' : 'Disabled') | gameText }}</button>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info"><h2>{{ "Visual effect intensity" | gameText }}</h2><p>{{ "Adjust decorative combat effects." | gameText }}</p></div>
+                <div class="ks-setting-options" role="group" [attr.aria-label]="'Visual effect intensity' | gameText">
+                  <button type="button" [attr.aria-pressed]="settings.effectIntensity === 0" (click)="settings.setEffectIntensity(0)">{{ "Low" | gameText }}</button>
+                  <button type="button" [attr.aria-pressed]="settings.effectIntensity === 1" (click)="settings.setEffectIntensity(1)">{{ "Medium" | gameText }}</button>
+                  <button type="button" [attr.aria-pressed]="settings.effectIntensity === 2" (click)="settings.setEffectIntensity(2)">{{ "High" | gameText }}</button>
+                </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><h2>{{ "Inventory shortcut" | gameText }}</h2></div>
+              <div class="ks-setting-options"><button type="button" [attr.aria-pressed]="settings.inventoryKey === 'i'" (click)="settings.setInventoryKey('i')">I</button><button type="button" [attr.aria-pressed]="settings.inventoryKey === 'b'" (click)="settings.setInventoryKey('b')">B</button></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><h2>{{ "Map shortcut" | gameText }}</h2></div>
+              <div class="ks-setting-options"><button type="button" [attr.aria-pressed]="settings.mapKey === 'm'" (click)="settings.setMapKey('m')">M</button><button type="button" [attr.aria-pressed]="settings.mapKey === 'g'" (click)="settings.setMapKey('g')">G</button></div>
+            </div>
             <!-- REDUCE FLASHES -->
             <div class="setting-row">
                 <div class="setting-info">

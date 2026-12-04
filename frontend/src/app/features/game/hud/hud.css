@@ -272,3 +272,30 @@
   .hud-danger-vignette { animation: none; }
   .hud-status-fill { transition: none; }
 }
+
+/* Ocupa menos área do mapa sem alterar os atalhos ou os componentes. */
+.hud-player-anchor,.hud-top-actions { top: 16px; }
+.hud-player-anchor { left: 18px; }
+.hud-top-actions { right: 18px; }
+.hud-quest-dock { left:18px; top:116px; }
+.hud-status-card { backdrop-filter:none; }
+.hud-combat-anchor { width:0; height:0; pointer-events:none; }
+.hud-combat-anchor[hidden] { display:none !important; }
+.hud-combat-toggle { position:absolute; right:22px; bottom:12px; z-index:40; pointer-events:auto; padding:7px 10px; border:1px solid #829b8d; border-radius:6px; background:#14202b; color:#eee; font-size:11px; }
+[data-hud-mode='minimal'] .hud-top-actions { gap:4px; }
+@media(max-width:620px){ .hud-quest-dock { left:12px; top:116px; } }
+/* O perfil continua acessível no modo minimalista, como um retrato compacto. */
+[data-hud-mode='minimal'] .hud-player-anchor { display:block; }
+[data-hud-mode='minimal'] .hud-quest-dock { top:96px; }
+:host ::ng-deep [data-hud-mode='minimal'] .player-card { min-width:0; width:62px; padding:0; }
+:host ::ng-deep [data-hud-mode='minimal'] .player-details { min-height:0; padding:3px; }
+:host ::ng-deep [data-hud-mode='minimal'] .player-info { display:none; }
+:host ::ng-deep [data-hud-mode='minimal'] .player-avatar { width:48px; height:48px; }
+.hud-combat-toggle { right: max(12px, 16vw); bottom:5px; }
+
+:host ::ng-deep [data-hud-mode='minimal'] .player-avatar { flex:0 0 48px; }
+:host ::ng-deep [data-hud-mode='minimal'] .world-level { display:none; }
+:host ::ng-deep [data-hud-mode='normal'] .player-card { min-width:264px; }
+:host ::ng-deep [data-hud-mode='normal'] .player-avatar { width:50px; height:50px; flex:0 0 50px; }
+:host ::ng-deep [data-hud-mode='normal'] .player-details { min-height:68px; }
+:host ::ng-deep [data-hud-mode='normal'] .player-info { margin-left:8px; margin-right:6px; }

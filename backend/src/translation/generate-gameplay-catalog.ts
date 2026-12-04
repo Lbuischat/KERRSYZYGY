@@ -62,6 +62,7 @@ async function saveCatalog(): Promise<void> {
 const texts = new Map<string, string | undefined>();
 function add(value: string, source?: string) {
   if (!value.trim() || !/\p{L}/u.test(value)) return;
+  if (/^(?:LMB|RMB|MMB|WASD|[A-Z]|F[0-9]{1,2}|ESC|SHIFT|CTRL|ALT)$/.test(value.trim())) return;
   if (!texts.has(value) || (!texts.get(value) && source)) texts.set(value, source);
 }
 function literal(node: ts.Node | undefined): string | undefined {
@@ -179,8 +180,8 @@ const characters = require(resolve(root, 'features/game/player-info/character-ca
   characterPassiveDescription(character: any): string;
 };
 for (const character of characters.CHARACTERS) {
-  for (const key of ['nome', 'classe', 'frase', 'descricao', 'estilo', 'tema', 'personalidade', 'movimento', 'weapon']) {
-    if (typeof character[key] === 'string') add(character[key], key === 'nome' ? undefined : 'pt');
+  for (const key of ['classe', 'frase', 'descricao', 'estilo', 'tema', 'personalidade', 'movimento', 'weapon']) {
+    if (typeof character[key] === 'string') add(character[key], 'pt');
   }
   add(character.passive.name, 'pt');
   add(characters.characterPassiveDescription(character), 'pt');
@@ -190,6 +191,7 @@ const additional = [
   ['features/game/player-info/player-info.ts', 'pt'],
   ['features/auth/login/login.ts', 'pt'],
   ['features/game/tutorial/tutorial.ts', 'en'],
+  ['features/game/hud/quickbar/quickbar.ts', 'en'],
   ['features/game/enemy/enemy.ts', 'pt'],
   ['features/game/settings/settings.ts', 'en'],
   ['features/tasks/task-panel/task-panel.ts', 'en'],
@@ -213,7 +215,7 @@ for (const [file, sourceLang] of additional) {
       function labels(n: ts.Node) { if (ts.isReturnStatement(n) && n.expression) collectLiteral(n.expression, 'pt'); ts.forEachChild(n, labels); }
       labels(node);
     }
-    if (ts.isCallExpression(node) && ['this.showSuccess','this.translate','gameplayText'].includes(node.expression.getText(source)) && node.arguments[0]) collectLiteral(node.arguments[0], sourceLang);
+    if (ts.isCallExpression(node) && ['this.showSuccess','this.translate','gameplayText','this.message'].includes(node.expression.getText(source)) && node.arguments[0]) collectLiteral(node.arguments[0], sourceLang);
     if (ts.isMethodDeclaration(node) && node.name.getText(source) === 'dateStatus') {
       function labels(n: ts.Node) { if (ts.isReturnStatement(n) && n.expression) collectLiteral(n.expression, 'en'); ts.forEachChild(n, labels); }
       labels(node);
@@ -262,6 +264,19 @@ function scanTemplates(dir: string) {
   }
 }
 scanTemplates(resolve(root, 'features'));
+// Nomes próprios vêm do catálogo, sem lista manual ou cobrança do tradutor.
+for (const character of characters.CHARACTERS) texts.delete(character.nome);
+const protectedNames = characters.CHARACTERS.map(character => String(character.nome));
+const namePattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${protectedNames.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}_])`, 'gu');
+// Revisa só textos que mencionam personagens e perderam a grafia original.
+for (const [text] of texts) {
+  const names = text.match(namePattern) ?? [];
+  if (!names.length || !catalog[text]) continue;
+  for (const [lang, translated] of Object.entries(catalog[text])) {
+    if (names.some(name => translated.split(name).length < text.split(name).length)) delete catalog[text][lang];
+  }
+}
+
 for (const text of ['EASY','MEDIUM','HARD','NORMAL','FOCUS','LOW','HIGH','URGENT']) add(text, 'en');
 
 async function main() {
@@ -309,7 +324,7 @@ async function main() {
     const flush = async () => {
       if (!batch.length) return;
       for (const target of group.targets) {
-        const rows = await service.translateBatch(batch, [target], group.source);
+        const rows = await service.translateBatch(batch, [target], group.source, protectedNames);
         batch.forEach((text, index) => Object.assign(catalog[text], rows[index]));
         await saveCatalog();
         console.log(`Lote salvo: ${batch.length} textos (${target}).`);

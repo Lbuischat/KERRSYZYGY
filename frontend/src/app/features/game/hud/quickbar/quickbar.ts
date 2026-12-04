@@ -1,4 +1,6 @@
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
+import { GameStateService } from '../../../../services/game-state/game-state.service';
+import { FocusSessionService } from '../../../../services/tasks/focus-session';
 
 import {
   Component,
@@ -32,6 +34,10 @@ export class Quickbar implements OnDestroy {
 
   private readonly inventory = inject(InventoryService);
 
+  private readonly worldState = inject(GameStateService);
+  private readonly focusSession = inject(FocusSessionService);
+  readonly selectedSlot = signal<QuickbarSlot | null>(null);
+  private lastEmptyPress: { slot: QuickbarSlot; time: number } | null = null;
   readonly selecting = signal<QuickbarSlot | null>(null);
 
   readonly feedback = signal('');
@@ -56,6 +62,9 @@ export class Quickbar implements OnDestroy {
 
   // Clicar no slot abre ou fecha o seletor.
   chooseSlot(index: QuickbarSlot): void {
+    if (this.worldState.gameplayPaused || this.focusSession.active) return;
+    this.selectedSlot.set(index);
+    this.lastEmptyPress = null;
     this.selecting.set(
       this.selecting() === index ? null : index
     );
@@ -63,6 +72,7 @@ export class Quickbar implements OnDestroy {
 
   // Equipar item selecionado.
   equip(itemId: string): void {
+    if (this.worldState.gameplayPaused || this.focusSession.active) return;
     const slot = this.selecting();
 
     if (slot === null) {
@@ -74,13 +84,14 @@ export class Quickbar implements OnDestroy {
       this.quickbar.dismissTutorial();
 
       this.message(
-        'Item equipado no atalho ' + (slot + 1)
+        'Item equipped'
       );
     }
   }
 
   // Retira o item apenas da hotbar.
   unequip(index: QuickbarSlot): void {
+    if (this.worldState.gameplayPaused || this.focusSession.active) return;
     this.quickbar.clear(index);
     this.selecting.set(null);
   }
@@ -91,16 +102,16 @@ export class Quickbar implements OnDestroy {
 
     if (!item) {
       this.message(
-        'Slot vazio — clique e selecione um item'
+        'Press again to choose an item'
       );
       return;
     }
 
     if (this.quickbar.use(index)) {
-      this.message(item.name + (gearFor(item.id) ? ' equipado' : ' utilizado'));
+      this.message(gearFor(item.id) ? 'Item equipped' : 'Item used');
     } else {
       this.message(
-        'Não é possível usar ' + item.name + ' agora'
+        'Item cannot be used right now'
       );
     }
   }
@@ -112,6 +123,7 @@ export class Quickbar implements OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
 
+    if (this.worldState.gameplayPaused || this.focusSession.active) return;
     if (
       event.repeat ||
       event.ctrlKey ||
@@ -139,13 +151,19 @@ export class Quickbar implements OnDestroy {
       return;
     }
 
+    if (event.key === 'Escape' && this.selecting() !== null) {
+      this.selecting.set(null); this.lastEmptyPress = null; return;
+    }
     const keys: Record<string, QuickbarSlot> = {
       Digit1: 0,
       Digit2: 1,
-      Digit3: 2
+      Digit3: 2,
+      Numpad1: 0,
+      Numpad2: 1,
+      Numpad3: 2
     };
 
-    // event.code diferencia Digit1 de Numpad1.
+    // Aceita a fileira superior e o teclado numérico.
     const slot = keys[event.code];
 
     if (slot === undefined) {
@@ -158,6 +176,19 @@ export class Quickbar implements OnDestroy {
       return;
     }
 
+    this.selectedSlot.set(slot);
+    if (!this.getItem(slot)) {
+      const now = performance.now();
+      if (this.lastEmptyPress?.slot === slot && now - this.lastEmptyPress.time <= 900) {
+        this.selecting.set(slot);
+        this.lastEmptyPress = null;
+      } else {
+        this.lastEmptyPress = { slot, time: now };
+        this.message('Press again to choose an item');
+      }
+      return;
+    }
+    this.lastEmptyPress = null;
     this.use(slot);
   }
 

@@ -1,6 +1,15 @@
-@if (currentStep !== 'complete') {
+@if (worldState.tutorialPaused()) {
+  <div class="tutorial-pause-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Tutorial paused' | gameText">
+    <section class="tutorial-window paused-window">
+      <h2>{{ "Tutorial paused" | gameText }}</h2>
+      <p>{{ "Continue whenever you are ready." | gameText }}</p>
+      <button class="tutorial-finish" type="button" (click)="resumeTutorial()">{{ "Resume tutorial" | gameText }}</button>
+    </section>
+  </div>
+} @else if (currentStep !== 'complete') {
 
-  <div class="tutorial-window">
+  <div class="tutorial-window" [class.tutorial-compact]="currentStep !== 'movement' && currentStep !== 'controls'">
+    <button class="tutorial-pause-button" type="button" (click)="pauseTutorial()" [title]="'Pause tutorial' | gameText" [attr.aria-label]="'Pause tutorial' | gameText">Ⅱ</button>
 
     <!-- ===================================
          MOVEMENT
@@ -266,7 +275,7 @@
       <h2>{{ "Gather Berries" | gameText }}</h2>
 
       <p>
-        {{ "Collect berries from a nearby bush." | gameText }}
+        {{ "Approach a berry bush and press" | gameText }} <kbd>E</kbd> {{ "to collect berries." | gameText }}
       </p>
 
       <p class="berry-counter">
@@ -305,6 +314,15 @@
 
     }
 
+    @if (currentStep === 'controls') {
+      <h2>{{ "Useful shortcuts" | gameText }}</h2>
+      <p><kbd>{{ settings.inventoryKey.toUpperCase() }}</kbd> — {{ "Open or close the inventory" | gameText }}</p>
+      <p>{{ "You can also click the inventory icon." | gameText }}</p>
+      <p><kbd>{{ settings.mapKey.toUpperCase() }}</kbd> — {{ "Expand or minimize the map" | gameText }}</p>
+      <p><kbd>Esc</kbd> — {{ "Close the expanded map" | gameText }}</p>
+      <p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> — {{ "Use an item. Press the same key twice on an empty slot to choose an item." | gameText }}</p>
+      <button class="tutorial-finish" type="button" (click)="finishControls()">{{ "Finish tutorial" | gameText }}</button>
+    }
   </div>
 
 }

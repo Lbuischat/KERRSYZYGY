@@ -18,6 +18,7 @@
         [x]="bush.column * 128"
         [y]="bush.row * 128"
         [harvested]="bush.harvested"
+        [nearby]="nearbyBerry() === bush.id"
       />
     }
 

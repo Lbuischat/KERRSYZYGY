@@ -60,10 +60,24 @@ export class TranslationService {
   }
 
   // Mantém o contrato anterior: cada texto recebe um mapa de idiomas.
-  async translateBatch(texts: readonly string[], targets: readonly string[], source?: string): Promise<Array<Record<string, string>>> {
+  async translateBatch(texts: readonly string[], targets: readonly string[], source?: string, protectedNames: readonly string[] = []): Promise<Array<Record<string, string>>> {
     if (!texts.length || !targets.length) return [];
     if (texts.length > 50) throw new Error('O DeepL aceita até 50 textos por lote.');
     const rows: Array<Record<string, string>> = texts.map(() => ({}));
+    const names = protectedNames.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const pattern = names.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${names.join('|')})(?![\\p{L}\\p{N}_])`, 'gu') : null;
+    const useXml = !!pattern && texts.some(text => (text.match(pattern) ?? []).length > 0);
+    const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const decodeXml = (text: string) => text.replace(/&(?:amp|lt|gt|quot|apos);/g, value => ({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"}[value] ?? value));
+    const requestTexts = useXml && pattern ? texts.map(text => {
+      let cursor = 0, result = '';
+      for (const match of text.matchAll(pattern)) {
+        const at = match.index!;
+        result += escapeXml(text.slice(cursor, at)) + '<keep>' + escapeXml(match[0]) + '</keep>';
+        cursor = at + match[0].length;
+      }
+      return '<text>' + result + escapeXml(text.slice(cursor)) + '</text>';
+    }) : texts;
     const sourceCode = source === 'zh-Hans' ? 'ZH' : source?.toUpperCase();
     for (const target of targets) {
       const targetCode = targetCodes[target];
@@ -73,7 +87,8 @@ export class TranslationService {
         continue;
       }
       const body = {
-        text: texts,
+        text: requestTexts,
+        ...(useXml ? { tag_handling: 'xml', ignore_tags: ['keep'] } : {}),
         target_lang: targetCode,
         ...(sourceCode ? { source_lang: sourceCode } : {}),
       };
@@ -82,7 +97,15 @@ export class TranslationService {
           data.translations.some(t => typeof t?.text !== 'string' || !t.text.trim())) {
         throw new Error('Resposta de tradução incompleta.');
       }
-      data.translations.forEach((entry, index) => { rows[index][target] = entry.text; });
+      data.translations.forEach((entry, index) => {
+        if (!useXml) { rows[index][target] = entry.text; return; }
+        const originalNames = [...(texts[index].match(pattern!) ?? [])].sort();
+        const resultNames = [...entry.text.matchAll(/<keep>(.*?)<\/keep>/gs)].map(m => decodeXml(m[1])).sort();
+        if (JSON.stringify(originalNames) !== JSON.stringify(resultNames) || !/^<text>[\s\S]*<\/text>$/.test(entry.text.trim())) {
+          throw new Error('DeepL não preservou os nomes protegidos; lote não salvo.');
+        }
+        rows[index][target] = decodeXml(entry.text.trim().replace(/^<text>|<\/text>$|<\/?keep>/g, ''));
+      });
     }
     return rows;
   }

@@ -36,6 +36,7 @@ export class Player implements OnDestroy {
   private readonly focusSession = inject(FocusSessionService);
   private readonly settings = inject(GameSettingsService);
   private wasBlurred=false;
+  private wasPaused=false;
   private walkTarget: {x:number;y:number} | null = null;
   public walkTo(x:number,y:number):void { this.walkTarget={x:Math.max(0,Math.min(2500,x-this.PLAYER_SIZE/2)),y:Math.max(0,Math.min(2500,y-this.PLAYER_SIZE/2))}; }
   public stopWalking():void { this.walkTarget=null; }
@@ -422,7 +423,7 @@ export class Player implements OnDestroy {
   private handleKeyDown = (
     event: KeyboardEvent
   ): void => {
-    if (this.focusSession.active) return;
+    if (this.focusSession.active || this.gameStateService.gameplayPaused) return;
     if (event.target instanceof HTMLElement && (event.target.matches('input,textarea,select') || event.target.isContentEditable)) return;
     if (document.querySelector('.aster-fountain-overlay')) return;
     const key = event.key.toLowerCase();
@@ -500,6 +501,7 @@ export class Player implements OnDestroy {
   handleMouseDown = (
     event: MouseEvent
   ): void => {
+    if (this.gameStateService.gameplayPaused || this.focusSession.active) return;
     if (event.button === 0) {
       this.isHoldingAttack = true;
       this.attackVisualUntil = Date.now() + 260;
@@ -512,7 +514,7 @@ export class Player implements OnDestroy {
       this.attack.emit();
 
       this.holdTimer = setTimeout(() => {
-        if (this.isHoldingAttack) {
+        if (this.isHoldingAttack && !this.gameStateService.gameplayPaused && !this.focusSession.active) {
           this.useSkill1();
         }
       }, 2000);
@@ -627,6 +629,21 @@ export class Player implements OnDestroy {
       const deltaTime = (currentTime - lastTime) / 1000;
       lastTime = currentTime;
 
+      if (this.gameStateService.gameplayPaused) {
+        this.keys.clear(); this.walkTarget = null; this.qHeld = false;
+        this.moving = false; this.sprinting = false;
+        this.isDashing = false; this.dashRemaining = 0;
+        this.isHoldingAttack = false;
+        if (this.holdTimer) clearTimeout(this.holdTimer);
+        if (!this.wasPaused) {
+          this.setButtonInactive('attack-btn'); this.setButtonInactive('skill1-btn');
+          this.setButtonInactive('skill2-btn'); this.setButtonInactive('skill3-btn');
+        }
+        this.wasPaused = true;
+        this.animationFrameId = requestAnimationFrame(update);
+        return;
+      }
+      this.wasPaused = false;
       // Atualização dos buffs e níveis.
       this.buffService.update(deltaTime);
       this.itemEffectsRuntime.tickPlayer(this as unknown as ItemEffectsPlayerBridge, deltaTime);
@@ -852,7 +869,7 @@ export class Player implements OnDestroy {
     }, 80);
 
     }
-    if (this.settings.screenShake && this.settings.graphicsQuality !== 'low') document.getElementById('game-world')?.animate(
+    if (this.settings.screenShake && !this.settings.reducedMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && this.settings.effectIntensity > 0 && this.settings.graphicsQuality !== 'low') document.getElementById('game-world')?.animate(
       [
         { transform: 'translate(0px, 0px)' },
         { transform: 'translate(-4px, 0px)' },

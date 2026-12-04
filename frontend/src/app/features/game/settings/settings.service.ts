@@ -4,6 +4,7 @@ import { AudioService } from '../../../services/audio/audio.service';
 import { AccountSessionService } from '../../../services/account-session.service';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type HudMode = 'full' | 'normal' | 'minimal';
 const DEFAULTS = {
   showDamageNumbers: true,
   showTutorials: true,
@@ -29,6 +30,12 @@ const DEFAULTS = {
   reducedKeybinds: false,
   clickToWalk: false,
   graphicsQuality: 'medium' as GraphicsQuality,
+  hudMode: 'normal' as HudMode,
+  inventoryKey: 'i' as 'i' | 'b',
+  mapKey: 'm' as 'm' | 'g',
+  highContrast: false,
+  reducedMotion: false,
+  effectIntensity: 1,
 };
 type Preferences = typeof DEFAULTS;
 @Injectable({ providedIn: 'root' })
@@ -61,6 +68,12 @@ export class GameSettingsService {
   reducedKeybinds = DEFAULTS.reducedKeybinds;
   clickToWalk = DEFAULTS.clickToWalk;
   graphicsQuality = DEFAULTS.graphicsQuality;
+  hudMode = DEFAULTS.hudMode;
+  inventoryKey = DEFAULTS.inventoryKey;
+  mapKey = DEFAULTS.mapKey;
+  highContrast = DEFAULTS.highContrast;
+  reducedMotion = DEFAULTS.reducedMotion;
+  effectIntensity = DEFAULTS.effectIntensity;
   private position: {x:number;y:number} | null = null;
   constructor() {
     this.loadSettings();
@@ -91,6 +104,10 @@ export class GameSettingsService {
     el.classList.toggle('ks-reduce-flashes', this.reduceFlashes);
     el.classList.toggle('ks-colorblind', this.colorBlindMode);
     el.setAttribute('data-ks-graphics', this.graphicsQuality);
+    el.classList.toggle('ks-high-contrast', this.highContrast);
+    el.classList.toggle('ks-reduced-motion', this.reducedMotion);
+    el.setAttribute('data-ks-effects', String(this.effectIntensity));
+    el.style.setProperty('--ks-effects-opacity', String([0.25, 0.65, 1][this.effectIntensity] ?? 0.65));
     el.style.setProperty('--ks-ui-scale', String([0.85,1,1.15][this.uiScale] ?? 1));
   }
   private saveSettings(): void {
@@ -106,15 +123,24 @@ export class GameSettingsService {
       for (const k of Object.keys(DEFAULTS) as (keyof Preferences)[]) {
         const v = values[k];
         if (k === 'graphicsQuality') { if (['low','medium','high'].includes(v)) this.graphicsQuality = v; }
+        else if (k === 'inventoryKey') { if (v === 'i' || v === 'b') this.inventoryKey = v; }
+        else if (k === 'mapKey') { if (v === 'm' || v === 'g') this.mapKey = v; }
+        else if (k === 'hudMode') { if (['full','normal','minimal'].includes(v)) this.hudMode = v; }
         else if (typeof DEFAULTS[k] === 'boolean' && typeof v === 'boolean') Object.assign(this, {[k]:v});
         else if (typeof DEFAULTS[k] === 'number' && typeof v === 'number' && Number.isFinite(v)) {
-          Object.assign(this, {[k]: Math.round(Math.max(k === 'difficulty' ? 1 : 0, Math.min(k === 'difficulty' ? 10 : k === 'uiScale' ? 2 : 100,v)))});
+          Object.assign(this, {[k]: Math.round(Math.max(k === 'difficulty' ? 1 : 0, Math.min(k === 'difficulty' ? 10 : (k === 'uiScale' || k === 'effectIntensity') ? 2 : 100,v)))});
         }
       }
     } catch { /* defaults remain */ }
     this.apply();
   }
   resetDefaults(): void { Object.assign(this, DEFAULTS); this.saveSettings(); }
+  setInventoryKey(value: 'i' | 'b'): void { this.inventoryKey = value; this.saveSettings(); }
+  setMapKey(value: 'm' | 'g'): void { this.mapKey = value; this.saveSettings(); }
+  setHudMode(value: HudMode): void { this.hudMode = value; this.saveSettings(); }
+  toggleHighContrast(): void { this.highContrast = !this.highContrast; this.saveSettings(); }
+  toggleReducedMotion(): void { this.reducedMotion = !this.reducedMotion; this.saveSettings(); }
+  setEffectIntensity(value: number): void { this.effectIntensity = Math.max(0, Math.min(2, Math.round(value))); this.saveSettings(); }
   setGraphicsQuality(value: GraphicsQuality): void { this.graphicsQuality = value; this.saveSettings(); }
   rememberPosition(x:number,y:number): void { if(this.position?.x!==x || this.position?.y!==y)this.position = {x,y}; }
   saveCheckpoint(): boolean {

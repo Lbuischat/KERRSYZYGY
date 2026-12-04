@@ -1,3 +1,4 @@
+import { GameSettingsService } from '../settings/settings.service';
 import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 
 import { isPlatformBrowser } from '@angular/common';
@@ -69,7 +70,13 @@ export class Hud implements
   // SERVIÇOS
   // ==========================================
 
-  private readonly gameState = inject(GameStateService);
+  readonly gameState = inject(GameStateService);
+  readonly settings = inject(GameSettingsService);
+  combatControlsPinned = false;
+  get combatControlsVisible(): boolean {
+    return this.settings.hudMode !== 'minimal' || this.combatControlsPinned ||
+      this.enemies.some(enemy => Math.hypot(enemy.x - this.playerPosition.x, enemy.y - this.playerPosition.y) < 330);
+  }
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);
   private readonly platformId = inject(PLATFORM_ID);
@@ -216,6 +223,7 @@ export class Hud implements
   // ==========================================
 
   ngOnInit(): void {
+    this.questsCollapsed = this.settings.hudMode !== 'full';
 
     this.subscriptions.add(
       this.gameState.playerVitals$.subscribe(vitals => {

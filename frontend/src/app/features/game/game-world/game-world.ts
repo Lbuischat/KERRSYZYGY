@@ -387,6 +387,18 @@ export class GameWorld implements OnDestroy {
   // LOOP DO JOGO
   // ========================================
 
+  readonly nearbyBerry = signal<string | number | null>(null);
+
+  private updateBerryHint(): void {
+    if (!this.player || this.village.guild.active || this.forge.active || this.fountain.active || this.farm.active || this.forge.trading || (!this.settings.hints && !this.settings.showTutorials)) {
+      this.nearbyBerry.set(null); return;
+    }
+    const p = this.player.getPosition();
+    const half = this.player.getSize() / 2;
+    const bush = this.bushes().find(b => !b.harvested && Math.hypot(p.x + half - (b.column*this.TILE + this.TILE/2), p.y + half - (b.row*this.TILE + this.TILE/2)) <= 85);
+    this.nearbyBerry.set(bush?.id ?? null);
+  }
+
   private startGameLoop(): void {
     let lastTime = performance.now();
 
@@ -399,6 +411,13 @@ export class GameWorld implements OnDestroy {
       );
 
       lastTime = now;
+
+      if (this.gameStateService.gameplayPaused) {
+        this.updateMiniMap(now);
+        this.updateCamera();
+        this.animationFrameId = requestAnimationFrame(frame);
+        return;
+      }
 
       // Detecta morte de qualquer origem.
       if (
@@ -415,6 +434,7 @@ export class GameWorld implements OnDestroy {
           if(saved && this.player.canRestorePosition(saved.x,saved.y)) this.player.setPosition(saved.x,saved.y);
         }
         this.updateVillage(dt);
+        this.updateBerryHint();
         if(this.player && !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.farm.active && !this.forge.trading) {
           if(now-this.lastRemember>=500){this.lastRemember=now; const pos=this.player.getPosition(); if(this.player.canRestorePosition(pos.x,pos.y)) this.settings.rememberPosition(pos.x,pos.y);}
           if(this.settings.autoSave && now-this.lastCheckpoint>=5000) { this.lastCheckpoint=now; this.settings.saveCheckpoint(); }
@@ -624,7 +644,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   handleMouseDown(event: MouseEvent): void {
-    if (!this.player || this.gameOver() || this.focusSession.active || this.fountain.active || this.farm.active || this.forge.trading || this.village.guild.modalOpen) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.focusSession.active || this.fountain.active || this.farm.active || this.forge.trading || this.village.guild.modalOpen) return;
 
     if (event.button === 0 && this.settings.clickToWalk && !event.ctrlKey && !this.fountain.active && !this.farm.active && !this.forge.trading) {
       this.player.walkTo(event.clientX-this.cameraX,event.clientY-this.cameraY); return;
@@ -656,7 +676,7 @@ export class GameWorld implements OnDestroy {
     mouseX: number;
     mouseY: number;
   }): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
 
     const p = this.player.getPosition();
 
@@ -677,7 +697,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   playerAttack(): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.fountain.active || this.farm.active || this.forge.trading) return;
 
     this.playerAttacked.emit();
 
@@ -714,7 +734,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   playerInteract(): void {
-    if (!this.player || this.gameOver() || this.focusSession.active || this.forge.trading) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.focusSession.active || this.forge.trading) return;
 
     const p = this.player.getPosition();
     const size = this.player.getSize();
@@ -777,7 +797,7 @@ export class GameWorld implements OnDestroy {
   }
 
   private collectNearbyBerry(): void {
-    if (!this.player || this.gameOver() || this.village.guild.active || this.forge.active || this.fountain.active || this.farm.active || this.forge.trading) return;
+    if (!this.player || this.gameOver() || this.gameStateService.gameplayPaused || this.village.guild.active || this.forge.active || this.fountain.active || this.farm.active || this.forge.trading) return;
     const p = this.player.getPosition();
     const size = this.player.getSize();
     for (const bush of this.bushes()) {
@@ -1590,6 +1610,23 @@ export class GameWorld implements OnDestroy {
       });
     }
 
+    const objective = this.settings.showTutorials && this.settings.hints && !this.forge.active && !this.village.guild.active ? this.gameStateService.tutorialObjective() : null;
+    let marker: {x:number;y:number} | null = null;
+    if (objective === 'enemy') {
+      const enemy = this.enemies.find(e => e.training && !e.isDead);
+      if (enemy) marker = {x: enemy.x + enemy.size/2, y: enemy.y + enemy.size/2};
+    } else if (objective === 'berries' && this.player) {
+      const p = this.player.getPosition();
+      let distance = Infinity;
+      for (const bush of this.bushes()) {
+        if (bush.harvested) continue;
+        const x = bush.column*this.TILE + this.TILE/2, y = bush.row*this.TILE + this.TILE/2;
+        const d = Math.hypot(p.x-x, p.y-y);
+        if (d < distance) { distance = d; marker = {x,y}; }
+      }
+    }
+    const previous = this.gameStateService.mapObjective();
+    if (previous?.x !== marker?.x || previous?.y !== marker?.y) this.gameStateService.mapObjective.set(marker);
     this.gameStateService.setMapScene(this.forge.active ? 'cave' : 'world');
     this.gameStateService.setMapLevel(this.fountainPlayer.level());
     this.gameStateService.setMapMinerals(this.forge.mineralPositions);

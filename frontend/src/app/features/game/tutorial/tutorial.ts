@@ -16,6 +16,8 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 
 import { Player } from '../player/player';
+import { GameStateService } from '../../../services/game-state/game-state.service';
+import { GameSettingsService } from '../settings/settings.service';
 import { AccountSessionService } from '../../../services/account-session.service';
 
 // ========================================
@@ -29,6 +31,7 @@ type TutorialStep =
   | 'attack'
   | 'attackEnemy'
   | 'gatherBerries'
+  | 'controls'
   | 'complete';
 
 type MovementDirection =
@@ -57,6 +60,10 @@ export class tutorial implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
 
   private readonly cdr = inject(ChangeDetectorRef);
+  readonly worldState = inject(GameStateService);
+  pauseTutorial(): void { this.worldState.tutorialPaused.set(true); }
+  resumeTutorial(): void { this.worldState.tutorialPaused.set(false); }
+  readonly settings = inject(GameSettingsService);
 
   private readonly accountSession = inject(AccountSessionService);
 
@@ -184,6 +191,7 @@ export class tutorial implements OnInit, OnDestroy {
     }
 
     this.restoreProgress();
+    this.syncMapObjective();
 
     // If the player returned during the training-enemy step, show the guide again.
     if (this.currentStep === 'attackEnemy') {
@@ -207,7 +215,7 @@ export class tutorial implements OnInit, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onMovementKey(event: KeyboardEvent): void {
 
-    if (this.currentStep !== 'movement') {
+    if (this.worldState.gameplayPaused || this.currentStep !== 'movement') {
       return;
     }
 
@@ -280,7 +288,7 @@ export class tutorial implements OnInit, OnDestroy {
 
         this.movementAdvanceTimer = undefined;
 
-        if (this.currentStep === 'movement') {
+        if (this.currentStep === 'movement' && !this.worldState.gameplayPaused) {
           this.nextStep();
         }
 
@@ -371,7 +379,7 @@ export class tutorial implements OnInit, OnDestroy {
 
       this.lastTime = currentTime;
 
-      this.updateTutorial(deltaTime);
+      if (!this.worldState.gameplayPaused) this.updateTutorial(deltaTime);
 
       if (!this.completed) {
         this.animationFrameId =
@@ -397,7 +405,8 @@ export class tutorial implements OnInit, OnDestroy {
     switch (this.currentStep) {
 
       case 'movement':
-        // Completed by recognizing all four directions.
+        // Se uma pausa interrompeu o avanço, retoma sem perder as direções.
+        if (this.movementCount === 4 && !this.movementAdvanceTimer) this.nextStep();
         break;
 
       case 'sprint':
@@ -511,6 +520,10 @@ export class tutorial implements OnInit, OnDestroy {
   // ADVANCE TUTORIAL
   // ========================================
 
+  private syncMapObjective(): void {
+    this.worldState.tutorialObjective.set(this.currentStep === 'attackEnemy' ? 'enemy' : this.currentStep === 'gatherBerries' ? 'berries' : null);
+  }
+
   private nextStep(): void {
 
     switch (this.currentStep) {
@@ -567,9 +580,12 @@ export class tutorial implements OnInit, OnDestroy {
 
       // BERRIES → COMPLETE
       case 'gatherBerries':
+        this.currentStep = this.settings.showTutorials ? 'controls' : 'complete';
+        this.completed = !this.settings.showTutorials;
+        break;
 
+      case 'controls':
         this.currentStep = 'complete';
-
         this.completed = true;
 
         break;
@@ -579,6 +595,7 @@ export class tutorial implements OnInit, OnDestroy {
 
     }
 
+    this.syncMapObjective();
     this.saveProgress();
     this.cdr.markForCheck();
 
@@ -613,11 +630,16 @@ export class tutorial implements OnInit, OnDestroy {
           (this.berriesGathered / this.BERRIES_REQUIRED) * 100
         );
 
+      case 'controls':
       case 'complete':
         return 100;
 
     }
 
+  }
+
+  finishControls(): void {
+    if (this.currentStep === 'controls' && !this.worldState.gameplayPaused) this.nextStep();
   }
 
   public isComplete(): boolean {
@@ -665,7 +687,7 @@ export class tutorial implements OnInit, OnDestroy {
       const saved = state as Record<string, unknown>;
       const steps: TutorialStep[] = [
         'movement', 'sprint', 'stamina', 'attack',
-        'attackEnemy', 'gatherBerries', 'complete'
+        'attackEnemy', 'gatherBerries', 'controls', 'complete'
       ];
 
       if (steps.includes(saved['currentStep'] as TutorialStep)) {

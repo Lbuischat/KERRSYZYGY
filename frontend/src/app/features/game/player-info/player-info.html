@@ -1,5 +1,6 @@
 
 <main class="profile-page">
+  @if (!setup) {<a class="ks-page-close" routerLink="/game" [attr.aria-label]="'Voltar ao jogo' | gameText" [title]="'Voltar ao jogo' | gameText">×</a>}
   <div class="profile-ui">
     <div class="profile-shell">
 
@@ -88,7 +89,7 @@
 
                   <span class="field-label">{{ languageService.profileText('PERSONAGEM') }}</span>
 
-                  <h3>{{ (personagemAtual.nome) | gameText }}</h3>
+                  <h3>{{ personagemAtual.nome }}</h3>
 
                   <span class="character-class">
                     {{ (personagemAtual.classe) | gameText }}
@@ -138,7 +139,7 @@
                       [attr.aria-label]="'Selecionar ' + personagem.nome"
                       [attr.aria-pressed]="personagemSelecionado === $index"
                       [style.--roster-accent]="personagem.colour"
-                    ><app-character-portrait [personagem]="personagem" [thumbnail]="true" /><span>{{ (personagem.nome) | gameText }}</span></button>
+                    ><app-character-portrait [personagem]="personagem" [thumbnail]="true" /><span>{{ personagem.nome }}</span></button>
                   }
 
                 </div>
@@ -156,7 +157,7 @@
             </div>
 
             <div class="selection-confirm">
-              @if (pickedIndex() !== null) {<p>{{ "Selecionado" | gameText }}: <strong>{{ personagens[pickedIndex()!].nome | gameText }}</strong></p>} @else {<p>{{ "Selecione um personagem para continuar." | gameText }}</p>}
+              @if (pickedIndex() !== null) {<p>{{ "Selecionado" | gameText }}: <strong>{{ personagens[pickedIndex()!].nome }}</strong></p>} @else {<p>{{ "Selecione um personagem para continuar." | gameText }}</p>}
               @if (characterError()) {<p role="alert">{{ "Não foi possível salvar o personagem. Verifique a conexão e tente novamente." | gameText }}</p>}
               <button type="button" class="save-profile-button" [disabled]="pickedIndex() === null || savingCharacter()" (click)="confirmSelection()">{{ savingCharacter() ? ("Salvando..." | gameText) : ("Confirmar personagem" | gameText) }} →</button>
             </div>
@@ -235,7 +236,7 @@
             <div class="identity-data">
               <div class="identity-hero">
                 <app-character-portrait [personagem]="savedCharacter" />
-                <div><small>{{ "✦ VIAJANTE DE ASTER" | gameText }}</small><h3>{{ playerService.username() || 'Viajante' }}</h3><p>{{ (savedCharacter.nome) | gameText }} · {{ (savedCharacter.classe) | gameText }}</p></div>
+                <div><small>{{ "✦ VIAJANTE DE ASTER" | gameText }}</small><h3>{{ playerService.username() || 'Viajante' }}</h3><p>{{ savedCharacter.nome }} · {{ (savedCharacter.classe) | gameText }}</p></div>
               </div>
 
               <div class="profile-field">
@@ -295,7 +296,7 @@
               </div>
 
               <div class="character-preview-info">
-                <h3>{{ (savedCharacter.nome) | gameText }}</h3>
+                <h3>{{ savedCharacter.nome }}</h3>
                 <span>{{ (savedCharacter.classe) | gameText }}</span>
               </div>
 

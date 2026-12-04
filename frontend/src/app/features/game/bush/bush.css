@@ -12,3 +12,5 @@
   user-select: none;
 }
 
+
+.berry-interaction{position:absolute;left:50%;top:0;transform:translate(-50%,-65%);white-space:nowrap;background:#151927ed;color:#fff;border:1px solid #aaa0c6;border-radius:5px;padding:5px 8px;font:600 12px system-ui;pointer-events:none}.berry-interaction kbd{color:#f4daa0;margin-right:4px}

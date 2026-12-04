@@ -3,15 +3,20 @@ import { GameSettingsService } from '../settings/settings.service';
 import { AudioService } from '../../../services/audio/audio.service';
 
 import {
+  AfterViewInit,
   Component,
   HostListener,
   OnDestroy,
   ViewChild,
   effect,
-  inject
+  inject,
+  signal,
+  PLATFORM_ID
 } from '@angular/core';
 
 import { Router } from '@angular/router';
+import { isPlatformBrowser } from '@angular/common';
+import { GameStateService } from '../../../services/game-state/game-state.service';
 
 import { Hud } from '../hud/hud';
 import { GameWorld } from '../game-world/game-world';
@@ -41,7 +46,7 @@ import { resolveCharacter, SPRITES, type SpritePalette, type AccessoryKind } fro
   templateUrl: './game-shell.html',
   styleUrl: './game-shell.css'
 })
-export class GameShell implements OnDestroy {
+export class GameShell implements AfterViewInit, OnDestroy {
 
   private readonly router = inject(Router);
 
@@ -64,17 +69,26 @@ export class GameShell implements OnDestroy {
   // UI STATE
   // ========================================
 
+  readonly worldState = inject(GameStateService);
+  private readonly platformId = inject(PLATFORM_ID);
+  readonly worldReady = signal(false);
+  private entryFrame = 0;
   inventoryOpen = false;
   tutorialMessageVisible = false;
 
   private tutorialMessageTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    this.worldState.resetWorldPanels();
+    this.worldState.enteringWorld.set(true);
 
     // Fecha interfaces temporárias ao iniciar o Focus Mode.
     effect(() => {
       if (this.focusService.session()) {
         this.inventoryOpen = false;
+        this.worldState.mapExpanded.set(false);
+        this.worldState.tutorialPaused.set(false);
+        this.worldState.enteringWorld.set(false);
         this.tutorialMessageVisible = false;
       }
     });
@@ -83,6 +97,26 @@ export class GameShell implements OnDestroy {
   // ========================================
   // SELECTED CHARACTER
   // ========================================
+
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    // Aguarda a criação do mapa, do jogador e a restauração do tutorial.
+    const checkReady = () => {
+      if (!this.gameWorld?.player || !this.tutorialCmp) {
+        this.entryFrame = requestAnimationFrame(checkReady);
+        return;
+      }
+      this.worldReady.set(true);
+      const firstStep = this.settings.showTutorials && !this.tutorialCmp.isComplete() &&
+        this.tutorialCmp.currentStep === 'movement' && this.tutorialCmp.movementCount === 0;
+      if (!firstStep || this.focusService.active) this.beginWorld();
+    };
+    this.entryFrame = requestAnimationFrame(checkReady);
+  }
+
+  beginWorld(): void {
+    if (this.worldReady()) this.worldState.enteringWorld.set(false);
+  }
 
   get selectedCharacter() {
     return resolveCharacter(this.playerService.p().characterName);
@@ -114,7 +148,7 @@ export class GameShell implements OnDestroy {
 
   openSettings(): void {
 
-    if (this.focusService.active) {
+    if (this.focusService.active || this.worldState.gameplayPaused) {
       return;
     }
 
@@ -127,7 +161,7 @@ export class GameShell implements OnDestroy {
 
   toggleInventory(): void {
 
-    if (this.focusService.active) {
+    if (this.focusService.active || this.worldState.gameplayPaused) {
       return;
     }
 
@@ -212,6 +246,9 @@ export class GameShell implements OnDestroy {
         's',
         'd',
         'i',
+        'm',
+        this.settings.inventoryKey,
+        this.settings.mapKey,
         'q',
         'e',
         'f',
@@ -231,8 +268,36 @@ export class GameShell implements OnDestroy {
       return;
     }
 
-    if (key === 'i') {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (this.worldState.enteringWorld()) {
+      if (this.worldReady() && (key === 'enter' || key === ' ')) {
+        event.preventDefault();
+        this.beginWorld();
+      }
+      return;
+    }
+    if (this.worldState.tutorialPaused()) {
+      if (key === 'escape') { event.preventDefault(); this.worldState.tutorialPaused.set(false); }
+      return;
+    }
+    if (key === this.settings.mapKey && !this.inventoryOpen && !document.querySelector('.aster-fountain-overlay, #game-over-title')) {
+      event.preventDefault();
+      this.worldState.mapExpanded.update(value => !value);
+      return;
+    }
+    if (key === 'escape' && this.worldState.mapExpanded()) {
+      event.preventDefault();
+      this.worldState.mapExpanded.set(false);
+      return;
+    }
+    if (this.worldState.mapExpanded()) return;
+    if (key === this.settings.inventoryKey) {
+      event.preventDefault();
       this.toggleInventory();
+    } else if (key === 'escape' && this.inventoryOpen) {
+      this.inventoryOpen = false;
     }
   }
 
@@ -241,6 +306,8 @@ export class GameShell implements OnDestroy {
   // ========================================
 
   ngOnDestroy(): void {
+    if (this.entryFrame && isPlatformBrowser(this.platformId)) cancelAnimationFrame(this.entryFrame);
+    this.worldState.resetWorldPanels();
 
     if (this.tutorialMessageTimer) {
       clearTimeout(this.tutorialMessageTimer);

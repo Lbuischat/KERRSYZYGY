@@ -1,10 +1,14 @@
 import {
   Component,
   Input,
+  OnDestroy,
   ChangeDetectionStrategy,
   inject
 } from '@angular/core';
 
+import { GameSettingsService } from '../../settings/settings.service';
+import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
+import { FocusSessionService } from '../../../../services/tasks/focus-session';
 import {
   toSignal
 } from '@angular/core/rxjs-interop';
@@ -21,12 +25,24 @@ export interface MiniMapEntity {
 @Component({
   selector: 'app-mini-map',
   standalone: true,
+  imports: [GameplayTextPipe],
   templateUrl: './mini-map.html',
   styleUrl: './mini-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 
-export class MiniMap {
+export class MiniMap implements OnDestroy {
+  private readonly focusSession = inject(FocusSessionService);
+  readonly state = inject(GameStateService);
+  readonly settings = inject(GameSettingsService);
+  readonly expanded = this.state.mapExpanded;
+  toggle(): void {
+    if (this.focusSession.active || this.state.enteringWorld() || this.state.tutorialPaused()) return;
+    if (!this.expanded() && document.querySelector('app-inventory, .aster-fountain-overlay, #game-over-title')) return;
+    this.expanded.update(value => !value);
+  }
+  ngOnDestroy(): void { this.expanded.set(false); }
+
 
   private readonly gameStateService =
     inject(GameStateService);

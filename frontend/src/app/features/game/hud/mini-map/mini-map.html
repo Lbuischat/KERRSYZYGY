@@ -1,5 +1,13 @@
 
-<div class="mini-map-wrapper">
+@if (expanded()) {
+  <div class="map-overlay" (click)="toggle()" aria-hidden="true"></div>
+}
+<div class="mini-map-wrapper" [class.expanded]="expanded()" [attr.role]="expanded() ? 'dialog' : null" [attr.aria-modal]="expanded() ? 'true' : null" [attr.aria-label]="'Map' | gameText">
+  <button type="button" class="map-toggle" (click)="toggle()" [attr.aria-expanded]="expanded()"
+    [attr.aria-label]="expanded() ? ('Minimize map' | gameText) : ('Expand map' | gameText)"
+    [title]="expanded() ? ('Minimize map' | gameText) : ('Expand map' | gameText)">
+    <span aria-hidden="true">{{ expanded() ? '−' : '⤢' }}</span> <kbd>{{ settings.mapKey.toUpperCase() }}</kbd>
+  </button>
 
   <!-- ESTRELA NORTE -->
   <svg
@@ -47,7 +55,7 @@
 
   <!-- ÁREA DO RADAR -->
   <div class="mini-map" [class.cave-map]="scene() === 'cave'"
-    [attr.aria-label]="scene() === 'cave' ? 'Mapa da Caverna de Órion' : 'Mapa de Aster'">
+    [attr.aria-label]="scene() === 'cave' ? ('Mapa da Caverna de Órion' | gameText) : ('Mapa de Aster' | gameText)">
     @if (scene() === 'world') {
       @for (place of landmarks; track place.name) {
         <span class="landmark-marker" [style.left.%]="getEnemyX(place)"
@@ -56,7 +64,7 @@
     } @else {
       @for (ore of minerals(); track $index) {
         <span class="mineral-marker" [style.left.%]="getEnemyX(ore)"
-          [style.top.%]="getEnemyY(ore)" title="Depósito de minério"></span>
+          [style.top.%]="getEnemyY(ore)" [title]="'Depósito de minério' | gameText"></span>
       }
       @for (gate of gates; track gate.level) {
         @if (level() < gate.level) {
@@ -64,16 +72,19 @@
             [title]="'Portão · nível ' + gate.level">{{ gate.level }}</span>
         }
       }
-      <span class="landmark-marker cave-exit" title="Saída">↥</span>
+      <span class="landmark-marker cave-exit" [title]="'Saída' | gameText">↥</span>
     }
     <span class="map-caption">{{ scene() === 'cave' ? 'ÓRION' : 'ASTER' }}</span>
 
+    @if (state.mapObjective(); as objective) {
+      <span class="ks-map-objective" [style.left.%]="getEnemyX(objective)" [style.top.%]="getEnemyY(objective)" [title]="'Current objective' | gameText" aria-hidden="true">◆</span>
+    }
     <!-- JOGADOR -->
     <div
       class="player-marker"
       [style.left.%]="getPlayerX()"
       [style.top.%]="getPlayerY()"
-      title="Jogador"
+      [title]="'Player' | gameText"
     ></div>
 
     <!-- INIMIGOS VIVOS -->
@@ -86,11 +97,17 @@
         class="enemy-marker"
         [style.left.%]="getEnemyX(enemy)"
         [style.top.%]="getEnemyY(enemy)"
-        title="Inimigo"
+        [title]="'Enemy' | gameText"
       ></div>
 
     }
 
   </div>
-
+  @if (expanded()) {
+    <div class="map-legend">
+      <span>◉ {{ "Player" | gameText }}</span><span class="map-enemy-key">● {{ "Enemies" | gameText }}</span><span>✦ {{ "Landmarks" | gameText }}</span>
+      @if (state.mapObjective()) {<span class="ks-map-objective-key">◆ {{ "Current objective" | gameText }}</span>}
+      <small><kbd>{{ settings.mapKey.toUpperCase() }}</kbd> / <kbd>Esc</kbd> — {{ "Minimize map" | gameText }}</small>
+    </div>
+  }
 </div>

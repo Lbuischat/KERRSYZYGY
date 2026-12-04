@@ -32,7 +32,7 @@
       </p>
 
       <p>
-        {{ "O teclado numérico não ativa os itens." | gameText }}
+        {{ "Press the same number twice on an empty slot to choose an item. The numeric keypad also works." | gameText }}
       </p>
     </section>
   }
@@ -47,7 +47,7 @@
 
       <div class="quickbar-picker-heading">
         <strong>
-          Equipar no slot {{ selecting()! + 1 }}
+          {{ "Equipar no slot" | gameText }} {{ selecting()! + 1 }}
         </strong>
 
         <button
@@ -114,8 +114,9 @@
       <button
         type="button"
         class="quickbar-slot"
-        [class.quickbar-selected]="selecting() === $index"
-        [attr.aria-label]="'Configurar slot ' + ($index + 1)"
+        [class.quickbar-selected]="selecting() === $index || selectedSlot() === $index"
+        (contextmenu)="$event.preventDefault(); chooseSlot($index === 0 ? 0 : $index === 1 ? 1 : 2)"
+        [attr.aria-label]="('Configure slot' | gameText) + ' ' + ($index + 1)"
         (click)="chooseSlot(
           $index === 0 ? 0 : $index === 1 ? 1 : 2
         )"
@@ -171,7 +172,7 @@
       class="quickbar-feedback"
       role="status"
     >
-      {{ feedback() }}
+      {{ feedback() | gameText }}
     </p>
   }
 

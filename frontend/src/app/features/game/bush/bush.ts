@@ -13,6 +13,7 @@ export class Bush {
   readonly x = input(0);
   readonly y = input(0);
   readonly harvested = input(false);
+  readonly nearby = input(false);
 
   constructor(
     private inventoryService: InventoryService

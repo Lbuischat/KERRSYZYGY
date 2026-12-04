@@ -1,6 +1,7 @@
 
 <div
   #hudRoot
+  [attr.data-hud-mode]="settings.hudMode"
   class="pointer-events-none absolute inset-0"
 >
 
@@ -14,7 +15,7 @@
 
   <!-- INFORMAÇÕES DO JOGADOR -->
   <div
-    class="pointer-events-auto absolute left-6 top-10"
+    class="hud-player-anchor pointer-events-auto absolute left-6 top-10"
     data-hud-occlusion
   >
     <app-player-info-bnt />
@@ -22,7 +23,7 @@
 
   <!-- BOTÕES SUPERIORES -->
   <div
-    class="pointer-events-auto absolute right-6 top-10 flex items-center gap-3"
+    class="hud-top-actions pointer-events-auto absolute right-6 top-10 flex items-center gap-3"
   >
     <div data-hud-occlusion>
       <app-inventory-button
@@ -155,7 +156,7 @@
   <!-- MINIMAPA -->
   <div
     class="pointer-events-auto absolute right-6 top-35"
-    data-hud-occlusion
+    [attr.data-hud-occlusion]="gameState.mapExpanded() ? null : ''"
   >
     <app-mini-map
       [worldWidth]="worldWidth"
@@ -167,12 +168,15 @@
 
   <!-- BARRA DE COMBATE -->
   <div
-    class="pointer-events-auto absolute bottom-6 right-6"
-    data-hud-occlusion
+    class="hud-combat-anchor pointer-events-auto absolute bottom-6 right-6"
+    [hidden]="!combatControlsVisible"
   >
     <app-action-bar />
   </div>
 
+  @if (settings.hudMode === 'minimal') {
+    <button type="button" class="hud-combat-toggle" (click)="combatControlsPinned = !combatControlsPinned" [attr.aria-pressed]="combatControlsPinned">{{ (combatControlsPinned ? 'Auto combat controls' : 'Show combat controls') | gameText }}</button>
+  }
   <!-- HOTBAR -->
   <app-quickbar />
 

@@ -25,6 +25,7 @@
   <!-- GAME WORLD -->
   <app-game-world
     #gameWorld
+    [attr.inert]="worldState.gameplayPaused ? '' : null"
     (tutorialBoundary)="showTutorialMessage()"
     (playerAttacked)="onPlayerAttack()"
     (enemyDefeated)="onEnemyDefeated()"
@@ -33,6 +34,7 @@
 
   <!-- HUD -->
   <app-hud
+    [attr.inert]="worldState.enteringWorld() || worldState.tutorialPaused() ? '' : null"
     (settingsOpen)="openSettings()"
     (inventoryOpen)="toggleInventory()"
   />
@@ -40,7 +42,7 @@
   <!-- TUTORIAL -->
   <app-tutorial
     #tutorial
-    [style.display]="settings.showTutorials ? null : 'none'"
+    [style.display]="settings.showTutorials && !worldState.enteringWorld() && !worldState.mapExpanded() && !focusService.session() ? null : 'none'"
     [player]="gameWorld?.player"
     (enemyStepStarted)="onTutorialEnemyStepStarted()"
   />
@@ -53,7 +55,7 @@
   }
 
   <!-- TUTORIAL MESSAGE -->
-  @if (settings.showTutorials && tutorialMessageVisible && !focusService.session()) {
+  @if (settings.showTutorials && tutorialMessageVisible && !focusService.session() && !worldState.gameplayPaused) {
     <div
       class="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center"
     >
@@ -86,3 +88,17 @@
   <app-focus-mode />
 
 </div>
+@if (worldState.enteringWorld()) {
+  <div class="world-entry-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Welcome to the world' | gameText">
+    <section class="world-entry-card">
+      @if (worldReady()) {
+        <h2>{{ "Your adventure begins" | gameText }}</h2>
+        <p>{{ "Learn one control at a time. You can explore at your own pace." | gameText }}</p>
+        <button type="button" (click)="beginWorld()">{{ "Start tutorial" | gameText }}</button>
+        <small>{{ "Press Enter or Space to continue." | gameText }}</small>
+      } @else {
+        <p role="status">{{ "Preparing the world..." | gameText }}</p>
+      }
+    </section>
+  </div>
+}

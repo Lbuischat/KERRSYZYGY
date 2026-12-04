@@ -38,3 +38,30 @@ app-hud > div { zoom:var(--ks-ui-scale,1); }
 .ks-reduce-flashes #game-world .guide-dot { animation:none !important; }
 
 .ks-hide-tutorials app-quickbar .quickbar-tip { display:none !important; }
+
+/* Fechamento persistente das telas longas; usa a navegação original. */
+.ks-page-close {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right));
+  z-index: 500; display: grid; place-items: center; width: 42px; height: 42px;
+  border: 1px solid #82749d; border-radius: 10px; background: #171727;
+  color: #f1e8ff; font: 28px/1 system-ui,sans-serif; cursor: pointer; text-decoration: none;
+}
+.ks-page-close:hover { background: #34294c; border-color: #c9b4f0; }
+.ks-page-close:focus-visible, .ks-setting-options button:focus-visible { outline: 2px solid #e9d2ff; outline-offset: 3px; }
+.ks-setting-options { display:flex; flex-wrap:wrap; gap:6px; }
+.ks-setting-options button { background:#151627; border:1px solid #5a506e; border-radius:6px; padding:8px 12px; color:#e9e1f5; cursor:pointer; }
+.ks-setting-options button[aria-pressed=true] { background:#393056; border-color:#b9a3e6; }
+.ks-high-contrast app-hud .hud-status-card, .ks-high-contrast app-hud .hud-quest-toggle,
+.ks-high-contrast app-hud .player-card, .ks-high-contrast app-hud .quickbar-slot,
+.ks-high-contrast app-action-bar button, .ks-high-contrast app-tutorial .tutorial-window,
+.ks-high-contrast .ks-page-close { background:#080c15 !important; border-color:#ececf5 !important; color:#fff !important; }
+.ks-high-contrast app-hud .hud-status-label, .ks-high-contrast app-hud .hud-status-value,
+.ks-high-contrast app-hud .player-meta, .ks-high-contrast app-hud .quickbar-number { color:#fff !important; }
+.ks-reduced-motion #game-world .guide-dot, .ks-reduced-motion app-hud .hud-danger-vignette,
+.ks-reduced-motion app-hud .hud-hp-critical .hud-status-label, .ks-reduced-motion app-hud .hud-status-card,
+.ks-reduced-motion app-hud .map-star { animation:none !important; }
+.ks-reduced-motion app-hud .currency-companion { display:none; }
+.ks-reduced-motion app-hud .hud-status-fill { transition:none; }
+app-hud .hud-danger-vignette { opacity:var(--ks-effects-opacity,.65); }
+[data-ks-effects='0'] app-hud .hud-danger-vignette { animation:none; opacity:.20; }
+[data-ks-effects='1'] app-hud .hud-danger-vignette { animation:none; opacity:.55; }

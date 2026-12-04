@@ -1,25 +1,25 @@
-<div class="relative h-52 w-52">
+<div class="pointer-events-none">
 
   <!-- Basic attack -->
-  <button id="attack-btn">
-    <img src="" alt="" />
-    <span>{{ "LMB" | gameText }}</span>
+  <button data-hud-occlusion id="attack-btn">
+    <img src="images/4pstar.svg" alt="" />
+    <span>LMB</span>
   </button>
 
   <!-- Skill 1: directly above attack -->
-  <button id="skill1-btn">
+  <button data-hud-occlusion id="skill1-btn">
     <img src="images/9pstar.svg" alt="" />
-    <span>{{ "HOLD" | gameText }}</span>
+    <span>{{ "Hold attack" | gameText }}</span>
   </button>
 
   <!-- Skill 2: above and left of attack -->
-  <button id="skill2-btn">
+  <button data-hud-occlusion id="skill2-btn">
     <img src="images/6pstar.svg" alt="" />
     <span>F</span>
   </button>
 
   <!-- Skill 3: directly left of attack -->
-  <button id="skill3-btn">
+  <button data-hud-occlusion id="skill3-btn">
     <img src="images/4pstar.svg" alt="" />
     <span>Q</span>
   </button>

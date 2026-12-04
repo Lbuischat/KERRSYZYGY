@@ -1,4 +1,7 @@
 <div class="bush absolute" [style.left.px]="x()" [style.top.px]="y()">
+  @if (nearby() && !harvested()) {
+    <span class="berry-interaction"><kbd>E</kbd> {{ "Collect" | gameText }}</span>
+  }
   @if (harvested()) {
   <img src="assets/Bush1-B.png" alt="{{ &quot;Harvested berry bush&quot; | gameText }}" draggable="false" />
   } @else {

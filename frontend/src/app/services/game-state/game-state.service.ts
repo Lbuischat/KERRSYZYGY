@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 
 export interface GamePosition {
@@ -19,6 +19,23 @@ export interface PlayerVitals {
   providedIn: 'root',
 })
 export class GameStateService {
+  // Pausa temporária da sessão do mapa, sem modificar saves.
+  readonly enteringWorld = signal(false);
+  readonly mapExpanded = signal(false);
+  readonly tutorialPaused = signal(false);
+  readonly tutorialObjective = signal<'enemy' | 'berries' | null>(null);
+  readonly mapObjective = signal<GamePosition | null>(null);
+  get gameplayPaused(): boolean {
+    return this.enteringWorld() || this.mapExpanded() || this.tutorialPaused();
+  }
+  resetWorldPanels(): void {
+    this.enteringWorld.set(false);
+    this.mapExpanded.set(false);
+    this.tutorialPaused.set(false);
+    this.tutorialObjective.set(null);
+    this.mapObjective.set(null);
+  }
+
 
   private readonly mapSceneSubject = new BehaviorSubject<'world' | 'cave'>('world');
   readonly mapScene$ = this.mapSceneSubject.asObservable();

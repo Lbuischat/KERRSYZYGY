@@ -1,5 +1,6 @@
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
-import { Component, Output, EventEmitter } from '@angular/core';
+import { GameSettingsService } from '../../settings/settings.service';
+import { Component, Output, EventEmitter, inject } from '@angular/core';
 
 @Component({
   selector: 'app-inventory-button',
@@ -8,6 +9,7 @@ import { Component, Output, EventEmitter } from '@angular/core';
   styleUrl: './inventory-button.css',
 })
 export class InventoryButton {
+  readonly settings = inject(GameSettingsService);
   @Output() inventoryClicked = new EventEmitter<void>();
 
   openInventory(): void {
