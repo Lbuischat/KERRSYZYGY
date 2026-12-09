@@ -27,6 +27,7 @@ const ACTIVE_RADIUS = 1050;
 const SPEED = 42;
 const RENDER_INTERVAL = 0.05;
 const ASSETS = '/assets/village/';
+const EAST_LIFE_ANCHORS = [{x:2130,y:275},{x:1000,y:1460},{x:110,y:1440},{x:2040,y:1910},{x:1100,y:1100}];
 const layerGraphicsLow=(layer:HTMLElement|null):boolean=>layer?.ownerDocument.documentElement.getAttribute('data-ks-graphics')==='low';
 
 export class VillageRuntime {
@@ -197,15 +198,23 @@ export class VillageRuntime {
     this.discoverRegion(px,py);
     if(this.welcomeTime>0){this.welcomeTime-=dt;if(this.welcomeTime<=0)this.hideWelcome();}
     const atDoor=this.guild.nearDoor(px,py);
-    if(this.doorHint){const city=this.guild.nearCityDoor(px,py);const sirius=this.guild.nearSiriusDoor(px,py);const door=sirius?SIRIUS_DOOR:city?CITY_HALL_DOOR:GUILD_DOOR;this.doorHint.style.left=`${door.x}px`;this.doorHint.style.top=`${door.y-28}px`;this.doorHint.textContent=this.tr(sirius?'E · Entrar na casa de Sirius':city?'E · Entrar na prefeitura':'E · Entrar na guilda');this.doorHint.style.display=atDoor?'block':'none';}
+    if (this.doorHint) {
+      const city = this.guild.nearCityDoor(px,py);
+      const sirius = this.guild.nearSiriusDoor(px,py);
+      const door = sirius ? SIRIUS_DOOR : city ? CITY_HALL_DOOR : GUILD_DOOR;
+      this.doorHint.style.left = `${door.x}px`;
+      this.doorHint.style.top = `${door.y-28}px`;
+      const text = this.tr(sirius ? 'E · Entrar na casa de Sirius' : city ? 'E · Entrar na prefeitura' : 'E · Entrar na guilda');
+      if (this.doorHint.textContent !== text) this.doorHint.textContent = text;
+      this.doorHint.style.display = atDoor ? 'block' : 'none';
+    }
     this.elapsed += dt;
     const paint = this.elapsed >= RENDER_INTERVAL;
     if (paint) {
       this.elapsed = 0;
       this.eastPhase += .05;
       const low=layerGraphicsLow(this.layer);
-      const anchors=[{x:2130,y:275},{x:1000,y:1460},{x:110,y:1440},{x:2040,y:1910},{x:1100,y:1100}];
-      this.eastLife.forEach((fly,i)=>{const a=anchors[i];const visible=!low&&Math.hypot(px-a.x,py-a.y)<700;fly.style.display=visible?'block':'none';if(visible){const t=this.eastPhase+i*2;fly.style.transform=`translate(${a.x+Math.sin(t*.8)*34}px,${a.y+Math.cos(t*1.3)*20}px) scaleX(${Math.sin(t*9)>0?1:.55})`;}});
+      this.eastLife.forEach((fly,i)=>{const a=EAST_LIFE_ANCHORS[i];const visible=!low&&Math.hypot(px-a.x,py-a.y)<700;fly.style.display=visible?'block':'none';if(visible){const t=this.eastPhase+i*2;fly.style.transform=`translate(${a.x+Math.sin(t*.8)*34}px,${a.y+Math.cos(t*1.3)*20}px) scaleX(${Math.sin(t*9)>0?1:.55})`;}});
     }
     if (this.speaker) {
       this.dialogueRemaining -= dt;
@@ -251,8 +260,10 @@ export class VillageRuntime {
         const show = !atDoor && !marketPreferred && a === nearest && a !== this.speaker && !this.speaker;
         const activity = !a.engaged && !a.moving && a.wait > 0 && a.distance < 220 && a.distance > RELEASE_RADIUS;
         a.indicator.style.display = show || activity ? 'block' : 'none';
-        if (show) a.indicator.textContent = `E · ${a.data.name}`;
-        else if (activity) a.indicator.textContent = this.tr(a.data.route[a.target].activity);
+        if (show || activity) {
+          const text = show ? `E · ${a.data.name}` : this.tr(a.data.route[a.target].activity);
+          if (a.indicator.textContent !== text) a.indicator.textContent = text;
+        }
       }
     }
   }

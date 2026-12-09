@@ -59,6 +59,10 @@ const fresh = ():QuestState => ({stage:0,guardian:false,mined:[],wood:[]});
 const style=(el:HTMLElement, values:Partial<CSSStyleDeclaration>)=>Object.assign(el.style,values);
 const pos=(el:HTMLElement,x:number,y:number)=>style(el,{left:`${x}px`,top:`${y}px`});
 const distance=(x:number,y:number,p:Point)=>Math.hypot(x-p.x,y-p.y);
+// Evita mutações repetidas no DOM sem guardar estado visual fora do elemento.
+const paintText=(el:HTMLElement,value:string):void=>{if(el.textContent!==value)el.textContent=value;};
+const paintStyle=(el:HTMLElement,key:'display'|'left'|'top'|'opacity',value:string):void=>{if(el.style[key]!==value)el.style[key]=value;};
+const paintPosition=(el:HTMLElement,x:number,y:number):void=>{paintStyle(el,'left',`${x}px`);paintStyle(el,'top',`${y}px`);};
 
 export class ForgeRuntime {
   private key=''; private state= fresh();
@@ -232,7 +236,7 @@ export class ForgeRuntime {
     const options=[{x:b.x-size,y},{x:b.x+b.w,y},{x,y:b.y-size},{x,y:b.y+b.h}];return options.sort((a,c)=>distance(x,y,a)-distance(x,y,c))[0];
   }
   private refreshGates():void {const level=this.wallet.level();if(level===this.caveLevel)return;this.caveLevel=level;for(const gate of GATES){const el=this.gateNodes.get(gate.y);if(!el)continue;el.style.display=level>=gate.level?'none':'grid';el.textContent=`NÍVEL ${gate.level} · ${gate.name}`;}}
-  private refreshNodes():void {for(const n of NODES){const el=this.nodes.get(n.id);if(el){el.style.display=this.state.mined.includes(n.id)?'none':'block';const crack=el.querySelector<HTMLElement>('.ore-crack');if(crack)crack.style.opacity=String((this.hits.get(n.id)??0)/2);}}}
+  private refreshNodes():void {for(const n of NODES){const el=this.nodes.get(n.id);if(el){paintStyle(el,'display',this.state.mined.includes(n.id)?'none':'block');const crack=el.querySelector<HTMLElement>('.ore-crack');if(crack)paintStyle(crack,'opacity',String((this.hits.get(n.id)??0)/2));}}}
   private nearestWood(x:number,y:number){return WOOD.filter(n=>!this.state.wood.includes(n.id)&&distance(x,y,n)<=60).sort((a,b)=>distance(x,y,a)-distance(x,y,b))[0];}
   collectWood(x:number,y:number):boolean {this.sync();const n=this.nearestWood(x,y);if(!n||!this.exterior||this.active)return false;this.wallet.grant(FORGE_ITEMS.wood,1);this.state.wood.push(n.id);this.save();const el=this.woodNodes.get(n.id);if(el)el.style.display='none';this.wallet.pickup();this.drop(this.exterior,x,y,FORGE_ITEMS.wood);return true;}
   private drop(parent:HTMLElement,x:number,y:number,item:InventoryItem):void {const el=parent.ownerDocument.createElement('div');style(el,{position:'absolute',left:`${x}px`,top:`${y-35}px`,transform:'translate(-50%,-100%)',color:'#ddffd2',font:'bold 13px monospace',textShadow:'0 2px #232232',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:'5px',zIndex:'15'});const img=parent.ownerDocument.createElement('img');img.src=item.icon!;img.alt='';style(img,{width:'22px',height:'22px',objectFit:'contain',imageRendering:'pixelated'});el.append(img,parent.ownerDocument.createTextNode(`+1 ${item.name}`));parent.append(el);this.drops.add(el);const remove=()=>{el.remove();this.drops.delete(el);};if(typeof el.animate==='function'){const a=el.animate([{opacity:0,transform:'translate(-50%,-70%)'},{opacity:1,transform:'translate(-50%,-120%)',offset:.2},{opacity:0,transform:'translate(-50%,-240%)'}],{duration:1100,fill:'forwards'});a.onfinish=remove;a.oncancel=remove;}else setTimeout(remove,1100);}
@@ -242,9 +246,9 @@ export class ForgeRuntime {
     if(this.noticeTime>0){this.noticeTime-=dt;if(this.noticeTime<=0&&this.notice)this.notice.style.display='none';}
     this.elapsed+=dt;if(this.elapsed<0.08)return;this.elapsed=0;this.sync();
     if(this.trading&&(!enabled||this.active||distance(x,y,TRADE)>85||this.tradeKey!==this.key))this.closeTrade();
-    if(this.tradeHint){const near=enabled&&!this.active&&!this.trading&&distance(x,y,TRADE)<=48;this.tradeHint.style.display=near?'block':'none';this.tradeHint.textContent=this.state.stage===3?'E · Comprar / Fabricar':'E · Forja de Brann';}
-    if(this.doorHint){const show=!this.active&&enabled&&this.nearDoor(x,y);this.doorHint.style.display=show?'block':'none';this.doorHint.textContent=this.state.guardian?'E · Entrar na caverna':'Entrada protegida';}
-    for(const n of WOOD){const el=this.woodNodes.get(n.id);if(el)el.style.display=this.state.wood.includes(n.id)?'none':'block';}if(this.woodHint){const n=enabled&&!this.active?this.nearestWood(x,y):undefined;this.woodHint.style.display=n?'block':'none';if(n){pos(this.woodHint,n.x,n.y-24);this.woodHint.textContent='E · Recolher madeira';}}if(!this.active||!this.hint)return;this.refreshGates();this.refreshNodes();const exit=distance(x,y,EXIT)<=65;const n=this.nearest(x,y);this.hint.style.display=exit||n?'block':'none';if(exit||n){const p=exit?EXIT:n!;pos(this.hint,p.x,p.y-22);this.hint.textContent=exit?'E · Sair':`E · Minerar ${n!.item.name} (${this.hits.get(n!.id)??0}/3)`;}
+    if(this.tradeHint){const near=enabled&&!this.active&&!this.trading&&distance(x,y,TRADE)<=48;paintStyle(this.tradeHint,'display',near?'block':'none');paintText(this.tradeHint,this.state.stage===3?'E · Comprar / Fabricar':'E · Forja de Brann');}
+    if(this.doorHint){const show=!this.active&&enabled&&this.nearDoor(x,y);paintStyle(this.doorHint,'display',show?'block':'none');paintText(this.doorHint,this.state.guardian?'E · Entrar na caverna':'Entrada protegida');}
+    for(const n of WOOD){const el=this.woodNodes.get(n.id);if(el)paintStyle(el,'display',this.state.wood.includes(n.id)?'none':'block');}if(this.woodHint){const n=enabled&&!this.active?this.nearestWood(x,y):undefined;paintStyle(this.woodHint,'display',n?'block':'none');if(n){paintPosition(this.woodHint,n.x,n.y-24);paintText(this.woodHint,'E · Recolher madeira');}}if(!this.active||!this.hint)return;this.refreshGates();this.refreshNodes();const exit=distance(x,y,EXIT)<=65;const n=this.nearest(x,y);paintStyle(this.hint,'display',exit||n?'block':'none');if(exit||n){const p=exit?EXIT:n!;paintPosition(this.hint,p.x,p.y-22);paintText(this.hint,exit?'E · Sair':`E · Minerar ${n!.item.name} (${this.hits.get(n!.id)??0}/3)`);}
   }
   interactInside(x:number,y:number):'exit'|'handled' {
     this.sync();if(!this.active)return 'handled';if(distance(x,y,EXIT)<=65)return 'exit';const n=this.nearest(x,y);if(!n)return 'handled';

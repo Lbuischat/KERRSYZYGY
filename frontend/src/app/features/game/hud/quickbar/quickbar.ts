@@ -1,3 +1,4 @@
+import { AccountSessionService } from '../../../../services/account-session.service';
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import { GameStateService } from '../../../../services/game-state/game-state.service';
 import { FocusSessionService } from '../../../../services/tasks/focus-session';
@@ -33,6 +34,19 @@ export class Quickbar implements OnDestroy {
   readonly quickbar = inject(QuickbarService);
 
   private readonly inventory = inject(InventoryService);
+  private readonly accountSession = inject(AccountSessionService);
+
+  private availableItemsCache?: {
+    account: string | null;
+    revision: number;
+    items: InventoryItem[];
+  };
+  private readonly assignedItemsCache: Partial<Record<QuickbarSlot, {
+    account: string | null;
+    revision: number;
+    itemId: string | null;
+    item: InventoryItem | undefined;
+  }>> = {};
 
   private readonly worldState = inject(GameStateService);
   private readonly focusSession = inject(FocusSessionService);
@@ -46,18 +60,34 @@ export class Quickbar implements OnDestroy {
 
   // Itens disponíveis para equipar.
   get availableItems(): InventoryItem[] {
-    this.inventory.revision();
+    const account = this.accountSession.accountId();
+    const revision = this.inventory.revision();
+    const cached = this.availableItemsCache;
+    if (cached && cached.account === account && cached.revision === revision) {
+      return cached.items;
+    }
 
-    return this.inventory.getItems().filter(
+    const items = this.inventory.getItems().filter(
       item => canQuickbar(item)
     );
+    // A leitura pode carregar o inventário de outra conta e incrementar a revisão.
+    this.availableItemsCache = { account, revision: this.inventory.revision(), items };
+    return items;
   }
 
   // Item atualmente associado a um slot.
   getItem(index: QuickbarSlot): InventoryItem | undefined {
-    this.inventory.revision();
+    const account = this.accountSession.accountId();
+    const revision = this.inventory.revision();
+    const itemId = this.quickbar.slots()[index];
+    const cached = this.assignedItemsCache[index];
+    if (cached && cached.account === account && cached.revision === revision && cached.itemId === itemId) {
+      return cached.item;
+    }
 
-    return this.quickbar.getAssignedItem(index);
+    const item = this.quickbar.getAssignedItem(index);
+    this.assignedItemsCache[index] = { account, revision: this.inventory.revision(), itemId, item };
+    return item;
   }
 
   // Clicar no slot abre ou fecha o seletor.

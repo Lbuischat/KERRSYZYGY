@@ -64,7 +64,11 @@ interface Animal {node:HTMLDivElement;label:HTMLSpanElement; x:number;y:number;t
 interface Resource { data:Gather;node:HTMLImageElement; }
 interface PickupFloat { node:HTMLDivElement; age:number; reducedMotion:boolean; }
 function style(node:HTMLElement,s:Partial<CSSStyleDeclaration>):void {Object.assign(node.style,s);}
-function place(node:HTMLElement,x:number,y:number):void {node.style.left=`${x}px`;node.style.top=`${y}px`;}
+// Evita escrever novamente valores visuais que não mudaram desde a última atualização.
+function setStyle(node:HTMLElement,key:'left'|'top'|'display'|'width'|'height'|'backgroundSize'|'backgroundPosition'|'bottom',value:string):void {
+  if(node.style[key]!==value)node.style[key]=value;
+}
+function place(node:HTMLElement,x:number,y:number):void {setStyle(node,'left',`${x}px`);setStyle(node,'top',`${y}px`);}
 export class FarmRuntime {
   private layer:HTMLElement|null=null;
   private world:HTMLElement|null=null;
@@ -205,17 +209,17 @@ export class FarmRuntime {
     this.elapsed+=dt;if(this.elapsed<.08)return;const step=Math.min(.2,this.elapsed);this.elapsed=0;this.phase+=step;
     if(this.active)this.refresh();
     const g=enabled?this.nearest(x,y):undefined;
-    if(this.hint){const market=this.prefersMarket(x,y,npcDistance);const show=enabled&&!this.active&&(market||(npcDistance===Infinity&&!!g));this.hint.style.display=show?'block':'none';if(show){const p=market?MARKET:g!;place(this.hint,p.x,p.y-24);this.hint.textContent=market?`E · ${this.tr('Comprar alimentos')}`:`E · ${this.tr('Coletar')} · ${this.tr(g!.item.name)}`;}}
-    const now=Date.now();for(const r of this.resources){const visible=enabled&&Math.hypot(x-r.data.x,y-r.data.y)<1100&&this.available(r.data,now);r.node.style.display=visible?'block':'none';}
+    if(this.hint){const market=this.prefersMarket(x,y,npcDistance);const show=enabled&&!this.active&&(market||(npcDistance===Infinity&&!!g));setStyle(this.hint,'display',show?'block':'none');if(show){const p=market?MARKET:g!;place(this.hint,p.x,p.y-24);const text=market?`E · ${this.tr('Comprar alimentos')}`:`E · ${this.tr('Coletar')} · ${this.tr(g!.item.name)}`;if(this.hint.textContent!==text)this.hint.textContent=text;}}
+    const now=Date.now();for(const r of this.resources){const visible=enabled&&Math.hypot(x-r.data.x,y-r.data.y)<1100&&this.available(r.data,now);setStyle(r.node,'display',visible?'block':'none');}
     const nearby=enabled&&x<1450&&y>1350;
-    for(const a of this.animals){const spec=ANIMALS[a.index];a.node.style.display=nearby?'block':'none';if(!nearby)continue;
+    for(const a of this.animals){const spec=ANIMALS[a.index];setStyle(a.node,'display',nearby?'block':'none');if(!nearby)continue;
       const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);const close=Math.hypot(x-a.x,y-a.y)<70;
       if(!close){if(a.wait>0)a.wait-=step;else if(d<1){const target=farmPoint(spec[2]+Math.random()*(spec[4]-spec[2]),spec[3]+Math.random()*(spec[5]-spec[3]));a.tx=target.x;a.ty=target.y;a.wait=1+Math.random()*3;}else{const speed=a.index===8?42:a.index>=10?22:18;const move=Math.min(d,step*speed);a.x+=dx/d*move;a.y+=dy/d*move;}}
       const f=(!close&&a.wait<=0&&!this.wallet.low())?Math.floor(this.phase*5)%2:0;const cell=a.index*2+f;
       const size=a.index<2?44:[2,3,7].includes(a.index)?36:28;const scale=size/32;
-      a.node.style.width=`${size}px`;a.node.style.height=`${size}px`;a.node.style.backgroundSize=`${256*scale}px ${320*scale}px`;a.node.style.backgroundPosition=`${-(cell%8)*32*scale}px ${-(192+Math.floor(cell/8)*32)*scale}px`;place(a.node,Math.round(a.x-size/2),Math.round(a.y-size/2));a.label.style.bottom=`${size+1}px`;a.label.style.display=Math.hypot(x-a.x,y-a.y)<180?'block':'none';
+      setStyle(a.node,'width',`${size}px`);setStyle(a.node,'height',`${size}px`);setStyle(a.node,'backgroundSize',`${256*scale}px ${320*scale}px`);setStyle(a.node,'backgroundPosition',`${-(cell%8)*32*scale}px ${-(192+Math.floor(cell/8)*32)*scale}px`);place(a.node,Math.round(a.x-size/2),Math.round(a.y-size/2));setStyle(a.label,'bottom',`${size+1}px`);setStyle(a.label,'display',Math.hypot(x-a.x,y-a.y)<180?'block':'none');
     }
-    for(const [i,n] of this.ambient.entries()){const visible=nearby&&!this.wallet.low();n.style.display=visible?'block':'none';if(visible){const t=this.phase*.65+i*2;const p=farmPoint(i<2?982+Math.cos(t)*72:185+Math.cos(t)*44,i<2?2200+Math.sin(t)*40:2255+Math.sin(t*1.3)*28);place(n,p.x,p.y);}}
+    for(const [i,n] of this.ambient.entries()){const visible=nearby&&!this.wallet.low();setStyle(n,'display',visible?'block':'none');if(visible){const t=this.phase*.65+i*2;const p=farmPoint(i<2?982+Math.cos(t)*72:185+Math.cos(t)*44,i<2?2200+Math.sin(t)*40:2255+Math.sin(t*1.3)*28);place(n,p.x,p.y);}}
   }
   interact(x:number,y:number):boolean {
     if(!this.world)return false;

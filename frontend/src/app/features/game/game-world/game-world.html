@@ -57,6 +57,40 @@
 
   </div>
 
+  <!-- CLIMA REAL — camada visual independente do mapa e do HUD -->
+  @if (weather(); as current) {
+    <div class="world-weather" aria-hidden="true"
+      [class.weather-drizzle]="current.kind === 'drizzle'"
+      [class.weather-snow]="current.kind === 'snow'"
+      [class.weather-fog]="current.kind === 'fog'"
+      [class.weather-reduced]="!weatherAnimationsEnabled"
+      [class.weather-paused]="weatherPaused"
+      [style.--weather-tint]="current.tint"
+      [style.--weather-drift]="current.drift"
+      [style.--weather-particle-opacity]="current.particleOpacity">
+      <div class="weather-tint"></div>
+      <div class="weather-particles">
+        @if (weatherAnimationsEnabled && (current.kind === 'drizzle' || current.kind === 'rain' || current.kind === 'storm' || current.kind === 'snow')) {
+          @for (particle of (current.kind === 'drizzle' ? weatherDrizzleParticles : weatherParticles); track $index) {
+            <span class="weather-drop"
+              [style.left]="particle.x"
+              [style.--drop-duration]="particle.duration"
+              [style.--drop-delay]="particle.delay"
+              [style.--drop-length]="particle.length"
+              [style.opacity]="particle.opacity"></span>
+          }
+        }
+      </div>
+    </div>
+    <div class="world-weather-status" [attr.title]="current.time + ' · America/Sao_Paulo'">
+      <span aria-hidden="true">{{ current.icon }}</span>
+      <span>{{ weatherStale() ? '~' : '' }}{{ current.temperature.toFixed(1) }} °C</span>
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer"
+        (mousedown)="$event.stopPropagation()" (mouseup)="$event.stopPropagation()"
+        (click)="$event.stopPropagation()">Open-Meteo</a>
+    </div>
+  }
+
   <!-- GAME OVER -->
   @if (gameOver()) {
 

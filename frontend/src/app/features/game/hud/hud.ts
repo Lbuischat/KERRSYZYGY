@@ -356,7 +356,9 @@ export class Hud implements
         playerRect.top - margin < panelRect.bottom;
 
       if (overlapping) {
-        panel.style.opacity = this.FADED_OPACITY;
+        if (panel.style.opacity !== this.FADED_OPACITY) {
+          panel.style.opacity = this.FADED_OPACITY;
+        }
       } else {
         this.restorePanel(panel, original);
       }
@@ -376,8 +378,8 @@ export class Hud implements
     panel: HTMLElement,
     original: PanelStyle
   ): void {
-    panel.style.opacity = original.opacity;
-    panel.style.pointerEvents = original.pointerEvents;
+    if (panel.style.opacity !== original.opacity) panel.style.opacity = original.opacity;
+    if (panel.style.pointerEvents !== original.pointerEvents) panel.style.pointerEvents = original.pointerEvents;
   }
 
   // ==========================================

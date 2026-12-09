@@ -110,6 +110,9 @@ interface Visitor {index:number;x:number;y:number;scene:'inside'|'outside';wait:
 const EXIT = local(256,315);
 const SPAWN = local(256,286);
 const ASSETS = '/assets/village/';
+// Evita mutações repetidas no DOM mantendo o estado visual atual como referência.
+const paintText=(el:HTMLElement,value:string):void=>{if(el.textContent!==value)el.textContent=value;};
+const paintStyle=(el:HTMLElement,key:'display'|'left'|'top'|'transform'|'backgroundPosition',value:string):void=>{if(el.style[key]!==value)el.style[key]=value;};
 
 export class GuildRuntime {
   constructor(private readonly tr: (text: string) => string = text => text) {}
@@ -164,8 +167,8 @@ export class GuildRuntime {
       else if(a.wait>0)a.wait=Math.max(0,a.wait-dt);
       else {const next=route[(a.index+1)%route.length];if(next.scene!==a.scene){a.scene=next.scene;a.x=next.x;a.y=next.y;a.index=(a.index+1)%route.length;a.wait=next.wait;}
         else {const dx=next.x-a.x,dy=next.y-a.y,len=Math.hypot(dx,dy);if(len<=Math.max(.5,52*dt)){a.x=next.x;a.y=next.y;a.index=(a.index+1)%route.length;a.wait=next.wait;}else{a.x+=dx/len*52*dt;a.y+=dy/len*52*dt;a.direction=Math.abs(dx)>Math.abs(dy)?(dx>0?2:3):(dy>0?0:1);a.phase+=dt*7;moving=true;}}}
-      if(!paint)return;const parent=a.scene==='inside'?this.layer:exterior;const visible=current===a.scene&&!!parent&&Math.hypot(px-a.x,py-a.y)<1000;if(!visible||!parent){if(a.node)a.node.style.display='none';return;}this.visitorNode(i,parent);const node=a.node!;node.style.display='block';node.style.transform=`translate(${Math.round(a.x-20)}px,${Math.round(a.y-24)}px)`;const sprite=node.firstElementChild as HTMLElement;sprite.style.backgroundPosition=`${-(moving?1+Math.floor(a.phase)%2:0)*40}px ${-a.direction*48}px`;
-      if(a.hint){a.hint.textContent=a.talk>0?`${VISITORS[i].name}: ${this.tr(VISITORS[i].lines[(a.line+VISITORS[i].lines.length-1)%VISITORS[i].lines.length])}`:`E · ${VISITORS[i].name}`;a.hint.classList.toggle('ks-context-hint',a.talk<=0);a.hint.style.display=a.talk>0||dist<=64?'block':'none';}
+      if(!paint)return;const parent=a.scene==='inside'?this.layer:exterior;const visible=current===a.scene&&!!parent&&Math.hypot(px-a.x,py-a.y)<1000;if(!visible||!parent){if(a.node)paintStyle(a.node,'display','none');return;}this.visitorNode(i,parent);const node=a.node!;paintStyle(node,'display','block');paintStyle(node,'transform',`translate(${Math.round(a.x-20)}px,${Math.round(a.y-24)}px)`);const sprite=node.firstElementChild as HTMLElement;paintStyle(sprite,'backgroundPosition',`${-(moving?1+Math.floor(a.phase)%2:0)*40}px ${-a.direction*48}px`);
+      if(a.hint){paintText(a.hint,a.talk>0?`${VISITORS[i].name}: ${this.tr(VISITORS[i].lines[(a.line+VISITORS[i].lines.length-1)%VISITORS[i].lines.length])}`:`E · ${VISITORS[i].name}`);if(a.hint.classList.contains('ks-context-hint')!==(a.talk<=0))a.hint.classList.toggle('ks-context-hint',a.talk<=0);paintStyle(a.hint,'display',a.talk>0||dist<=64?'block':'none');}
     });
   }
   visitorDistance(px:number,py:number):number {const scene=this.active?(this.mode==='guild'?'inside':'city'):'outside';return Math.min(Infinity,...this.visitors.filter(a=>a.scene===scene).map(a=>{const d=Math.hypot(px-a.x,py-a.y);return d<=64?d:Infinity;}));}
@@ -262,16 +265,16 @@ export class GuildRuntime {
     const all=this.mode==='sirius'?siriusStations:this.mode==='city'?cityStations[this.floor]:[...stations,BAR];return [...all].sort((a,b)=>Math.hypot(px-a.at.x,py-a.at.y)-Math.hypot(px-b.at.x,py-b.at.y)).find(s=>Math.hypot(px-s.at.x,py-s.at.y)<=64)??null;
   }
   update(dt:number,px:number,py:number):void {
-    if (!this.hint) return;if(this.modalOpen){this.hint.style.display='none';return;}
+    if (!this.hint) return;if(this.modalOpen){paintStyle(this.hint,'display','none');return;}
     if (this.activeStation) {
       this.messageTime-=dt;
       if(this.messageTime<=0 || Math.hypot(px-this.activeStation.at.x,py-this.activeStation.at.y)>100) this.closeDialogue();
     }
     const s=this.station(px,py); const exit=this.nearExit(px,py);
     const stairs=this.nearStairs(px,py);const target=exit?EXIT:stairs?STAIRS:s?.at;
-    if (!target || this.activeStation) {this.hint.style.display='none';return;}
-    this.hint.textContent=exit?'E · Sair':stairs?(this.floor===0?'E · Subir':'E · Descer'):`E · ${s!.name.split(' · ')[0]}`;
-    this.hint.style.left=`${target.x}px`;this.hint.style.top=`${target.y-24}px`;this.hint.style.display='block';
+    if (!target || this.activeStation) {paintStyle(this.hint,'display','none');return;}
+    paintText(this.hint,exit?'E · Sair':stairs?(this.floor===0?'E · Subir':'E · Descer'):`E · ${s!.name.split(' · ')[0]}`);
+    paintStyle(this.hint,'left',`${target.x}px`);paintStyle(this.hint,'top',`${target.y-24}px`);paintStyle(this.hint,'display','block');
   }
   interact(px:number,py:number):void {
     const s=this.station(px,py); if(this.modalOpen)return;if(this.visitorDistance(px,py)<(s?Math.hypot(px-s.at.x,py-s.at.y):Infinity)&&this.interactVisitor(px,py))return;if(!s||!this.message||!this.name||!this.text)return;

@@ -172,21 +172,38 @@ export class InventoryService implements OnModuleInit {
   async getEquipment(userId: string): Promise<EquipmentSlots> {
     const save = await this.requireSave(userId);
     const result = emptyEquipment();
-    for (const slot of EQUIPMENT_SLOTS) {
+    const codes = EQUIPMENT_SLOTS.map((slot) => save.equipment?.[slot]).filter(
+      (code): code is string => typeof code === 'string',
+    );
+    if (codes.length === 0) return result;
+
+    // Read the catalog and ownership in batches; do not cache across requests.
+    const items = await this.itemModel
+      .find({ code: { $in: codes } })
+      .select({ _id: 1, code: 1, gear: 1 })
+      .lean()
+      .exec();
+    const itemsByCode = new Map(items.map((item) => [item.code, item]));
+    const validItems = EQUIPMENT_SLOTS.flatMap((slot) => {
       const code = save.equipment?.[slot];
-      if (typeof code === 'string') {
-        const item = await this.itemModel.findOne({ code }).exec();
-        if (
-          item?.gear?.['slot'] === slot &&
-          (await this.inventoryModel.exists({
-            save_id: save._id,
-            item_id: item._id,
-            quantity: { $gt: 0 },
-          }))
-        ) {
-          result[slot] = code;
-        }
-      }
+      if (typeof code !== 'string') return [];
+      const item = itemsByCode.get(code);
+      return item?.gear?.['slot'] === slot ? [{ slot, code, item }] : [];
+    });
+    if (validItems.length === 0) return result;
+
+    const owned = await this.inventoryModel
+      .find({
+        save_id: save._id,
+        item_id: { $in: validItems.map(({ item }) => item._id) },
+        quantity: { $gt: 0 },
+      })
+      .select({ _id: 0, item_id: 1 })
+      .lean()
+      .exec();
+    const ownedIds = new Set(owned.map((row) => String(row.item_id)));
+    for (const { slot, code, item } of validItems) {
+      if (ownedIds.has(String(item._id))) result[slot] = code;
     }
     return result;
   }

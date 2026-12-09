@@ -50,6 +50,65 @@ import {
   AudioService
 } from '../../../services/audio/audio.service';
 
+// Open-Meteo: clima visual de Aster baseado em coordenadas fixas, sem GPS.
+type WorldWeatherKind = 'clear' | 'cloud' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'storm';
+interface WorldWeather {
+  time: string;
+  temperature: number;
+  kind: WorldWeatherKind;
+  icon: string;
+  tint: string;
+  drift: string;
+  particleOpacity: number;
+}
+
+const WEATHER_INTERVAL = 15 * 60 * 1000;
+// Um único snapshot público em memória, reutilizado ao reentrar no mapa.
+let weatherCache: { snapshot: WorldWeather; expiresAt: number } | null = null;
+
+function readWorldWeather(payload: unknown): WorldWeather {
+  if (!payload || typeof payload !== 'object' || !('current' in payload)) {
+    throw new Error('Resposta meteorológica inválida.');
+  }
+  const current = payload.current;
+  if (!current || typeof current !== 'object') throw new Error('Clima inválido.');
+  const data = current as Record<string, unknown>;
+  const number = (key: string): number => {
+    const value = data[key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Dado meteorológico inválido: ' + key);
+    return value;
+  };
+  const time = data['time'];
+  if (typeof time !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time)) throw new Error('Horário inválido.');
+  const code = number('weather_code');
+  const day = number('is_day');
+  if (day !== 0 && day !== 1) throw new Error('Período inválido.');
+  const cloud = Math.max(0, Math.min(100, number('cloud_cover')));
+  const wind = Math.max(0, number('wind_speed_10m'));
+  const precipitation = Math.max(0, number('precipitation'));
+  const temperature = number('temperature_2m');
+  const night = day === 0;
+  let kind: WorldWeatherKind;
+  if ([95, 96, 99].includes(code)) kind = 'storm';
+  else if ([71, 73, 75, 77, 85, 86].includes(code)) kind = 'snow';
+  else if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) kind = 'rain';
+  else if ([51, 53, 55, 56, 57].includes(code)) kind = 'drizzle';
+  else if ([45, 48].includes(code)) kind = 'fog';
+  else if ([1, 2, 3].includes(code)) kind = 'cloud';
+  else if (code === 0) kind = 'clear';
+  else throw new Error('Código meteorológico desconhecido.');
+  const icons: Record<WorldWeatherKind, string> = {
+    clear: night ? '☽' : '☀', cloud: '☁', fog: '≋', drizzle: '☂', rain: '☂', snow: '❄', storm: '☂',
+  };
+  const opacity = Math.min(0.58, (night ? 0.34 : 0) + cloud / 650 + (kind === 'storm' ? 0.08 : 0));
+  return {
+    time, temperature, kind, icon: icons[kind],
+    tint: `rgba(${night ? '13, 22, 65' : '39, 54, 75'}, ${opacity})`,
+    particleOpacity: Math.min(0.58, (kind === 'drizzle' ? 0.21 : 0.32) + precipitation / 8),
+    drift: `${Math.min(100, 12 + wind * 1.6)}px`,
+  };
+}
+
 interface EnemySpawn {
   id: string;
   x: number;
@@ -83,6 +142,81 @@ interface EnemyShot {
 export class GameWorld implements OnDestroy {
   private readonly focusSession = inject(FocusSessionService);
   private readonly settings = inject(GameSettingsService);
+  // Clima independente de colisões, atributos e dados salvos.
+  readonly weather = signal<WorldWeather | null>(null);
+  readonly weatherStale = signal(false);
+  readonly weatherParticles = Array.from({ length: 72 }, (_, i) => ({
+    x: `${((i * 61 + 13) % 101) * 1.12 - 12}%`,
+    duration: `${0.65 + ((i * 17) % 43) / 100}s`,
+    delay: `${-((i * 37) % 101) / 100}s`,
+    length: `${12 + (i * 7) % 15}px`,
+    opacity: 0.36 + ((i * 11) % 45) / 100,
+  }));
+  readonly weatherDrizzleParticles = this.weatherParticles.slice(0, 32);
+  private weatherTimer: ReturnType<typeof setInterval> | null = null;
+  private weatherRequest: AbortController | null = null;
+  private nextWeatherAttempt = 0;
+
+  get weatherAnimationsEnabled(): boolean {
+    return this.settings.graphicsQuality !== 'low' && !this.settings.reduceFlashes && !this.settings.reducedMotion;
+  }
+
+  get weatherPaused(): boolean {
+    return this.gameStateService.gameplayPaused || this.focusSession.active || this.gameOver();
+  }
+
+  private readonly onWeatherVisibility = (): void => {
+    if (!document.hidden) void this.refreshWeather();
+  };
+
+  private startWeather(): void {
+    if (weatherCache) {
+      this.weather.set(weatherCache.snapshot);
+      this.weatherStale.set(Date.now() >= weatherCache.expiresAt);
+    }
+    void this.refreshWeather();
+    this.weatherTimer = setInterval(() => void this.refreshWeather(), WEATHER_INTERVAL);
+    document.addEventListener('visibilitychange', this.onWeatherVisibility);
+  }
+
+  private async refreshWeather(): Promise<void> {
+    if (this.destroyed || this.weatherRequest || document.hidden) return;
+    const now = Date.now();
+    if (weatherCache && now < weatherCache.expiresAt) {
+      this.weather.set(weatherCache.snapshot);
+      this.weatherStale.set(false);
+      return;
+    }
+    if (weatherCache) this.weatherStale.set(true);
+    if (now < this.nextWeatherAttempt) return;
+    this.nextWeatherAttempt = now + WEATHER_INTERVAL;
+    const controller = new AbortController();
+    this.weatherRequest = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const url = new URL('https://api.open-meteo.com/v1/forecast');
+      url.searchParams.set('latitude', '-22.90');
+      url.searchParams.set('longitude', '-43.17');
+      url.searchParams.set('timezone', 'America/Sao_Paulo');
+      url.searchParams.set('current', 'temperature_2m,weather_code,precipitation,cloud_cover,wind_speed_10m,is_day');
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(`Open-Meteo HTTP ${response.status}`);
+      const snapshot = readWorldWeather(await response.json());
+      if (!this.destroyed && !controller.signal.aborted) {
+        // Contar a validade desde o início evita perder o próximo tick do intervalo.
+        weatherCache = { snapshot, expiresAt: now + WEATHER_INTERVAL };
+        this.weather.set(snapshot);
+        this.weatherStale.set(false);
+      }
+    } catch {
+      // Mantém o último clima válido; na primeira falha o mapa permanece normal.
+      if (!this.destroyed) this.weatherStale.set(true);
+    } finally {
+      clearTimeout(timeout);
+      if (this.weatherRequest === controller) this.weatherRequest = null;
+    }
+  }
+
   private restoredCheckpoint = false;
   private lastCheckpoint = 0;
   private lastPickup = 0;
@@ -360,6 +494,7 @@ export class GameWorld implements OnDestroy {
     };
     if (isPlatformBrowser(this.platformId)) {
       this.startGameLoop();
+      this.startWeather();
       window.addEventListener('pointerdown',this.startMusic);
       window.addEventListener('keydown',this.startMusic);
     }
@@ -913,14 +1048,18 @@ export class GameWorld implements OnDestroy {
     if (this.ruinsHint) {
       const text = target==='plaque'?'E · Ler inscrição':target==='chest'?'E · Examinar baú':'';
       if (this.ruinsHint.textContent !== text) this.ruinsHint.textContent = text;
-      this.ruinsHint.style.display = target && this.settings.hints ? 'block':'none';
+      const display = target && this.settings.hints ? 'block':'none';
+      if (this.ruinsHint.style.display !== display) this.ruinsHint.style.display = display;
     }
     this.ruinsNoticeTime = enabled ? Math.max(0,this.ruinsNoticeTime-dt) : 0;
     if (this.ruinsNotice) {
-      this.ruinsNotice.style.display = enabled && this.ruinsNoticeTime>0?'block':'none';
+      const display = enabled && this.ruinsNoticeTime>0?'block':'none';
+      if (this.ruinsNotice.style.display !== display) this.ruinsNotice.style.display = display;
       if (enabled && this.ruinsNoticeTime>0) {
-        this.ruinsNotice.style.left = `${x}px`;
-        this.ruinsNotice.style.top = `${y-38}px`;
+        const left = `${x}px`;
+        const top = `${y-38}px`;
+        if (this.ruinsNotice.style.left !== left) this.ruinsNotice.style.left = left;
+        if (this.ruinsNotice.style.top !== top) this.ruinsNotice.style.top = top;
       }
     }
   }
@@ -971,7 +1110,7 @@ export class GameWorld implements OnDestroy {
     const p = this.player.getPosition();
     const size = this.player.getSize();
     if (this.forge.active) {
-      if(this.ruinsNotice) this.ruinsNotice.style.display='none';
+      if(this.ruinsNotice && this.ruinsNotice.style.display!=='none') this.ruinsNotice.style.display='none';
       this.ruinsNoticeTime=0;
       const corrected=this.forge.resolve(p.x,p.y,size);
       if(corrected.x!==p.x||corrected.y!==p.y)this.player.setPosition(corrected.x,corrected.y);
@@ -1815,6 +1954,11 @@ export class GameWorld implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    if (this.weatherTimer !== null) clearInterval(this.weatherTimer);
+    this.weatherTimer = null;
+    this.weatherRequest?.abort();
+    this.weatherRequest = null;
+    if (isPlatformBrowser(this.platformId)) document.removeEventListener('visibilitychange', this.onWeatherVisibility);
     this.ruinsRoot?.remove();
     this.ruinsNotice?.remove();
     this.slimeRespawnElapsed.clear();

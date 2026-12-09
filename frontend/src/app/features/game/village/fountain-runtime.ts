@@ -101,7 +101,10 @@ export class FountainRuntime {
   update(dt:number,x:number,y:number,enabled:boolean):void {
     this.nearby=enabled&&nearFountain(x,y);
     if(this.active&&(!this.nearby||this.openKey!==this.wallet.key()))this.close();
-    if(this.hint)this.hint.hidden=!this.nearby||this.active;
+    if(this.hint){
+      const hidden=!this.nearby||this.active;
+      if(this.hint.hidden!==hidden)this.hint.hidden=hidden;
+    }
     if(this.active){this.refreshTime+=dt;if(this.refreshTime>=.5){this.refreshTime=0;this.refresh();}}
   }
   interact(x:number,y:number):boolean {
