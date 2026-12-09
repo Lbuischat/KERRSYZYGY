@@ -22,6 +22,9 @@ import { Item, ItemSchema } from './items/item.schema';
 import { Inventory, InventorySchema } from './inventory/inventory.schema';
 import { InventoryService } from './inventory/inventory.service';
 import { InventoryController } from './inventory/inventory.controller';
+import { Purchase, PurchaseSchema } from './purchases/purchase.schema';
+import { PurchasesService } from './purchases/purchases.service';
+import { PurchasesController } from './purchases/purchases.controller';
 
 @Module({
   imports: [
@@ -55,6 +58,10 @@ import { InventoryController } from './inventory/inventory.controller';
         name: Inventory.name,
         schema: InventorySchema,
       },
+      {
+        name: Purchase.name,
+        schema: PurchaseSchema,
+      },
     ]),
 
     JwtModule.registerAsync({
@@ -75,6 +82,7 @@ import { InventoryController } from './inventory/inventory.controller';
     UsersController,
     SavesController,
     InventoryController,
+    PurchasesController,
     NasaController,
   ],
 
@@ -84,6 +92,7 @@ import { InventoryController } from './inventory/inventory.controller';
     JwtAuthGuard,
     SavesService,
     InventoryService,
+    PurchasesService,
     NasaService,
   ],
 })

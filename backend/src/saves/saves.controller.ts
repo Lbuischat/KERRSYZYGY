@@ -39,15 +39,11 @@ export class SavesController {
   }
 
   @Patch('me')
-  async updateSave(
-    @Req() request: AuthenticatedRequest,
-    @Body() body: unknown,
-  ) {
+  updateSave(@Req() request: AuthenticatedRequest) {
     if (!request.user) {
       throw new UnauthorizedException();
     }
-    const save = await this.savesService.updateProgress(request.user.sub, body);
-    return { save };
+    return this.savesService.updateProgress();
   }
 
   @Patch('me/profile')

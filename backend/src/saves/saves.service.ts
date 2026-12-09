@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -92,54 +93,10 @@ export class SavesService {
   }
 
   // ATUALIZAR PROGRESSO
-  async updateProgress(userId: string, body: unknown) {
-    await this.usersService.findUserById(userId);
-
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new BadRequestException('Invalid progress data.');
-    }
-    const data = body as Record<string, unknown>;
-    const allowedFields = ['level', 'xp', 'credits', 'shopXp', 'worldLevel'];
-    for (const key of Object.keys(data)) {
-      if (!allowedFields.includes(key)) {
-        throw new BadRequestException(`Field ${key} is not allowed.`);
-      }
-    }
-
-    const level = this.validateInteger(data['level'], 'level', 0, 2147483646);
-    const xp = this.validateInteger(data['xp'], 'xp');
-    const credits = this.validateInteger(data['credits'], 'credits');
-    const shopXp = this.validateInteger(data['shopXp'], 'shopXp');
-    const worldLevel = this.validateInteger(
-      data['worldLevel'],
-      'worldLevel',
-      1,
-    );
-
-    const requiredXp = 50 + level * 5;
-    if (xp >= requiredXp) {
-      throw new BadRequestException('XP exceeds the current level limit.');
-    }
-
-    const save = await this.saveModel
-      .findOneAndUpdate(
-        { user_id: new Types.ObjectId(userId), slot: 'main' },
-        {
-          $set: {
-            current_levels: level + 1,
-            xp,
-            credits,
-            shop_xp: shopXp,
-            world_level: worldLevel,
-          },
-        },
-        { new: true, runValidators: true },
-      )
-      .exec();
-    if (!save) {
-      throw new NotFoundException('Save not found.');
-    }
-    return save;
+  // Valores de economia e progressao devem vir de operacoes validadas no servidor.
+  // O endpoint legado permanece bloqueado ate a integracao das recompensas.
+  updateProgress(): never {
+    throw new ForbiddenException('Progress is managed by the server.');
   }
 
   // ATUALIZAR PERFIL (sem modificar progresso ou identidade de login)
@@ -270,23 +227,6 @@ export class SavesService {
       throw new NotFoundException('Save not found.');
     }
     return save;
-  }
-
-  private validateInteger(
-    value: unknown,
-    field: string,
-    minimum = 0,
-    maximum = 2147483647,
-  ): number {
-    if (
-      typeof value !== 'number' ||
-      !Number.isSafeInteger(value) ||
-      value < minimum ||
-      value > maximum
-    ) {
-      throw new BadRequestException(`Invalid value for ${field}.`);
-    }
-    return value;
   }
 
   private validateText(value: unknown, field: string, maximum: number): string {

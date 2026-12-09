@@ -3,6 +3,19 @@ import { AccountSessionService } from './account-session.service';
 import { PlayerService } from './player.service';
 import { CHARACTERS } from '../features/game/player-info/character-catalog';
 
+// Server-side purchase receipt; legacy records may lack merchant/request_id.
+export interface PurchaseReceipt {
+  _id: string;
+  item_id: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  currency: 'credits' | 'xp';
+  purchased_at: string;
+  request_id?: string;
+  merchant?: string;
+}
+
 export interface NasaObservationResponse {
   observation: {
     title: string;
@@ -112,6 +125,10 @@ export class BackendReadService implements ObservatoryAccess {
     return this.get('/saves/me', signal);
   }
 
+  getPurchaseHistory(signal?: AbortSignal): Promise<{ purchases: PurchaseReceipt[] }> {
+    return this.get('/purchases/me', signal);
+  }
+
   // Consulta o save autenticado; a marca antiga no navegador não autoriza entrar no mapa.
   async verifyConfirmedStart(): Promise<boolean> {
     const token = this.session.getAccessToken();
@@ -205,7 +222,7 @@ export class BackendReadService implements ObservatoryAccess {
   }
 
   private async get<T>(
-    path: '/users/me' | '/saves/me' | '/nasa/observation',
+    path: '/users/me' | '/saves/me' | '/nasa/observation' | '/purchases/me',
     signal?: AbortSignal,
   ): Promise<T> {
     const token = this.session.getAccessToken();

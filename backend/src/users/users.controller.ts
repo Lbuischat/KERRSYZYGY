@@ -35,9 +35,23 @@ export class UsersController {
 
   // FIND USER
 
+  @UseGuards(JwtAuthGuard)
   @Get()
-  findUser(@Query('email') email: string) {
-    return this.usersService.findUserByEmail(email);
+  async findUser(
+    @Query('email') email: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    if (!request.user) {
+      throw new UnauthorizedException();
+    }
+
+    // A consulta legada só pode retornar a própria conta autenticada.
+    if (typeof email !== 'string' || !email.trim()) {
+      return null;
+    }
+
+    const user = await this.usersService.findUserById(request.user.sub);
+    return user.email === email.trim() ? user : null;
   }
 
   // AUTHENTICATED USER
