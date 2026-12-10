@@ -14,6 +14,10 @@ import { SavesService } from './saves.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 
+import { DtoPipe } from '../auth/auth-input.dto';
+import { parseProfile, parseCharacter } from './save-input.dto';
+import type { ProfileDto, CharacterDto } from './save-input.dto';
+
 @Controller('saves')
 @UseGuards(JwtAuthGuard)
 export class SavesController {
@@ -49,7 +53,7 @@ export class SavesController {
   @Patch('me/profile')
   async updateProfile(
     @Req() request: AuthenticatedRequest,
-    @Body() body: unknown,
+    @Body(new DtoPipe(parseProfile)) body: ProfileDto,
   ) {
     if (!request.user) {
       throw new UnauthorizedException();
@@ -59,9 +63,15 @@ export class SavesController {
   }
 
   @Patch('me/character')
-  async selectCharacter(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+  async selectCharacter(
+    @Req() request: AuthenticatedRequest,
+    @Body(new DtoPipe(parseCharacter)) body: CharacterDto,
+  ) {
     if (!request.user) throw new UnauthorizedException();
-    const save = await this.savesService.selectCharacter(request.user.sub, body);
+    const save = await this.savesService.selectCharacter(
+      request.user.sub,
+      body,
+    );
     return { save };
   }
 

@@ -25,7 +25,7 @@ export class Purchase {
   @Prop({
     type: Number,
     required: true,
-    min: 1,
+    min: 0,
     validate: Number.isSafeInteger,
   })
   unit_price!: number;
@@ -33,10 +33,13 @@ export class Purchase {
   @Prop({
     type: Number,
     required: true,
-    min: 1,
+    min: 0,
     validate: Number.isSafeInteger,
   })
   total_price!: number;
+
+  @Prop({ type: String, enum: ['buy', 'craft', 'consume'], default: 'buy' })
+  action?: 'buy' | 'craft' | 'consume';
 
   @Prop({ type: String, required: true, enum: ['credits', 'xp'] })
   currency!: 'credits' | 'xp';
@@ -62,3 +65,23 @@ PurchaseSchema.index(
   },
 );
 PurchaseSchema.index({ save_id: 1, purchased_at: -1 });
+
+// A craft spends materials, not currency. Preserve positive prices for purchases.
+PurchaseSchema.pre('validate', function () {
+  const valid =
+    this.action === 'craft'
+      ? this.merchant === 'forge' &&
+        this.currency === 'credits' &&
+        this.quantity === 1 &&
+        this.unit_price === 0 &&
+        this.total_price === 0
+      : this.action === 'consume'
+        ? this.merchant === 'inventory' &&
+          this.currency === 'credits' &&
+          this.quantity === 1 &&
+          this.unit_price === 0 &&
+          this.total_price === 0
+        : this.unit_price > 0 &&
+          this.total_price === this.unit_price * this.quantity;
+  if (!valid) this.invalidate('total_price', 'Invalid economy receipt.');
+});

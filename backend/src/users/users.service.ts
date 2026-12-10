@@ -154,7 +154,7 @@ export class UsersService {
 
     const user = await this.userModel.findOne({
       email: email.trim(),
-    });
+    }).select('+password');
 
     if (!user || !user.password) {
       throw new UnauthorizedException('Invalid email or password.');

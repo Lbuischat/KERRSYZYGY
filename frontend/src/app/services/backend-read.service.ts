@@ -16,6 +16,105 @@ export interface PurchaseReceipt {
   merchant?: string;
 }
 
+// Intent is bound to the account that initiated the purchase. Keep the same
+// requestId after an uncertain outcome; never send accountId to the server.
+export interface ShopPurchaseIntent {
+  readonly accountId: string;
+  readonly itemCode: string;
+  readonly quantity: number;
+  readonly requestId: string;
+}
+
+export interface BackendInventoryRow {
+  _id: string;
+  quantity: number;
+  item_id: {
+    _id: string;
+    code: string;
+    name: string;
+    description: string;
+    inventory_category?: string;
+    icon?: string;
+    rarity?: string;
+    usable?: boolean;
+    max_stack?: number;
+    buff?: unknown;
+    effect?: unknown;
+  } | null;
+}
+
+export type BackendEquipment = Record<'melee' | 'ranged' | 'armor' | 'accessory', string | null>;
+
+// Staged server snapshot, not an instruction to overwrite local progress.
+export interface EconomySnapshot {
+  accountId: string;
+  saveId: string;
+  wallet: { credits: number; shopXp: number };
+  inventory: { itemCode: string; quantity: number }[];
+  hotbar: (string | null)[];
+  equipment: BackendEquipment;
+}
+
+export function validateEconomySnapshot(value: unknown, accountId: string): EconomySnapshot {
+  const raw = value as Partial<EconomySnapshot> | null;
+  const code = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,99}$/.test(v);
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+  if (!raw || typeof raw !== 'object' || raw.accountId !== accountId ||
+      typeof raw.saveId !== 'string' || !/^[a-fA-F0-9]{24}$/.test(raw.saveId) ||
+      !raw.wallet || !count(raw.wallet.credits) || !count(raw.wallet.shopXp) ||
+      !Array.isArray(raw.inventory) || !raw.inventory.every(row =>
+        row && code(row.itemCode) && count(row.quantity) && row.quantity > 0) ||
+      new Set(raw.inventory.map(row => row.itemCode)).size !== raw.inventory.length ||
+      !Array.isArray(raw.hotbar) || raw.hotbar.length !== 3 ||
+      !raw.hotbar.every(slot => slot === null || code(slot)) ||
+      new Set(raw.hotbar.filter(slot => slot !== null)).size !== raw.hotbar.filter(slot => slot !== null).length ||
+      !raw.equipment || !(['melee', 'ranged', 'armor', 'accessory'] as const).every(slot => {
+        const item = raw.equipment?.[slot];
+        return item === null || (code(item) && raw.inventory?.some(row => row.itemCode === item));
+      })) {
+    throw new Error('Invalid economy snapshot. Local progress was not changed.');
+  }
+  return raw as EconomySnapshot;
+}
+
+// Preview differences only: local progress is neither uploaded nor overwritten.
+export interface EconomyComparison {
+  wallet: { credits: { local: number; server: number }; shopXp: { local: number; server: number } };
+  items: { itemCode: string; local: number; server: number }[];
+}
+export function compareEconomySnapshot(snapshot: EconomySnapshot, local: {
+  credits: number; shopXp: number; inventory: readonly { id: string; quantity: number }[];
+}): EconomyComparison {
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (!count(local.credits) || !count(local.shopXp)) throw new Error('Invalid local wallet');
+  const rows = new Map<string, number>();
+  for (const item of local.inventory) {
+    if (!item.id || !count(item.quantity) || rows.has(item.id)) throw new Error('Invalid local inventory');
+    rows.set(item.id, item.quantity);
+  }
+  const remote = new Map(snapshot.inventory.map(item => [item.itemCode, item.quantity]));
+  const codes = [...new Set([...rows.keys(), ...remote.keys()])].sort();
+  return {
+    wallet: { credits: { local: local.credits, server: snapshot.wallet.credits },
+      shopXp: { local: local.shopXp, server: snapshot.wallet.shopXp } },
+    items: codes.map(itemCode => ({ itemCode, local: rows.get(itemCode) ?? 0, server: remote.get(itemCode) ?? 0 }))
+      .filter(item => item.local !== item.server),
+  };
+}
+
+export interface MerchantOfferPreview {
+  merchant: 'shop' | 'forge' | 'guild' | 'farm'; itemCode: string; price: number;
+  currency: 'credits' | 'xp'; minLevel: number; unique: boolean; requiresForgeUnlock: boolean;
+  recipe?: { itemCode: string; quantity: number }[];
+}
+
+export class ShopPurchaseError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+    this.name = 'ShopPurchaseError';
+  }
+}
+
 export interface NasaObservationResponse {
   observation: {
     title: string;
@@ -125,8 +224,101 @@ export class BackendReadService implements ObservatoryAccess {
     return this.get('/saves/me', signal);
   }
 
+  // Configured offers only, not live availability or a purchase authorization.
+  getMerchantCatalog(signal?: AbortSignal): Promise<{ offers: MerchantOfferPreview[] }> {
+    return this.get('/purchases/catalog', signal);
+  }
+
   getPurchaseHistory(signal?: AbortSignal): Promise<{ purchases: PurchaseReceipt[] }> {
     return this.get('/purchases/me', signal);
+  }
+
+  // Fetch a consistent server snapshot without changing the local wallet/inventory.
+  async getEconomySnapshot(signal?: AbortSignal): Promise<EconomySnapshot> {
+    const account = this.session.accountId();
+    const token = this.session.getAccessToken();
+    if (!account?.startsWith('mongo-') || !token) throw new Error('Authentication required');
+    const raw = await this.get<unknown>('/purchases/me/economy', signal);
+    if (signal?.aborted || this.session.accountId() !== account || this.session.getAccessToken() !== token) {
+      throw new Error('Session changed during economy synchronization');
+    }
+    return validateEconomySnapshot(raw, account.slice(6));
+  }
+
+  getCurrentInventory(signal?: AbortSignal): Promise<{ inventory: BackendInventoryRow[] }> {
+    return this.get('/inventory/me', signal);
+  }
+
+  getCurrentHotbar(signal?: AbortSignal): Promise<{ slots: (string | null)[] }> {
+    return this.get('/inventory/me/hotbar', signal);
+  }
+
+  getCurrentEquipment(signal?: AbortSignal): Promise<{ equipment: BackendEquipment }> {
+    return this.get('/inventory/me/equipment', signal);
+  }
+
+  // Preparation does not change credits or inventory. The caller must retain
+  // the intent until the server result is reconciled with authoritative reads.
+  prepareShopPurchase(itemCode: string, quantity = 1): ShopPurchaseIntent {
+    const accountId = this.session.accountId();
+    if (!accountId || !this.session.getAccessToken()) {
+      throw new ShopPurchaseError('Authentication required');
+    }
+    if (!/^[a-z0-9-]{1,100}$/.test(itemCode) ||
+        !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) {
+      throw new ShopPurchaseError('Invalid shop product or quantity');
+    }
+    return Object.freeze({ accountId, itemCode, quantity, requestId: crypto.randomUUID() });
+  }
+
+  // Transport only: never debit or deliver an item locally. A timeout does
+  // not prove that the transaction failed. Retry the SAME intent, if needed.
+  async submitShopPurchase(intent: ShopPurchaseIntent, signal?: AbortSignal): Promise<PurchaseReceipt> {
+    const token = this.session.getAccessToken();
+    if (!token || this.session.accountId() !== intent.accountId) {
+      throw new ShopPurchaseError('Purchase belongs to another session or account');
+    }
+    if (!/^[a-z0-9-]{1,100}$/.test(intent.itemCode) ||
+        !Number.isSafeInteger(intent.quantity) || intent.quantity < 1 || intent.quantity > 2147483647 ||
+        !/^[a-zA-Z0-9_-]{16,80}$/.test(intent.requestId)) {
+      throw new ShopPurchaseError('Invalid purchase intent');
+    }
+    const body = JSON.stringify({ itemCode: intent.itemCode, quantity: intent.quantity, requestId: intent.requestId });
+    const timeout = AbortSignal.timeout(35000);
+    if (signal?.aborted) throw new ShopPurchaseError('Purchase cancelled before submission');
+    const stillCurrent = () => this.session.getAccessToken() === token &&
+      this.session.accountId() === intent.accountId;
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/purchases/shop`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body, cache: 'no-store', credentials: 'omit', redirect: 'error',
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+    } catch {
+      throw new ShopPurchaseError('Purchase result unknown. Keep the same request ID.');
+    }
+    if (!stillCurrent()) throw new ShopPurchaseError('Session changed during purchase');
+    if (!response.ok) throw new ShopPurchaseError(`Purchase returned HTTP ${response.status}`, response.status);
+    let result: { purchase?: PurchaseReceipt } | null;
+    try {
+      result = await response.json();
+    } catch {
+      throw new ShopPurchaseError('Purchase receipt unavailable. Keep the same request ID.');
+    }
+    if (!stillCurrent()) throw new ShopPurchaseError('Session changed during purchase');
+    const receipt = result?.purchase;
+    if (!receipt || receipt.request_id !== intent.requestId || receipt.merchant !== 'shop' ||
+        receipt.quantity !== intent.quantity || !/^[a-fA-F0-9]{24}$/.test(receipt._id) ||
+        !/^[a-fA-F0-9]{24}$/.test(receipt.item_id) ||
+        (receipt.currency !== 'credits' && receipt.currency !== 'xp') ||
+        !Number.isSafeInteger(receipt.unit_price) || receipt.unit_price < 1 ||
+        !Number.isSafeInteger(receipt.total_price) || receipt.total_price !== receipt.unit_price * receipt.quantity ||
+        typeof receipt.purchased_at !== 'string' || !Number.isFinite(Date.parse(receipt.purchased_at))) {
+      throw new ShopPurchaseError('Invalid purchase receipt. Keep the same request ID.');
+    }
+    return receipt;
   }
 
   // Consulta o save autenticado; a marca antiga no navegador não autoriza entrar no mapa.
@@ -222,7 +414,8 @@ export class BackendReadService implements ObservatoryAccess {
   }
 
   private async get<T>(
-    path: '/users/me' | '/saves/me' | '/nasa/observation' | '/purchases/me',
+    path: '/users/me' | '/saves/me' | '/nasa/observation' | '/purchases/me' |
+      '/inventory/me' | '/inventory/me/hotbar' | '/inventory/me/equipment' | '/purchases/me/economy' | '/purchases/catalog',
     signal?: AbortSignal,
   ): Promise<T> {
     const token = this.session.getAccessToken();

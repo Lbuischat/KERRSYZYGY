@@ -14,10 +14,20 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { InventoryService } from './inventory.service';
 
+import { DtoPipe } from '../auth/auth-input.dto';
+import { parseHotbar, parseEquipment } from './inventory-input.dto';
+import type { HotbarDto, EquipmentDto } from './inventory-input.dto';
+
 @Controller('inventory')
 @UseGuards(JwtAuthGuard)
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
+
+  @Get('catalog')
+  async getCatalog(@Req() request: AuthenticatedRequest) {
+    if (!request.user) throw new UnauthorizedException();
+    return { items: await this.inventoryService.getCatalog() };
+  }
 
   @Get('me')
   async getInventory(@Req() request: AuthenticatedRequest) {
@@ -54,7 +64,7 @@ export class InventoryController {
   @Patch('me/hotbar')
   async updateHotbar(
     @Req() request: AuthenticatedRequest,
-    @Body() body: unknown,
+    @Body(new DtoPipe(parseHotbar)) body: HotbarDto,
   ) {
     if (!request.user) {
       throw new UnauthorizedException();
@@ -80,7 +90,7 @@ export class InventoryController {
   @Patch('me/equipment')
   async updateEquipment(
     @Req() request: AuthenticatedRequest,
-    @Body() body: unknown,
+    @Body(new DtoPipe(parseEquipment)) body: EquipmentDto,
   ) {
     if (!request.user) {
       throw new UnauthorizedException();

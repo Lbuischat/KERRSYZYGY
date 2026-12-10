@@ -142,3 +142,50 @@ describe('Required unique indexes', () => {
     await expect(f.service.ensureReady()).resolves.toBeUndefined();
   });
 });
+
+describe('Village merchant HTTP activation', () => {
+  const purchase = { total_price: 25 };
+  const service = {
+    ensureReady: jest.fn(async () => undefined),
+    buyFromMerchant: jest.fn(async () => purchase),
+  };
+  const controller = new PurchasesController(
+    service as unknown as PurchasesService,
+  );
+  const req = { headers: {}, user: { sub: userId } };
+  const farm = { ...input, itemCode: 'farm-egg' };
+  const guild = { ...input, itemCode: 'guild-astral-cake' };
+  beforeEach(() => jest.clearAllMocks());
+  it('maps the two explicit POST routes', () => {
+    for (const [handler, path] of [
+      [controller.purchaseFromGuild, 'guild'],
+      [controller.purchaseFromFarm, 'farm'],
+    ] as const) {
+      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(path);
+      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+        RequestMethod.POST,
+      );
+    }
+  });
+  it('uses authenticated identity and merchant from the route', async () => {
+    await expect(controller.purchaseFromFarm(req, farm)).resolves.toEqual({
+      purchase,
+    });
+    expect(service.buyFromMerchant).toHaveBeenCalledWith(userId, 'farm', farm);
+    await expect(controller.purchaseFromGuild(req, guild)).resolves.toEqual({
+      purchase,
+    });
+    expect(service.buyFromMerchant).toHaveBeenCalledWith(
+      userId,
+      'guild',
+      guild,
+    );
+  });
+  it('rejects missing identity and wrong merchant products', async () => {
+    await expect(
+      controller.purchaseFromFarm({ headers: {} }, farm),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.purchaseFromFarm(req, guild)).rejects.toThrow();
+    expect(service.buyFromMerchant).not.toHaveBeenCalled();
+  });
+});

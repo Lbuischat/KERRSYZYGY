@@ -11,7 +11,9 @@ import { EQUIPMENT_SLOTS, emptyEquipment } from '../saves/save.schema';
 import type { EquipmentSlots } from '../saves/save.schema';
 import { Item, ItemDocument } from '../items/item.schema';
 import { ITEM_CATALOG, STARTER_ITEMS } from '../items/item-catalog';
+import { VILLAGE_ITEM_CATALOG } from '../items/village-item-catalog';
 import { Inventory, InventoryDocument } from './inventory.schema';
+import { parseHotbar, parseEquipment } from './inventory-input.dto';
 
 @Injectable()
 export class InventoryService implements OnModuleInit {
@@ -28,7 +30,7 @@ export class InventoryService implements OnModuleInit {
     await this.inventoryModel.init();
 
     // Update the known definitions without replacing MongoDB ObjectIds.
-    for (const item of ITEM_CATALOG) {
+    for (const item of [...ITEM_CATALOG, ...VILLAGE_ITEM_CATALOG]) {
       await this.itemModel
         .updateOne(
           { code: item.code },
@@ -45,6 +47,22 @@ export class InventoryService implements OnModuleInit {
       throw new NotFoundException('Save not found.');
     }
     return save;
+  }
+
+  // Canonical catalog for rendering inventory, including non-sale resources.
+  // This endpoint is read-only; owning a definition never implies owning an item.
+  async getCatalog() {
+    const codes = [...ITEM_CATALOG, ...VILLAGE_ITEM_CATALOG].map(
+      (item) => item.code,
+    );
+    return this.itemModel
+      .find({ code: { $in: codes } })
+      .select(
+        'code name description category type price currency subcategory inventory_category icon rarity usable max_stack gear buff effect',
+      )
+      .sort({ code: 1 })
+      .lean()
+      .exec();
   }
 
   async getCurrentInventory(userId: string) {
@@ -100,37 +118,8 @@ export class InventoryService implements OnModuleInit {
 
   async updateHotbar(userId: string, body: unknown) {
     const save = await this.requireSave(userId);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new BadRequestException('Invalid hotbar data.');
-    }
-    const data = body as Record<string, unknown>;
-    if (Object.keys(data).length !== 1 || !Array.isArray(data['slots'])) {
-      throw new BadRequestException('Only slots is allowed.');
-    }
-    const requested: unknown[] = data['slots'];
-    if (requested.length !== 3) {
-      throw new BadRequestException('Exactly three slots are required.');
-    }
-
-    const slots: (string | null)[] = [];
-    const seen = new Set<string>();
-    for (const entry of requested) {
-      if (entry === null) {
-        slots.push(null);
-        continue;
-      }
-      if (
-        typeof entry !== 'string' ||
-        !/^[a-z0-9][a-z0-9-]{0,79}$/.test(entry)
-      ) {
-        throw new BadRequestException('Invalid item code.');
-      }
-      if (seen.has(entry)) {
-        throw new BadRequestException('An item cannot occupy two slots.');
-      }
-      seen.add(entry);
-      slots.push(entry);
-    }
+    const { slots } = parseHotbar(body);
+    const seen = slots.filter((code): code is string => code !== null);
 
     // The caller cannot supply another save or create inventory items.
     for (const code of seen) {
@@ -213,42 +202,10 @@ export class InventoryService implements OnModuleInit {
     body: unknown,
   ): Promise<EquipmentSlots> {
     const save = await this.requireSave(userId);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new BadRequestException('Invalid equipment data.');
-    }
-    const data = body as Record<string, unknown>;
-    if (
-      Object.keys(data).length !== 1 ||
-      !data['equipment'] ||
-      typeof data['equipment'] !== 'object' ||
-      Array.isArray(data['equipment'])
-    ) {
-      throw new BadRequestException('Only equipment is allowed.');
-    }
-    const requested = data['equipment'] as Record<string, unknown>;
-    if (
-      Object.keys(requested).length !== EQUIPMENT_SLOTS.length ||
-      !EQUIPMENT_SLOTS.every((slot) =>
-        Object.prototype.hasOwnProperty.call(requested, slot),
-      )
-    ) {
-      throw new BadRequestException(
-        'Exactly four equipment slots are required.',
-      );
-    }
-
-    const equipment = emptyEquipment();
-    const seen = new Set<string>();
+    const { equipment } = parseEquipment(body);
     for (const slot of EQUIPMENT_SLOTS) {
-      const code = requested[slot];
+      const code = equipment[slot];
       if (code === null) continue;
-      if (typeof code !== 'string' || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(code)) {
-        throw new BadRequestException('Invalid item code.');
-      }
-      if (seen.has(code)) {
-        throw new BadRequestException('An item cannot occupy two slots.');
-      }
-      seen.add(code);
       const item = await this.itemModel.findOne({ code }).exec();
       if (!item || item.gear?.['slot'] !== slot) {
         throw new BadRequestException(
@@ -265,7 +222,6 @@ export class InventoryService implements OnModuleInit {
           `Item is not in your inventory: ${code}.`,
         );
       }
-      equipment[slot] = code;
     }
     const updated: unknown = await save
       .updateOne({ $set: { equipment } }, { runValidators: true })

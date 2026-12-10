@@ -1,15 +1,17 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types, Schema as MongooseSchema } from 'mongoose';
-import { User } from '../users/user.schema';
-import { PlayerProfile, PlayerProfileSchema } from './player-profile.schema';
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { HydratedDocument, Types, Schema as MongooseSchema } from "mongoose";
+import { User } from "../users/user.schema";
+import { PlayerProfile, PlayerProfileSchema } from "./player-profile.schema";
+import { emptyUpgrades, UPGRADE_LIMITS } from "../purchases/progression";
+import type { PermanentUpgrades } from "../purchases/progression";
 
 export type SaveDocument = HydratedDocument<Save>;
 
 export const EQUIPMENT_SLOTS = [
-  'melee',
-  'ranged',
-  'armor',
-  'accessory',
+  "melee",
+  "ranged",
+  "armor",
+  "accessory",
 ] as const;
 export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 export type EquipmentSlots = Record<EquipmentSlot, string | null>;
@@ -29,10 +31,10 @@ const EquipmentSchema = new MongooseSchema<EquipmentSlots>(
 );
 
 @Schema({
-  collection: 'saves',
+  collection: "saves",
   timestamps: {
-    createdAt: 'created_at',
-    updatedAt: 'updated_at',
+    createdAt: "created_at",
+    updatedAt: "updated_at",
   },
 })
 export class Save {
@@ -43,10 +45,10 @@ export class Save {
   })
   user_id!: Types.ObjectId;
 
-  @Prop({ type: String, enum: ['main'] })
+  @Prop({ type: String, enum: ["main"] })
   slot?: string;
 
-  @Prop({ type: String, default: 'world' })
+  @Prop({ type: String, default: "world" })
   current_location!: string;
 
   @Prop({ type: Number, required: true, default: 1, min: 1 })
@@ -93,16 +95,50 @@ export class Save {
       validator: (slots: (string | null)[]) =>
         Array.isArray(slots) &&
         slots.length === 3 &&
-        slots.every((slot) => slot === null || typeof slot === 'string') &&
+        slots.every((slot) => slot === null || typeof slot === "string") &&
         new Set(slots.filter((slot) => slot !== null)).size ===
           slots.filter((slot) => slot !== null).length,
-      message: 'Invalid hotbar slots.',
+      message: "Invalid hotbar slots.",
     },
   })
   hotbar?: (string | null)[];
 
   @Prop({ type: EquipmentSchema, default: emptyEquipment })
   equipment?: EquipmentSlots;
+
+  // Server-owned milestone; only a validated quest completion may unlock Brann.
+  @Prop({ type: Boolean, default: false })
+  forge_trade_unlocked?: boolean;
+
+  // Permanent bonuses are written only by a validated item-use transaction.
+  @Prop({
+    type: new MongooseSchema<PermanentUpgrades>(
+      Object.fromEntries(
+        Object.entries(UPGRADE_LIMITS).map(([key, max]) => [
+          key,
+          { type: Number, default: 0, min: 0, max },
+        ]),
+      ),
+      { _id: false },
+    ),
+    default: emptyUpgrades,
+  })
+  permanent_upgrades?: PermanentUpgrades;
+
+  // Current paid Sirius discovery (virtual credits only).
+  @Prop({ type: String, maxlength: 24 })
+  astronomical_observation_id?: string;
+
+  @Prop({ type: Number, min: 0 })
+  astronomical_observation_expires_at?: number;
+
+  // Visual map discovery only; not proof of position or quest completion.
+  @Prop({ type: [String], enum: ["village", "farm"], default: () => [] })
+  visual_discoveries?: string[];
+
+  // Server-managed farm respawn times, never writable by a client.
+  @Prop({ type: Map, of: Number, default: () => new Map() })
+  farm_cooldowns?: Map<string, number>;
 
   created_at!: Date;
 
@@ -116,7 +152,7 @@ SaveSchema.index(
   {
     unique: true,
     partialFilterExpression: {
-      slot: 'main',
+      slot: "main",
     },
   },
 );

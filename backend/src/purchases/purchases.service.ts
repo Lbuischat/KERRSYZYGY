@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -9,19 +10,19 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { Inventory, InventoryDocument } from '../inventory/inventory.schema';
-import { ITEM_CATALOG } from '../items/item-catalog';
+import { merchantOffer } from './merchant-catalog';
 import { Item, ItemDocument } from '../items/item.schema';
 import { Save, SaveDocument } from '../saves/save.schema';
 import { Purchase, PurchaseDocument } from './purchase.schema';
+import {
+  parseProgressItem,
+  progressFromItem,
+  checkedUpgrades,
+} from './progression';
 
 const MAX_BALANCE = 2147483647;
 // Only products already offered by the existing shop. Forge/loot/starter items
 // are not purchasable merely because they exist in the item collection.
-const SHOP_CODES = new Set(
-  ITEM_CATALOG.filter((item) => 'price' in item && 'currency' in item).map(
-    (item) => item.code,
-  ),
-);
 
 export interface ShopPurchaseInput {
   itemCode: string;
@@ -29,7 +30,22 @@ export interface ShopPurchaseInput {
   requestId: string;
 }
 
-export function parseShopPurchase(body: unknown): ShopPurchaseInput {
+export type DirectMerchant = 'shop' | 'guild' | 'farm' | 'forge';
+type EconomyAction = 'buy' | 'craft';
+
+export function parseMerchantPurchase(
+  merchant: DirectMerchant,
+  body: unknown,
+): ShopPurchaseInput {
+  // Forge purchases and crafting require server-side quest progress.
+  if (
+    merchant !== 'shop' &&
+    merchant !== 'guild' &&
+    merchant !== 'farm' &&
+    merchant !== 'forge'
+  ) {
+    throw new BadRequestException('Invalid merchant.');
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('Invalid purchase data.');
   }
@@ -37,7 +53,7 @@ export function parseShopPurchase(body: unknown): ShopPurchaseInput {
   if (
     Object.keys(data).length !== 3 ||
     typeof data.itemCode !== 'string' ||
-    !SHOP_CODES.has(data.itemCode) ||
+    !merchantOffer(merchant, data.itemCode) ||
     typeof data.quantity !== 'number' ||
     !Number.isSafeInteger(data.quantity) ||
     data.quantity < 1 ||
@@ -46,7 +62,7 @@ export function parseShopPurchase(body: unknown): ShopPurchaseInput {
     !/^[a-zA-Z0-9_-]{16,80}$/.test(data.requestId)
   ) {
     throw new BadRequestException(
-      'Invalid shop product, quantity or request ID.',
+      'Invalid merchant product, quantity or request ID.',
     );
   }
   return {
@@ -54,6 +70,23 @@ export function parseShopPurchase(body: unknown): ShopPurchaseInput {
     quantity: data.quantity,
     requestId: data.requestId,
   };
+}
+
+export function parseForgeOperation(
+  body: unknown,
+  action: EconomyAction,
+): ShopPurchaseInput {
+  const input = parseMerchantPurchase('forge', body);
+  const offer = merchantOffer('forge', input.itemCode)!;
+  // Brann's original UI trades one item at a time. Recipes never come from clients.
+  if (input.quantity !== 1 || (action === 'craft' && !offer.recipe?.length)) {
+    throw new BadRequestException('Invalid forge quantity or recipe.');
+  }
+  return input;
+}
+
+export function parseShopPurchase(body: unknown): ShopPurchaseInput {
+  return parseMerchantPurchase('shop', body);
 }
 
 export function getPurchaseCost(
@@ -158,6 +191,85 @@ export class PurchasesService {
     }
   }
 
+  // Read the wallet and inventory from one committed database snapshot.
+  // Never import localStorage balances or grant items through this endpoint.
+  async getEconomySnapshot(userId: string) {
+    if (!/^[a-fA-F0-9]{24}$/.test(userId)) {
+      throw new BadRequestException('Invalid user ID.');
+    }
+    const session = await this.connection.startSession();
+    try {
+      return await session.withTransaction(
+        async () => {
+          const save = await this.saves
+            .findOne({ user_id: new Types.ObjectId(userId), slot: 'main' })
+            .session(session)
+            .lean()
+            .exec();
+          if (!save) throw new NotFoundException('Save not found.');
+
+          const rows = await this.inventory
+            .find({ save_id: save._id, quantity: { $gt: 0 } })
+            .session(session)
+            .lean()
+            .exec();
+          const catalog = await this.items
+            .find({ _id: { $in: rows.map((row) => row.item_id) } })
+            .session(session)
+            .lean()
+            .exec();
+          const byId = new Map(catalog.map((item) => [String(item._id), item]));
+          const inventory = rows.map((row) => {
+            const item = byId.get(String(row.item_id));
+            if (!item || !item.code || !Number.isSafeInteger(row.quantity)) {
+              throw new ServiceUnavailableException('Invalid inventory data.');
+            }
+            return { itemCode: item.code, quantity: row.quantity };
+          });
+          if (
+            new Set(inventory.map((row) => row.itemCode)).size !==
+            inventory.length
+          ) {
+            throw new ServiceUnavailableException('Duplicate inventory data.');
+          }
+          const equipped = (
+            slot: 'melee' | 'ranged' | 'armor' | 'accessory',
+          ) => {
+            const code = save.equipment?.[slot];
+            return typeof code === 'string' &&
+              inventory.some((row) => row.itemCode === code) &&
+              catalog.some(
+                (item) => item.code === code && item.gear?.['slot'] === slot,
+              )
+              ? code
+              : null;
+          };
+          return {
+            accountId: String(save.user_id),
+            saveId: String(save._id),
+            wallet: { credits: save.credits, shopXp: save.shop_xp },
+            progression: {
+              xp: save.xp,
+              level: save.current_levels - 1,
+              upgrades: checkedUpgrades(save.permanent_upgrades),
+            },
+            inventory,
+            hotbar: save.hotbar ?? [null, null, null],
+            equipment: {
+              melee: equipped('melee'),
+              ranged: equipped('ranged'),
+              armor: equipped('armor'),
+              accessory: equipped('accessory'),
+            },
+          };
+        },
+        { readConcern: { level: 'snapshot' }, readPreference: 'primary' },
+      );
+    } finally {
+      await session.endSession();
+    }
+  }
+
   // Read-only history: derive ownership from the JWT and cap the response.
   async getHistory(userId: string) {
     if (!/^[a-fA-F0-9]{24}$/.test(userId)) {
@@ -172,7 +284,7 @@ export class PurchasesService {
     return this.purchases
       .find({ save_id: save._id })
       .select(
-        '_id item_id quantity unit_price total_price currency purchased_at request_id merchant',
+        '_id item_id quantity unit_price total_price currency purchased_at request_id merchant action',
       )
       .sort({ purchased_at: -1, _id: -1 })
       .limit(100)
@@ -182,7 +294,125 @@ export class PurchasesService {
 
   // userId must come from the authenticated JWT, never from a request body.
   async buyFromShop(userId: string, body: unknown) {
-    const input = parseShopPurchase(body);
+    return this.buyFromMerchant(userId, 'shop', body);
+  }
+
+  async buyFromMerchant(
+    userId: string,
+    merchant: DirectMerchant,
+    body: unknown,
+  ) {
+    return this.executeTrade(userId, merchant, body, 'buy');
+  }
+
+  async craftAtForge(userId: string, body: unknown) {
+    return this.executeTrade(userId, 'forge', body, 'craft');
+  }
+
+  // An economy receipt records consumption as a distinct action, not a paid purchase.
+  // Keep empty inventory rows, otherwise starter initialization could refill them.
+  async consumeProgressItem(userId: string, body: unknown) {
+    const input = parseProgressItem(body);
+    if (!/^[a-fA-F0-9]{24}$/.test(userId))
+      throw new BadRequestException('Invalid user ID.');
+    await this.ensureReady();
+    const session = await this.connection.startSession();
+    try {
+      const receipt = await session.withTransaction(async () => {
+        const save = await this.saves
+          .findOne({ user_id: new Types.ObjectId(userId), slot: 'main' })
+          .session(session)
+          .exec();
+        if (!save) throw new NotFoundException('Save not found.');
+        const item = await this.items
+          .findOne({ code: input.itemCode })
+          .session(session)
+          .exec();
+        if (!item) throw new NotFoundException('Item not found.');
+        const key = { save_id: save._id, request_id: input.requestId };
+        const prior = await this.purchases.findOne(key).session(session).exec();
+        if (prior) {
+          if (
+            prior.action !== 'consume' ||
+            prior.merchant !== 'inventory' ||
+            prior.quantity !== 1 ||
+            String(prior.item_id) !== String(item._id)
+          )
+            throw new ConflictException(
+              'Request ID already used for another operation.',
+            );
+          return prior.toObject();
+        }
+        const changes = progressFromItem(save, item);
+        const ownership = { save_id: save._id, item_id: item._id };
+        const stock = await this.inventory
+          .findOne(ownership)
+          .session(session)
+          .exec();
+        if (
+          !stock ||
+          !Number.isSafeInteger(stock.quantity) ||
+          stock.quantity < 1 ||
+          stock.quantity > MAX_BALANCE
+        )
+          throw new ConflictException('Item not owned.');
+        const used = await this.inventory
+          .updateOne(
+            { ...ownership, quantity: { $gte: 1, $lte: MAX_BALANCE } },
+            { $inc: { quantity: -1 } },
+            { session },
+          )
+          .exec();
+        if (used.matchedCount !== 1)
+          throw new ConflictException('Item not owned.');
+        const progress = await this.saves
+          .updateOne(
+            { _id: save._id },
+            { $set: changes },
+            { session, runValidators: true },
+          )
+          .exec();
+        if (progress.matchedCount !== 1)
+          throw new ConflictException('Save changed.');
+        const [created] = await this.purchases.create(
+          [
+            {
+              ...key,
+              item_id: item._id,
+              quantity: 1,
+              unit_price: 0,
+              total_price: 0,
+              currency: 'credits',
+              merchant: 'inventory',
+              action: 'consume',
+              purchased_at: new Date(),
+            },
+          ],
+          { session },
+        );
+        return created.toObject();
+      });
+      if (!receipt)
+        throw new ServiceUnavailableException(
+          'Item use result unavailable. Retry with the same request ID.',
+        );
+      return receipt;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  private async executeTrade(
+    userId: string,
+    merchant: DirectMerchant,
+    body: unknown,
+    action: EconomyAction,
+  ) {
+    const input =
+      merchant === 'forge'
+        ? parseForgeOperation(body, action)
+        : parseMerchantPurchase(merchant, body);
+    const offer = merchantOffer(merchant, input.itemCode)!;
     if (!/^[a-fA-F0-9]{24}$/.test(userId)) {
       throw new BadRequestException('Invalid user ID.');
     }
@@ -203,7 +433,7 @@ export class PurchasesService {
           .findOne({ code: input.itemCode })
           .session(session)
           .exec();
-        if (!item) throw new NotFoundException('Shop product not found.');
+        if (!item) throw new NotFoundException('Merchant product not found.');
 
         const key = { save_id: save._id, request_id: input.requestId };
         const existing = await this.purchases
@@ -214,7 +444,8 @@ export class PurchasesService {
           if (
             String(existing.item_id) !== String(item._id) ||
             existing.quantity !== input.quantity ||
-            existing.merchant !== 'shop'
+            existing.merchant !== merchant ||
+            (existing.action ?? 'buy') !== action
           ) {
             throw new ConflictException(
               'Request ID already used for another purchase.',
@@ -223,30 +454,78 @@ export class PurchasesService {
           return existing.toObject();
         }
 
-        const cost = getPurchaseCost(item.price, item.currency, input.quantity);
-        const balance = save[cost.balanceField];
+        // Village prices must agree with the server catalog before charging.
+        // Fail closed if seeding is incomplete or the database is out of sync.
         if (
-          !Number.isSafeInteger(balance) ||
-          balance < cost.total ||
-          balance > MAX_BALANCE
+          merchant !== 'shop' &&
+          merchant !== 'forge' &&
+          (item.price !== offer.price ||
+            item.currency !== offer.currency ||
+            item.category !== merchant)
         ) {
-          throw new ConflictException('Insufficient or invalid balance.');
+          throw new ServiceUnavailableException(
+            'Merchant catalog is not synchronized.',
+          );
         }
-
-        // Debit first. Concurrent purchases of the same save conflict on this
-        // write, and the driver retries transient transaction errors.
-        const debit = await this.saves
-          .updateOne(
-            {
-              _id: save._id,
-              [cost.balanceField]: { $gte: cost.total, $lte: MAX_BALANCE },
-            },
-            { $inc: { [cost.balanceField]: -cost.total } },
-            { session },
+        // Forge prices live in the trusted merchant catalog; forge items have no
+        // shop price in ItemSchema. The unlock is never accepted from the client.
+        if (merchant === 'forge') {
+          if (save.forge_trade_unlocked !== true)
+            throw new ForbiddenException(
+              'Complete The Awakening of the Forge first.',
+            );
+          if (
+            !Number.isSafeInteger(save.current_levels) ||
+            save.current_levels - 1 < offer.minLevel
           )
-          .exec();
-        if (debit.matchedCount !== 1)
-          throw new ConflictException('Insufficient balance.');
+            throw new ForbiddenException('Player level is too low.');
+          if (
+            offer.unique
+              ? item.type !== 'equipment' || !item.gear
+              : item.type === 'equipment' || item.gear
+          )
+            throw new ServiceUnavailableException(
+              'Forge catalog is not synchronized.',
+            );
+        }
+        const cost =
+          action === 'craft'
+            ? {
+                unitPrice: 0,
+                total: 0,
+                currency: 'credits' as const,
+                balanceField: 'credits' as const,
+              }
+            : getPurchaseCost(
+                merchant === 'forge' ? offer.price : item.price,
+                merchant === 'forge' ? offer.currency : item.currency,
+                input.quantity,
+              );
+        if (action === 'buy') {
+          const balance = save[cost.balanceField];
+          if (
+            !Number.isSafeInteger(balance) ||
+            balance < cost.total ||
+            balance > MAX_BALANCE
+          ) {
+            throw new ConflictException('Insufficient or invalid balance.');
+          }
+
+          // Debit first. Concurrent purchases of the same save conflict on this
+          // write, and the driver retries transient transaction errors.
+          const debit = await this.saves
+            .updateOne(
+              {
+                _id: save._id,
+                [cost.balanceField]: { $gte: cost.total, $lte: MAX_BALANCE },
+              },
+              { $inc: { [cost.balanceField]: -cost.total } },
+              { session },
+            )
+            .exec();
+          if (debit.matchedCount !== 1)
+            throw new ConflictException('Insufficient balance.');
+        }
 
         const ownership = { save_id: save._id, item_id: item._id };
         const row = await this.inventory
@@ -262,6 +541,48 @@ export class PurchasesService {
           owned > MAX_BALANCE - input.quantity
         ) {
           throw new ConflictException('Inventory quantity limit exceeded.');
+        }
+        if (offer.unique && owned > 0)
+          throw new ConflictException('Equipment already owned.');
+        if (action === 'craft') {
+          for (const material of offer.recipe!) {
+            const ingredient = await this.items
+              .findOne({ code: material.itemCode })
+              .session(session)
+              .exec();
+            if (
+              !ingredient ||
+              ingredient.type === 'equipment' ||
+              ingredient.gear
+            )
+              throw new ServiceUnavailableException(
+                'Forge material not available.',
+              );
+            const materialKey = { save_id: save._id, item_id: ingredient._id };
+            const stock = await this.inventory
+              .findOne(materialKey)
+              .session(session)
+              .exec();
+            if (
+              !stock ||
+              !Number.isSafeInteger(stock.quantity) ||
+              stock.quantity < material.quantity ||
+              stock.quantity > MAX_BALANCE
+            )
+              throw new ConflictException('Insufficient materials.');
+            const used = await this.inventory
+              .updateOne(
+                {
+                  ...materialKey,
+                  quantity: { $gte: material.quantity, $lte: MAX_BALANCE },
+                },
+                { $inc: { quantity: -material.quantity } },
+                { session },
+              )
+              .exec();
+            if (used.matchedCount !== 1)
+              throw new ConflictException('Insufficient materials.');
+          }
         }
         await this.inventory
           .updateOne(
@@ -285,7 +606,8 @@ export class PurchasesService {
               unit_price: cost.unitPrice,
               total_price: cost.total,
               currency: cost.currency,
-              merchant: 'shop',
+              merchant,
+              action,
               purchased_at: new Date(),
             },
           ],

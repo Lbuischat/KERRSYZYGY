@@ -12,6 +12,18 @@ import { JwtService } from '@nestjs/jwt';
 import { UsersService } from './users.service';
 import { SavesService } from '../saves/saves.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Public } from '../auth/public.decorator';
+import {
+  DtoPipe,
+  parseCreateAccount,
+  parseLogin,
+  parseGoogleLogin,
+} from '../auth/auth-input.dto';
+import type {
+  CreateAccountDto,
+  LoginDto,
+  GoogleLoginDto,
+} from '../auth/auth-input.dto';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 
 @Controller('users')
@@ -24,13 +36,14 @@ export class UsersController {
 
   // CREATE ACCOUNT
 
+  @Public()
   @Post()
-  createUser(
-    @Body('username') username: string,
-    @Body('email') email: string,
-    @Body('password') password: string,
-  ) {
-    return this.usersService.createUser(username, email, password);
+  createUser(@Body(new DtoPipe(parseCreateAccount)) body: CreateAccountDto) {
+    return this.usersService.createUser(
+      body.username,
+      body.email,
+      body.password,
+    );
   }
 
   // FIND USER
@@ -68,20 +81,19 @@ export class UsersController {
 
   // GOOGLE LOGIN
 
+  @Public()
   @Post('google')
-  async googleLogin(@Body('credential') credential: string) {
-    const user = await this.usersService.verifyGoogleToken(credential);
+  async googleLogin(@Body(new DtoPipe(parseGoogleLogin)) body: GoogleLoginDto) {
+    const user = await this.usersService.verifyGoogleToken(body.credential);
     return this.issueSession(user);
   }
 
   // LOGIN WITH JWT
 
+  @Public()
   @Post('login')
-  async login(
-    @Body('email') email: string,
-    @Body('password') password: string,
-  ) {
-    const user = await this.usersService.login(email, password);
+  async login(@Body(new DtoPipe(parseLogin)) body: LoginDto) {
+    const user = await this.usersService.login(body.email, body.password);
 
     return this.issueSession(user);
   }

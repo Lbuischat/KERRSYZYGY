@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import {
   getPurchaseCost,
   parseShopPurchase,
+  parseMerchantPurchase,
   PurchasesService,
 } from './purchases.service';
 
@@ -66,6 +67,8 @@ function fixture() {
     receipt: null as Record<string, unknown> | null,
   };
   let currency = 'credits';
+  let price = 500;
+  let category = 'shop';
   let failReceipt = false;
   const session = {
     withTransaction: async (work: () => Promise<unknown>) => {
@@ -111,7 +114,7 @@ function fixture() {
     ),
   };
   const items = {
-    findOne: jest.fn(() => read({ _id: itemId, price: 500, currency })),
+    findOne: jest.fn(() => read({ _id: itemId, price, currency, category })),
   };
   const inventory = {
     findOne: jest.fn(() => read({ quantity: state.quantity })),
@@ -154,6 +157,10 @@ function fixture() {
     state: () => state,
     setCurrency: (v: string) => {
       currency = v;
+    },
+    setProduct: (nextPrice: number, nextCategory: string) => {
+      price = nextPrice;
+      category = nextCategory;
     },
     failReceipt: () => {
       failReceipt = true;
@@ -237,5 +244,93 @@ describe('Purchase transaction orchestration', () => {
       f.service.buyFromShop('000000000000000000000004', input),
     ).rejects.toThrow('Save not found');
     expect(f.saves.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('Village merchant transactions', () => {
+  const guild = { ...input, itemCode: 'guild-astral-cake', quantity: 1 };
+  const farm = { ...input, itemCode: 'farm-egg', quantity: 2 };
+  it('accepts only products assigned to the requested merchant', () => {
+    expect(parseMerchantPurchase('guild', guild)).toEqual(guild);
+    expect(parseMerchantPurchase('farm', farm)).toEqual(farm);
+    for (const invalid of [
+      () => parseMerchantPurchase('farm', guild),
+      () => parseMerchantPurchase('guild', farm),
+      () => parseShopPurchase(guild),
+      () => parseMerchantPurchase('farm', { ...farm, price: 1 }),
+      () => parseMerchantPurchase('farm', { ...farm, itemCode: 'forge-iron' }),
+      () => parseMerchantPurchase('farm', { ...farm, quantity: -1 }),
+    ])
+      expect(invalid).toThrow();
+  });
+  it('charges the guild price and records the merchant', async () => {
+    const f = fixture();
+    f.setProduct(120, 'guild');
+    const receipt = await f.service.buyFromMerchant(userId, 'guild', guild);
+    expect(receipt).toMatchObject({
+      merchant: 'guild',
+      total_price: 120,
+      quantity: 1,
+    });
+    expect(f.state()).toMatchObject({ credits: 1880, quantity: 1 });
+    expect(await f.service.buyFromMerchant(userId, 'guild', guild)).toEqual(
+      receipt,
+    );
+    expect(f.saves.updateOne).toHaveBeenCalledTimes(1);
+  });
+  it('charges the farm price for the requested quantity', async () => {
+    const f = fixture();
+    f.setProduct(25, 'farm');
+    expect(await f.service.buyFromMerchant(userId, 'farm', farm)).toMatchObject(
+      { merchant: 'farm', total_price: 50, quantity: 2 },
+    );
+    expect(f.state()).toMatchObject({
+      credits: 1950,
+      quantity: 2,
+      shop_xp: 2000,
+    });
+  });
+  it('fails closed when a merchant item is misconfigured', async () => {
+    for (const [price, category] of [
+      [1, 'farm'],
+      [25, 'guild'],
+    ] as const) {
+      const f = fixture();
+      f.setProduct(price, category);
+      await expect(
+        f.service.buyFromMerchant(userId, 'farm', farm),
+      ).rejects.toThrow('not synchronized');
+      expect(f.saves.updateOne).not.toHaveBeenCalled();
+    }
+    const f = fixture();
+    f.setProduct(25, 'farm');
+    f.setCurrency('xp');
+    await expect(
+      f.service.buyFromMerchant(userId, 'farm', farm),
+    ).rejects.toThrow('not synchronized');
+    expect(f.saves.updateOne).not.toHaveBeenCalled();
+  });
+  it('rejects the reuse of a request ID at another merchant', async () => {
+    const f = fixture();
+    f.setProduct(120, 'guild');
+    await f.service.buyFromMerchant(userId, 'guild', guild);
+    f.setProduct(25, 'farm');
+    await expect(
+      f.service.buyFromMerchant(userId, 'farm', { ...farm, quantity: 1 }),
+    ).rejects.toThrow('Request ID already used');
+    expect(f.saves.updateOne).toHaveBeenCalledTimes(1);
+  });
+  it('rolls back village purchases on receipt failure', async () => {
+    const f = fixture();
+    f.setProduct(25, 'farm');
+    f.failReceipt();
+    await expect(
+      f.service.buyFromMerchant(userId, 'farm', farm),
+    ).rejects.toThrow('simulated receipt failure');
+    expect(f.state()).toMatchObject({
+      credits: 2000,
+      quantity: 0,
+      receipt: null,
+    });
   });
 });

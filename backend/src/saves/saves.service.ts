@@ -1,6 +1,5 @@
 import {
   Injectable,
-  BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,30 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Save, SaveDocument } from './save.schema';
 import { UsersService } from '../users/users.service';
-import type { PlayerProfile } from './player-profile.schema';
-
-const CHARACTER_IDS = new Set([
-  'aether',
-  'selene',
-  'kael',
-  'vesper',
-  'chrona',
-  'lumi',
-  'ravi',
-  'iris',
-  'nox',
-  'atlas',
-  'altair',
-  'draven',
-  'sagan',
-  'cygni',
-  'keiron',
-  'lyss',
-  'nyra',
-  'elowen',
-  'calypso',
-  'maelis',
-]);
+import { parseProfile, parseCharacter } from './save-input.dto';
 
 @Injectable()
 export class SavesService {
@@ -102,74 +78,7 @@ export class SavesService {
   // ATUALIZAR PERFIL (sem modificar progresso ou identidade de login)
   async updateProfile(userId: string, body: unknown) {
     await this.usersService.findUserById(userId);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new BadRequestException('Invalid profile data.');
-    }
-    const data = body as Record<string, unknown>;
-    const allowedFields = [
-      'username',
-      'gender',
-      'pronouns',
-      'birthday',
-      'language',
-      'characterName',
-      'bio',
-      'receiveBirthdayEmails',
-      'characterCreated',
-    ];
-    for (const key of Object.keys(data)) {
-      if (!allowedFields.includes(key)) {
-        throw new BadRequestException(`Field ${key} is not allowed.`);
-      }
-    }
-
-    const birthday = this.validateText(data['birthday'], 'birthday', 10);
-    if (birthday) {
-      const date = new Date(`${birthday}T00:00:00.000Z`);
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(birthday) ||
-        !Number.isFinite(date.getTime()) ||
-        date.toISOString().slice(0, 10) !== birthday ||
-        birthday > new Date().toISOString().slice(0, 10)
-      ) {
-        throw new BadRequestException('Invalid birthday.');
-      }
-    }
-
-    let characterName = this.validateText(
-      data['characterName'],
-      'characterName',
-      40,
-    )
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-    if (characterName === 'shop') characterName = 'lumi';
-    if (characterName === 'crona') characterName = 'chrona';
-    if (characterName && !CHARACTER_IDS.has(characterName)) {
-      throw new BadRequestException('Invalid character.');
-    }
-
-    const profile: PlayerProfile = {
-      username: this.validateText(data['username'], 'username', 30),
-      gender: this.validateText(data['gender'], 'gender', 40),
-      pronouns: this.validateText(data['pronouns'], 'pronouns', 40),
-      birthday,
-      language: this.validateText(data['language'], 'language', 40),
-      characterName,
-      bio: this.validateText(data['bio'], 'bio', 500),
-      receiveBirthdayEmails: this.validateBoolean(
-        data['receiveBirthdayEmails'],
-        'receiveBirthdayEmails',
-      ),
-      characterCreated: this.validateBoolean(
-        data['characterCreated'],
-        'characterCreated',
-      ),
-    };
-    if (profile.characterCreated && !profile.characterName) {
-      throw new BadRequestException('Character is required.');
-    }
+    const profile = parseProfile(body);
 
     const save = await this.saveModel
       .findOneAndUpdate(
@@ -186,17 +95,21 @@ export class SavesService {
 
   // Confirma somente o personagem. Nunca sobrescreve XP, créditos ou outros dados.
   async selectCharacter(userId: string, body: unknown) {
-    const id = body && typeof body === 'object' && !Array.isArray(body)
-      ? (body as Record<string, unknown>)['characterId'] : null;
-    if (typeof id !== 'string' || !CHARACTER_IDS.has(id)) {
-      throw new BadRequestException('Invalid character.');
-    }
+    const { characterId: id } = parseCharacter(body);
     await this.createSave(userId);
-    const save = await this.saveModel.findOneAndUpdate(
-      { user_id: new Types.ObjectId(userId), slot: 'main' },
-      { $set: { 'profile.characterName': id, 'profile.characterCreated': true, start_completed: true } },
-      { new: true, runValidators: true },
-    ).exec();
+    const save = await this.saveModel
+      .findOneAndUpdate(
+        { user_id: new Types.ObjectId(userId), slot: 'main' },
+        {
+          $set: {
+            'profile.characterName': id,
+            'profile.characterCreated': true,
+            start_completed: true,
+          },
+        },
+        { new: true, runValidators: true },
+      )
+      .exec();
     if (!save) throw new NotFoundException('Save not found.');
     return save;
   }
@@ -227,19 +140,5 @@ export class SavesService {
       throw new NotFoundException('Save not found.');
     }
     return save;
-  }
-
-  private validateText(value: unknown, field: string, maximum: number): string {
-    if (typeof value !== 'string' || value.trim().length > maximum) {
-      throw new BadRequestException(`Invalid value for ${field}.`);
-    }
-    return value.trim();
-  }
-
-  private validateBoolean(value: unknown, field: string): boolean {
-    if (typeof value !== 'boolean') {
-      throw new BadRequestException(`Invalid value for ${field}.`);
-    }
-    return value;
   }
 }
