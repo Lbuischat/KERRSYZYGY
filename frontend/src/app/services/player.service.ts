@@ -56,6 +56,7 @@ export class PlayerService {
 
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
+  private loadedOwner = this.accountSession.accountId();
 
   private get storageKey(): string {
     return this.accountSession.storageKey('playerProfile');
@@ -165,6 +166,7 @@ export class PlayerService {
   reloadForCurrentAccount(): void {
     // Prevent the previous account's state from
     // being saved into the newly selected account.
+    this.loadedOwner = this.accountSession.accountId();
 
     this.p.set({
       ...this.defaultProfile
@@ -331,9 +333,33 @@ export class PlayerService {
     return true;
   }
 
+  // Apply only a confirmed, reconciled server snapshot (never grant a reward locally).
+  applyCloudProgress(accountId: string, value: {xp:number;level:number;shopXp:number}): boolean {
+    if (!isPlatformBrowser(this.platformId) || this.loadedOwner !== accountId || this.accountSession.accountId() !== accountId || !this.accountSession.getAccessToken() ||
+        ![value.xp,value.level,value.shopXp].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647) || value.xp>=this.getXpRequired(value.level)) return false;
+    const previous=this.p();
+    const next={...previous,...value};
+    localStorage.setItem(this.storageKey,JSON.stringify(next));
+    this.p.set(next);
+    if(value.level>previous.level)this.lastLevelUp.set(value.level);
+    return true;
+  }
+
+  // Apply a server-confirmed debit once; never use this to authorize a purchase.
+  confirmCloudObservation(accountId: string, observationId: string, before: number, after: number): boolean {
+    if (!isPlatformBrowser(this.platformId) || this.loadedOwner !== accountId || this.accountSession.accountId() !== accountId || !this.accountSession.getAccessToken() || !Number.isSafeInteger(before) || after !== before - 50 || after < 0) return false;
+    const player = this.p();
+    if (player.astronomicalObservationId === observationId) return player.credits === after;
+    if (player.credits !== before) return false;
+    const next: PlayerProfile = {...player,credits:after,astronomicalObservationId:observationId};
+    localStorage.setItem(this.storageKey,JSON.stringify(next));
+    this.p.set(next);
+    return true;
+  }
+
   // Observatório: grava o desconto e o desbloqueio juntos no perfil local.
   unlockAstronomicalObservation(observationId: string, expiresAt: number): boolean {
-    if (!isPlatformBrowser(this.platformId) || !this.accountSession.getAccessToken() ||
+    if (!isPlatformBrowser(this.platformId) || this.loadedOwner !== this.accountSession.accountId() || !this.accountSession.getAccessToken() ||
         !observationId || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
       throw new Error('Observação ou sessão expirada.');
     }
@@ -446,6 +472,10 @@ export class PlayerService {
   // =========================================
 
   loadProfile(): void {
+    if (this.loadedOwner !== this.accountSession.accountId()) {
+      this.reloadForCurrentAccount();
+      return;
+    }
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
@@ -555,7 +585,7 @@ export class PlayerService {
   // =========================================
 
   private persist(): void {
-    if (!isPlatformBrowser(this.platformId)) {
+    if (this.loadedOwner !== this.accountSession.accountId() || !isPlatformBrowser(this.platformId)) {
       return;
     }
 
@@ -574,6 +604,7 @@ export class PlayerService {
   // =========================================
 
   clearProfile(): void {
+    if (this.loadedOwner !== this.accountSession.accountId()) return;
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem(this.storageKey);
     }

@@ -1,7 +1,10 @@
-import { DOCUMENT, Injectable, PLATFORM_ID, effect, inject, untracked } from '@angular/core';
+import { DOCUMENT, Injectable, PLATFORM_ID, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { AudioService } from '../../../services/audio/audio.service';
 import { AccountSessionService } from '../../../services/account-session.service';
+import { readCloudPreferences } from './cloud-preferences';
+import { PreferenceAutoSave } from './preference-autosave';
+import { GamePersistenceService } from '../../../services/game-persistence.service';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type HudMode = 'full' | 'normal' | 'minimal';
@@ -74,7 +77,69 @@ export class GameSettingsService {
   highContrast = DEFAULTS.highContrast;
   reducedMotion = DEFAULTS.reducedMotion;
   effectIntensity = DEFAULTS.effectIntensity;
-  private position: {x:number;y:number} | null = null;
+  private position: {x:number;y:number;owner:string|null} | null = null;
+  private readonly cloud = inject(GamePersistenceService);
+  private settingsOwner = this.account.accountId();
+  private autoSession: PreferenceAutoSave<Preferences> | null = null;
+  private autoTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly cloudAutoEnabled = signal(false);
+  readonly cloudAutoBusy = signal(false);
+  readonly cloudAutoMessage = signal('');
+
+  // Explicit opt-in for the current login only. Never import settings silently.
+  async enableCloudAutoSave(): Promise<void> {
+    if (this.cloudAutoBusy() || this.cloudAutoEnabled()) return;
+    const owner = this.account.accountId(), token = this.account.getAccessToken();
+    if (!owner || !token || this.settingsOwner !== owner) return;
+    const local = this.snapshotPreferences();
+    const current = () => this.account.accountId() === owner && this.account.getAccessToken() === token && this.settingsOwner === owner;
+    this.cloudAutoBusy.set(true);
+    try {
+      const remote = this.parseCloudPreferences(await this.cloud.getCloudPreferences());
+      if (!current()) return;
+      if (JSON.stringify(local) !== JSON.stringify(this.snapshotPreferences())) throw new Error('Settings changed.');
+      if (!remote.preferences || JSON.stringify(remote.preferences) !== JSON.stringify(local)) {
+        this.cloudAutoMessage.set('Save or restore cloud settings manually before enabling automatic sync.');
+        return;
+      }
+      this.autoSession = new PreferenceAutoSave(owner,token,remote.revision,local);
+      this.cloudAutoEnabled.set(true);
+      this.cloudAutoMessage.set('Automatic cloud settings sync enabled for this session.');
+    } catch { if (current()) this.cloudAutoMessage.set('Cloud settings unavailable. Local settings preserved.'); }
+    finally { this.cloudAutoBusy.set(false); }
+  }
+  disableCloudAutoSave(message = ''): void {
+    if (this.autoTimer !== null) clearTimeout(this.autoTimer);
+    this.autoTimer = null;
+    this.autoSession = null;
+    this.cloudAutoEnabled.set(false);
+    this.cloudAutoMessage.set(message);
+  }
+  private scheduleCloudSettings(): void {
+    if (!this.autoSession || this.cloudAutoBusy()) return;
+    if (this.autoTimer !== null) clearTimeout(this.autoTimer);
+    this.autoTimer = setTimeout(() => { this.autoTimer = null; void this.flushCloudSettings(); }, 1000);
+  }
+  private async flushCloudSettings(): Promise<void> {
+    const sync = this.autoSession;
+    if (!sync || this.cloudAutoBusy()) return;
+    const current = () => this.autoSession === sync && sync.matches(this.account.accountId(),this.account.getAccessToken()) && this.settingsOwner === sync.accountId;
+    if (!current()) { this.disableCloudAutoSave(); return; }
+    const pending = sync.next(this.snapshotPreferences());
+    if (!pending) return;
+    this.cloudAutoBusy.set(true);
+    try {
+      const result = this.parseCloudPreferences(await this.cloud.saveCloudPreferences(sync.accountId,pending.revision,pending.preferences,true));
+      if (!current()) return;
+      sync.confirm(pending,result);
+      this.cloudAutoMessage.set('Cloud settings saved.');
+    } catch {
+      if (current()) this.disableCloudAutoSave('Automatic sync paused. Save or restore manually after checking cloud settings.');
+    } finally {
+      this.cloudAutoBusy.set(false);
+      if (current() && sync.next(this.snapshotPreferences())) this.scheduleCloudSettings();
+    }
+  }
   constructor() {
     this.loadSettings();
     let active = this.account.accountId();
@@ -82,7 +147,7 @@ export class GameSettingsService {
       const next = this.account.accountId();
       if(next===active)return;
       active=next;
-      untracked(() => { this.position = null; this.loadSettings(); });
+      untracked(() => { this.disableCloudAutoSave(); this.position = null; this.settingsOwner = next; this.loadSettings(); });
     });
   }
   get difficultyMultiplier(): number { return 1 + (this.difficulty - 1) * 0.10; }
@@ -110,15 +175,31 @@ export class GameSettingsService {
     el.style.setProperty('--ks-effects-opacity', String([0.25, 0.65, 1][this.effectIntensity] ?? 0.65));
     el.style.setProperty('--ks-ui-scale', String([0.85,1,1.15][this.uiScale] ?? 1));
   }
+  snapshotPreferences(): Preferences {
+    return Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, this[k as keyof Preferences]])) as Preferences;
+  }
+  parseCloudPreferences(raw: unknown) { return readCloudPreferences(raw, DEFAULTS); }
+  applyCloudPreferences(raw: unknown): boolean {
+    if (this.settingsOwner !== this.account.accountId()) return false;
+    const cloud = this.parseCloudPreferences(raw);
+    if (!cloud.preferences) return false;
+    Object.assign(this, cloud.preferences);
+    this.saveSettings();
+    const stored = this.storage()?.getItem(this.key);
+    if (!stored || JSON.stringify(JSON.parse(stored)) !== JSON.stringify(this.snapshotPreferences())) throw new Error('Local settings storage not confirmed.');
+    return true;
+  }
   private saveSettings(): void {
+    if (this.settingsOwner !== this.account.accountId()) return;
     this.apply();
     const values = Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, this[k as keyof Preferences]]));
     try { this.storage()?.setItem(this.key, JSON.stringify(values)); } catch { /* storage blocked */ }
+    this.scheduleCloudSettings();
   }
   private loadSettings(): void {
     Object.assign(this, DEFAULTS);
     try {
-      const raw = this.storage()?.getItem(this.key) ?? this.storage()?.getItem('kerrsyzygy-settings');
+      const raw = this.storage()?.getItem(this.key) ?? (!this.account.accountId() ? this.storage()?.getItem('kerrsyzygy-settings') : null);
       const values = raw ? JSON.parse(raw) : {};
       for (const k of Object.keys(DEFAULTS) as (keyof Preferences)[]) {
         const v = values[k];
@@ -142,10 +223,14 @@ export class GameSettingsService {
   toggleReducedMotion(): void { this.reducedMotion = !this.reducedMotion; this.saveSettings(); }
   setEffectIntensity(value: number): void { this.effectIntensity = Math.max(0, Math.min(2, Math.round(value))); this.saveSettings(); }
   setGraphicsQuality(value: GraphicsQuality): void { this.graphicsQuality = value; this.saveSettings(); }
-  rememberPosition(x:number,y:number): void { if(this.position?.x!==x || this.position?.y!==y)this.position = {x,y}; }
+  rememberPosition(x:number,y:number): void {
+    const owner = this.account.accountId();
+    if (this.settingsOwner !== owner || !Number.isFinite(x) || !Number.isFinite(y) || x<0 || y<0 || x>2500 || y>2500) return;
+    if(this.position?.x!==x || this.position?.y!==y || this.position?.owner!==owner)this.position = {x,y,owner};
+  }
   saveCheckpoint(): boolean {
-    if (!this.position) return false;
-    try { const store=this.storage(); if(!store)return false; const key=this.account.storageKey('kerrsyzygy-position-v1'); const value=JSON.stringify(this.position); if(store.getItem(key)!==value)store.setItem(key,value); return true; } catch { return false; }
+    if (!this.position || this.position.owner !== this.account.accountId() || this.settingsOwner !== this.position.owner) return false;
+    try { const store=this.storage(); if(!store)return false; const key=this.account.storageKey('kerrsyzygy-position-v1'); const value=JSON.stringify({x:this.position.x,y:this.position.y}); if(store.getItem(key)!==value)store.setItem(key,value); return true; } catch { return false; }
   }
   readCheckpoint(): {x:number;y:number}|null {
     try { const p=JSON.parse(this.storage()?.getItem(this.account.storageKey('kerrsyzygy-position-v1')) ?? 'null');

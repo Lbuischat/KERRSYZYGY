@@ -98,7 +98,7 @@ const BAR_WALLET_ITEMS:readonly {item:InventoryItem;price:number}[]=[
   dish('comet-chocolate','Chocolate de Cometa','Chocolate com mel estelar. +20% dano por 12s.',150,chocolate,{buff:{type:'damage',value:.20,duration:12}},'rare'),
   dish('quasar-cookie','Biscoito de Quasar','Trigo estelar e mel. Reduz gasto de stamina em 15% por 14s.',135,cookie,{buff:{type:'staminaEfficiency',value:.15,duration:14}},'uncommon')
 ];
-interface BarWallet {balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(item:InventoryItem)=>void;pickup:()=>void;}
+interface BarWallet {pending:(id:string)=>boolean;key:()=>string;buy:(item:InventoryItem,price:number)=>Promise<void>;balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(item:InventoryItem)=>void;pickup:()=>void;}
 interface VisitStop extends Point {scene:'inside'|'outside';wait:number;}
 const inside=(x:number,y:number,wait=0):VisitStop=>({...local(x,y),scene:'inside',wait});
 const outside=(x:number,y:number,wait=0):VisitStop=>({x,y,scene:'outside',wait});
@@ -148,11 +148,12 @@ export class GuildRuntime {
     const doc=body.ownerDocument;const balance=doc.createElement('p');const status=doc.createElement('p');status.setAttribute('role','status');status.style.color='#e8c78f';
     const intro=doc.createElement('p');intro.textContent=this.tr(BAR.lines[Math.floor(Math.random()*BAR.lines.length)]);intro.style.color='#c4afd9';
     const list=doc.createElement('div');body.append(intro,balance,status,list);
+    let busy=false;
     const render=()=>{balance.textContent=`Saldo: ${this.barWallet?.balance()??0} créditos · Receitas de aventureiro · Sem álcool`;list.replaceChildren();
       for(const p of BAR_WALLET_ITEMS){const row=doc.createElement('article');Object.assign(row.style,{display:'flex',alignItems:'center',gap:'12px',padding:'8px 0',borderBottom:'1px solid #514764'});
         const img=doc.createElement('img');img.src=p.item.icon??'/assets/berry.png';img.alt='';Object.assign(img.style,{width:'32px',height:'32px',objectFit:'contain',imageRendering:'pixelated'});
         const info=doc.createElement('div');info.style.flex='1';const name=doc.createElement('strong');name.textContent=this.tr(p.item.name);const desc=doc.createElement('div');desc.textContent=this.tr(p.item.description);desc.style.fontSize='12px';info.append(name,desc);
-        const buy=button(`${p.price} créditos`,()=>{const wallet=this.barWallet;if(!wallet||!wallet.spend(p.price)){status.textContent='Créditos insuficientes.';return;}try{wallet.grant(p.item);}catch{wallet.refund(p.price);status.textContent='Compra não concluída.';render();return;}status.textContent=`+1 ${p.item.name} · Adicionado ao inventário`;wallet.pickup();render();});buy.disabled=!this.barWallet||this.barWallet.balance()<p.price;buy.style.opacity=buy.disabled?'.5':'1';row.append(img,info,buy);list.append(row);
+        const buy=button(`${p.price} créditos`,async()=>{const wallet=this.barWallet;if(busy||!wallet)return;const key=wallet.key();busy=true;render();try{await wallet.buy(p.item,p.price);if(wallet.key()===key&&status.isConnected){status.textContent=`+1 ${p.item.name} · Adicionado ao inventário`;wallet.pickup();}}catch(error){if(wallet.key()===key&&status.isConnected)status.textContent=error instanceof Error?this.tr(error.message):this.tr('Compra não concluída.');}finally{busy=false;if(status.isConnected)render();}});buy.disabled=busy||!this.barWallet||(this.barWallet.balance()<p.price&&!this.barWallet.pending(p.item.id));buy.style.opacity=buy.disabled?'.5':'1';row.append(img,info,buy);list.append(row);
       }};render();
   }
   private visitorNode(i:number,parent:HTMLElement):void {

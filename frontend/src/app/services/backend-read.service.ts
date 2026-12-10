@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { AccountSessionService } from './account-session.service';
 import { PlayerService } from './player.service';
+import { GamePersistenceService } from './game-persistence.service';
+import { checkedObservatoryStatus, parseObservationPending, observationRecovery } from './observatory-cloud-state';
 import { CHARACTERS } from '../features/game/player-info/character-catalog';
 
 // Server-side purchase receipt; legacy records may lack merchant/request_id.
@@ -214,6 +216,7 @@ function confirmImage(url: string, signal: AbortSignal): Promise<void> {
 export class BackendReadService implements ObservatoryAccess {
   private readonly session = inject(AccountSessionService);
   private readonly player = inject(PlayerService);
+  private readonly persistence = inject(GamePersistenceService);
   private readonly baseUrl = 'http://localhost:3000';
 
   getCurrentUser(signal?: AbortSignal): Promise<unknown> {
@@ -243,6 +246,10 @@ export class BackendReadService implements ObservatoryAccess {
       throw new Error('Session changed during economy synchronization');
     }
     return validateEconomySnapshot(raw, account.slice(6));
+  }
+
+  getInventoryCatalog(signal?: AbortSignal): Promise<{ items: { _id: string; code: string }[] }> {
+    return this.get('/inventory/catalog', signal);
   }
 
   getCurrentInventory(signal?: AbortSignal): Promise<{ inventory: BackendInventoryRow[] }> {
@@ -360,33 +367,59 @@ export class BackendReadService implements ObservatoryAccess {
     return this.get('/nasa/observation', signal);
   }
 
-  // Consulta a descoberta da hora e verifica se o jogador já pagou.
+  // Consulta a descoberta da hora e verifica no servidor se o jogador já pagou.
   async getObservatoryStatus(signal: AbortSignal): Promise<ObservatoryState> {
-    const current = await this.current(signal);
-    return this.stateFor(current.id, current.expiresAt, current.observation);
+    return this.cloudObservation(signal);
   }
 
-  // Só pede o desconto ao PlayerService após confirmar a imagem e a sessão.
+  // Só solicita o desconto ao servidor após confirmar a imagem e a sessão.
   async purchaseObservation(observationId: string, signal: AbortSignal): Promise<ObservatoryState> {
-    const current = await this.current(signal);
-    if (current.id !== observationId) throw new Error('A descoberta mudou. Consulte novamente. Nenhum crédito descontado.');
-    if (!current.observation.imageUrl || this.player.profile.astronomicalObservationId === current.id) {
-      return this.stateFor(current.id, current.expiresAt, current.observation);
-    }
-    if (this.player.credits() < 50) throw new Error('Créditos insuficientes.');
-    await confirmImage(current.observation.imageUrl, signal);
-    this.checkSession(current.token, signal, current.expiresAt);
-    if (!this.player.unlockAstronomicalObservation(current.id, current.expiresAt)) {
-      throw new Error('Créditos insuficientes.');
-    }
-    return this.stateFor(current.id, current.expiresAt, current.observation);
+    return this.cloudObservation(signal, observationId);
   }
 
-  private stateFor(id: string, expiresAt: number, observation: AstronomicalObservation): ObservatoryState {
-    const freePreview = !observation.imageUrl;
-    const unlocked = freePreview || this.player.profile.astronomicalObservationId === id;
-    return { balance: this.player.credits(), observationId: id, expiresAt, freePreview,
-      ...(unlocked ? { observation } : {}) };
+  private async cloudObservation(signal: AbortSignal, purchaseId?: string): Promise<ObservatoryState> {
+    const owner=this.session.accountId(),token=this.session.getAccessToken();
+    if(!owner||!token||!navigator.locks)throw new Error('Observatório sincronizado indisponível.');
+    const check=()=>{if(signal.aborted||this.session.accountId()!==owner||this.session.getAccessToken()!==token)throw new Error('Sessão alterada.');};
+    return navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
+      if(!lock)throw new Error('Outra operação está em andamento.');
+      check();
+      const current=await this.current(signal);check();
+      const read=async()=>checkedObservatoryStatus(await this.get<unknown>('/nasa/observatory/status',signal),current.id,current.expiresAt,!!current.observation.imageUrl);
+      let state=await read();check();
+      const key=this.session.storageKey('kerr-observatory-pending-v1');
+      let pending=parseObservationPending(localStorage.getItem(key));
+      // Recover a debit even after rotation using the last persisted entitlement.
+      if(pending){
+        const saved=await this.getCurrentSave(signal);check();
+        const progress=saved.save as {credits?:unknown;astronomical_observation_id?:unknown}|null;
+        const recovery=observationRecovery(pending,progress,this.player.credits(),this.player.profile.astronomicalObservationId);
+        if(recovery==='apply'||recovery==='already-applied'){
+          if(!this.player.confirmCloudObservation(owner,pending.id,pending.before,pending.before-50))throw new Error('Saldo local divergente. Operação preservada.');
+          localStorage.removeItem(key);pending=null;
+        }else if(recovery==='conflict'||pending.id!==current.id)throw new Error('Observação anterior não reconciliada. Progresso preservado.');
+      }
+      if(purchaseId!==undefined){
+        if(purchaseId!==current.id)throw new Error('A descoberta mudou. Consulte novamente.');
+        if(!state.unlocked){
+          if(this.persistence.getPendingEconomy())throw new Error('Resolva a compra pendente primeiro.');
+          if(this.player.credits()!==state.balance||state.balance<50)throw new Error('Saldo insuficiente ou divergente do Atlas.');
+          if(!current.observation.imageUrl)throw new Error('Imagem indisponível.');
+          await confirmImage(current.observation.imageUrl,signal);check();
+          this.checkSession(token,signal,current.expiresAt);
+          if(this.player.credits()!==state.balance)throw new Error('Saldo mudou durante a consulta.');
+          pending=pending??{id:current.id,before:state.balance};
+          if(pending.before!==state.balance)throw new Error('Saldo diverge da operação pendente.');
+          localStorage.setItem(key,JSON.stringify(pending));
+          const response=await fetch(`${this.baseUrl}/nasa/observatory/unlock`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({observationId:current.id}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(35000)])});
+          check();if(!response.ok)throw new Error(`Observação não confirmada (HTTP ${response.status}). Consulte novamente.`);
+          state=checkedObservatoryStatus(await response.json(),current.id,current.expiresAt,true);check();
+          if(!state.unlocked||state.balance!==pending.before-50||!this.player.confirmCloudObservation(owner,pending.id,pending.before,state.balance))throw new Error('Desconto ainda não reconciliado. Consulte novamente.');
+          localStorage.removeItem(key);
+        }
+      }
+      return {balance:state.balance,observationId:current.id,expiresAt:current.expiresAt,freePreview:state.freePreview,...(state.unlocked?{observation:current.observation}:{})};
+    });
   }
 
   private checkSession(token: string, signal: AbortSignal, expiresAt: number): void {
@@ -415,7 +448,7 @@ export class BackendReadService implements ObservatoryAccess {
 
   private async get<T>(
     path: '/users/me' | '/saves/me' | '/nasa/observation' | '/purchases/me' |
-      '/inventory/me' | '/inventory/me/hotbar' | '/inventory/me/equipment' | '/purchases/me/economy' | '/purchases/catalog',
+      '/inventory/catalog' | '/inventory/me' | '/inventory/me/hotbar' | '/inventory/me/equipment' | '/purchases/me/economy' | '/purchases/catalog' | '/nasa/observatory/status',
     signal?: AbortSignal,
   ): Promise<T> {
     const token = this.session.getAccessToken();

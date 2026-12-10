@@ -7,13 +7,14 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { SavesService } from '../saves/saves.service';
-import { EQUIPMENT_SLOTS, emptyEquipment } from '../saves/save.schema';
+import { Save, EQUIPMENT_SLOTS, emptyEquipment } from '../saves/save.schema';
 import type { EquipmentSlots } from '../saves/save.schema';
 import { Item, ItemDocument } from '../items/item.schema';
 import { ITEM_CATALOG, STARTER_ITEMS } from '../items/item-catalog';
 import { VILLAGE_ITEM_CATALOG } from '../items/village-item-catalog';
 import { Inventory, InventoryDocument } from './inventory.schema';
-import { parseHotbar, parseEquipment } from './inventory-input.dto';
+import { parseHotbar, parseEquipment, parseLoadout } from './inventory-input.dto';
+import { validateLoadoutOwnership } from './loadout-rules';
 
 @Injectable()
 export class InventoryService implements OnModuleInit {
@@ -236,4 +237,26 @@ export class InventoryService implements OnModuleInit {
     }
     return equipment;
   }
+
+  // Update both loadout fields atomically; never write a wallet or inventory quantity.
+  async updateLoadout(userId: string, body: unknown) {
+    const requested = parseLoadout(body);
+    const save = await this.requireSave(userId);
+    const model = this.inventoryModel.db.model<Save>(Save.name);
+    const session = await this.inventoryModel.db.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const current = await model.findOne({_id:save._id,user_id:save.user_id,slot:'main'}).session(session).lean().exec();
+        if (!current) throw new NotFoundException('Save not found.');
+        const codes = [...new Set([...requested.slots,...Object.values(requested.equipment)].filter((code): code is string => code !== null))];
+        const items = await this.itemModel.find({code:{$in:codes}}).session(session).lean().exec();
+        const owned = await this.inventoryModel.find({save_id:save._id,item_id:{$in:items.map(item=>item._id)},quantity:{$gt:0}}).session(session).lean().exec();
+        validateLoadoutOwnership(requested, items, new Set(owned.map(row=>String(row.item_id))), current.hotbar ?? []);
+        const update = await model.updateOne({_id:save._id,user_id:save.user_id,slot:'main'},{$set:{hotbar:requested.slots,equipment:requested.equipment}},{session,runValidators:true}).exec();
+        if (update.matchedCount !== 1) throw new NotFoundException('Save not found.');
+        return requested;
+      });
+    } finally { await session.endSession(); }
+  }
+
 }

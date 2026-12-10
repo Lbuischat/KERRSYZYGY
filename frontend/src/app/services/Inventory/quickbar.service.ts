@@ -22,6 +22,7 @@ export class QuickbarService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
   private readonly inventory = inject(InventoryService);
+  private loadedOwner: string | null | undefined = undefined;
 
   // Os três slots começam vazios.
   // Só recebem itens quando o jogador os escolhe.
@@ -42,6 +43,7 @@ export class QuickbarService {
   }
 
   getAssignedItem(index: QuickbarSlot) {
+    this.ensureAccount();
     const itemId = this.slots()[index];
 
     const item=itemId ? this.inventory.getItem(itemId) : undefined;
@@ -50,6 +52,7 @@ export class QuickbarService {
 
   // Equipar um item em um dos três slots.
   assign(index: QuickbarSlot, itemId: string): boolean {
+    this.ensureAccount();
     const item = this.inventory.getItem(itemId);
 
     if (!canQuickbar(item)) {
@@ -76,8 +79,19 @@ export class QuickbarService {
     return true;
   }
 
+  restoreCloudSlots(accountId: string, slots: readonly (string|null)[]): boolean {
+    if (this.accountSession.accountId() !== accountId || slots.length !== 3 ||
+        !slots.every(slot => slot === null || /^[a-z0-9][a-z0-9-]{0,79}$/.test(slot)) ||
+        new Set(slots.filter(slot=>slot!==null)).size !== slots.filter(slot=>slot!==null).length) return false;
+    this.ensureAccount();
+    this.slots.set([...slots]);
+    this.save();
+    return true;
+  }
+
   // Retira um item do slot, sem descartá-lo.
   clear(index: QuickbarSlot): void {
+    this.ensureAccount();
     const next = [...this.slots()];
 
     next[index] = null;
@@ -88,6 +102,7 @@ export class QuickbarService {
 
   // Utiliza o item do slot.
   use(index: QuickbarSlot): boolean {
+    this.ensureAccount();
     const itemId = this.slots()[index];
 
     if (!itemId) {
@@ -97,7 +112,15 @@ export class QuickbarService {
     return this.inventory.useItem(itemId);
   }
 
+  async useAsync(index: QuickbarSlot): Promise<boolean> {
+    this.ensureAccount();
+    const itemId=this.slots()[index];
+    return itemId ? this.inventory.useItemAsync(itemId) : false;
+  }
+  cloudUseStatus(): string {return this.inventory.cloudUseMessage();}
+
   dismissTutorial(): void {
+    this.ensureAccount();
     this.tutorialVisible.set(false);
 
     if (!isPlatformBrowser(this.platformId)) {
@@ -114,8 +137,13 @@ export class QuickbarService {
     this.tutorialVisible.set(true);
   }
 
+  private ensureAccount(): void {
+    if (this.loadedOwner !== this.accountSession.accountId()) this.load();
+  }
+
   // Recupera dados salvos ou mantém os slots vazios.
   private load(): void {
+    this.loadedOwner = this.accountSession.accountId();
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
@@ -153,7 +181,7 @@ export class QuickbarService {
 
   // Salva por conta, sem misturar jogadores.
   private save(): void {
-    if (!isPlatformBrowser(this.platformId)) {
+    if (this.loadedOwner !== this.accountSession.accountId() || !isPlatformBrowser(this.platformId)) {
       return;
     }
 

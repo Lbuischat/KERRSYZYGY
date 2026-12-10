@@ -196,7 +196,9 @@ export class Inventory {
   // USE ITEM
   // ==============================================================
 
-  useItem(): void {
+  cloudUseMessage(): string {return this.inventoryService.cloudUseMessage();}
+  cloudUseBusy(): boolean {return this.inventoryService.cloudUseBusy();}
+  async useItem(): Promise<void> {
 
     if (
       !this.selectedItem
@@ -213,7 +215,7 @@ export class Inventory {
 
     const success = this.isGear(this.selectedItem) && this.isEquipped(this.selectedItem)
       ? this.inventoryService.unequipItem(itemId)
-      : this.inventoryService.useItem(itemId);
+      : await this.inventoryService.useItemAsync(itemId);
 
 
     if (!success) {
@@ -236,7 +238,7 @@ export class Inventory {
       );
 
 
-    this.selectedItem =
+    if (this.selectedItem?.id === itemId) this.selectedItem =
       updatedItem ?? null;
 
   }
@@ -281,7 +283,7 @@ export class Inventory {
       );
 
 
-    this.selectedItem =
+    if (this.selectedItem?.id === itemId) this.selectedItem =
       updatedItem ?? null;
 
   }

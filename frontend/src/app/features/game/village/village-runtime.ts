@@ -49,6 +49,19 @@ export class VillageRuntime {
   private discoveryKey = '';
   private discovered = new Set<string>();
   private welcomeSubtitle: HTMLDivElement | null = null;
+  // Visual discoveries only. Never award items or unlock a merchant here.
+  onDiscovery?: () => void;
+  mergeCloudDiscoveries(regions: readonly ('village' | 'farm')[]): void {
+    const key = this.regionKey();
+    const merged = new Set<string>(regions);
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(raw)) for (const region of raw) if (region === 'village' || region === 'farm') merged.add(region);
+      if (this.discoveryKey === key) for (const region of this.discovered) merged.add(region);
+      localStorage.setItem(key, JSON.stringify([...merged]));
+      if (this.discoveryKey === key) this.discovered = merged;
+    } catch { /* Retain local discoveries if storage is unavailable. */ }
+  }
 
   constructor(
     private readonly regionKey: () => string = () => 'aster-discovered-regions-v1:guest',
@@ -74,6 +87,7 @@ export class VillageRuntime {
     if (!id || this.discovered.has(id) || !this.welcome || !this.welcomeSubtitle) return;
     this.discovered.add(id);
     try { localStorage.setItem(key, JSON.stringify([...this.discovered])); } catch { /* Keep current session. */ }
+    this.onDiscovery?.();
     const title = this.welcome.querySelector('strong');
     if (title) title.textContent = this.tr(id === 'village' ? '✦ Vila de Aster ✦' : '✦ Fazenda Astral ✦');
     this.welcomeSubtitle.textContent = this.tr(id === 'village' ? 'Onde pequenas conquistas acendem estrelas' : 'Onde a vida floresce sob as estrelas');

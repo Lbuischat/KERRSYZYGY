@@ -292,6 +292,16 @@ export class PurchasesService {
       .exec();
   }
 
+  // Resolve a timed-out operation by its original request ID, even beyond the history limit.
+  async getReceipt(userId: string, requestId: string) {
+    if (!/^[a-fA-F0-9]{24}$/.test(userId) || typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestId)) throw new BadRequestException('Invalid receipt lookup.');
+    const save = await this.saves.findOne({ user_id: new Types.ObjectId(userId), slot: 'main' }).select('_id').lean().exec();
+    if (!save) throw new NotFoundException('Save not found.');
+    const receipt = await this.purchases.findOne({ save_id: save._id, request_id: requestId }).select('_id item_id quantity unit_price total_price currency purchased_at request_id merchant action').lean().exec();
+    // Absence is not proof that an in-flight transaction will never commit.
+    return { receipt: receipt ?? null };
+  }
+
   // userId must come from the authenticated JWT, never from a request body.
   async buyFromShop(userId: string, body: unknown) {
     return this.buyFromMerchant(userId, 'shop', body);

@@ -81,3 +81,11 @@ export function parseEquipment(body: unknown): EquipmentDto {
   }
   return { equipment };
 }
+
+// A loadout is one user intent; validate both parts before writing either.
+export function parseLoadout(body: unknown): HotbarDto & EquipmentDto {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('Invalid loadout.');
+  const data = body as Record<string, unknown>;
+  if (Object.keys(data).length !== 2 || !Object.prototype.hasOwnProperty.call(data,'slots') || !Object.prototype.hasOwnProperty.call(data,'equipment')) throw new BadRequestException('Invalid loadout fields.');
+  return {...parseHotbar({slots:data['slots']}), ...parseEquipment({equipment:data['equipment']})};
+}

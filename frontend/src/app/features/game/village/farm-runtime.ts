@@ -59,7 +59,7 @@ const ANIMALS=[
  ['Rigel','Ovelha · estrela azul',110,1785,365,1840],['Halley','Cachorro · cometa',700,1550,730,1700],['Andromeda','Gato · galáxia',1140,1510,1220,1670],
  ['Kepler','Pato · planeta',880,2130,1040,2240],['Ceres','Pato · asteroide',960,2160,1090,2290],
 ] as const;
-interface Wallet {key:()=>string;balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(i:InventoryItem)=>void;pickup:()=>void;low:()=>boolean;}
+interface Wallet {pending:(id:string)=>boolean;buy:(item:InventoryItem,price:number)=>Promise<void>;key:()=>string;balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(i:InventoryItem)=>void;pickup:()=>void;low:()=>boolean;}
 interface Animal {node:HTMLDivElement;label:HTMLSpanElement; x:number;y:number;tx:number;ty:number;wait:number;index:number;}
 interface Resource { data:Gather;node:HTMLImageElement; }
 interface PickupFloat { node:HTMLDivElement; age:number; reducedMotion:boolean; }
@@ -89,6 +89,7 @@ export class FarmRuntime {
   private balanceLabel:HTMLElement|null=null;
   private buttons:HTMLButtonElement[]=[];
   private busy=false;
+  private pendingProduct: string | null = null;
   private near=false;
   marketDistance(x:number,y:number):number { return Math.hypot(x-MARKET.x,y-MARKET.y); }
   prefersMarket(x:number,y:number,npcDistance:number):boolean {
@@ -227,7 +228,7 @@ export class FarmRuntime {
     return this.collect(x,y);
   }
   private open():void {
-    if(!this.world)return;const doc=this.world.ownerDocument;this.openKey=this.key;
+    if(!this.world)return;const doc=this.world.ownerDocument;this.openKey=this.key;this.updatePendingProduct();
     const overlay=doc.createElement('div');overlay.className='aster-fountain-overlay farm-market-overlay';style(overlay,{position:'absolute',inset:'0',zIndex:'99999',display:'grid',placeItems:'center',padding:'16px',background:'rgba(12,10,26,.82)',pointerEvents:'auto'});
     const card=doc.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');this.bindAttribute(card,'aria-label',()=>this.tr('Mercado da Aurora'));style(card,{boxSizing:'border-box',width:'min(720px,100%)',maxHeight:'90vh',overflow:'auto',background:'#241d37',border:'1px solid #ab90d1',borderRadius:'14px',color:'#f5e6d6',font:'14px system-ui',padding:'18px'});
     const canopy=doc.createElement('div');style(canopy,{height:'26px',borderRadius:'8px 8px 4px 4px',background:'repeating-linear-gradient(90deg,#74528f 0 48px,#d3ac67 48px 96px)',marginBottom:'12px'});card.append(canopy);
@@ -238,11 +239,12 @@ export class FarmRuntime {
     const balance=doc.createElement('p');style(balance,{color:'#f1ce84',textAlign:'right',fontWeight:'bold'});card.append(balance);this.balanceLabel=balance;
     const grid=doc.createElement('div');style(grid,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))',gap:'9px'});card.append(grid);
     const status=doc.createElement('p');status.setAttribute('role','status');style(status,{minHeight:'20px',color:'#d4c1ef',margin:'12px 0 0'});
-    for(const p of FARM_PRODUCTS){const row=doc.createElement('div');style(row,{background:'#332845',border:'1px solid #605075',borderRadius:'8px',padding:'10px'});const item=doc.createElement('div');style(item,{display:'flex',gap:'8px',alignItems:'center',marginBottom:'8px'});const img=doc.createElement('img');img.src=ICONS[p.key];img.alt='';style(img,{width:'36px',height:'36px',imageRendering:'pixelated'});const text=doc.createElement('div');const name=doc.createElement('strong');this.bindText(name,()=>this.tr(p.name));const desc=doc.createElement('div');this.bindText(desc,()=>this.tr(effectText(p)));style(desc,{fontSize:'12px',color:'#b7dcb0'});text.append(name,desc);item.append(img,text);row.append(item);const b=doc.createElement('button');b.type='button';this.bindText(b,()=>`${this.tr('Comprar')} · ${p.price} ${this.tr('créditos')}`);this.buttonStyle(b);style(b,{width:'100%'});b.onclick=()=>{if(this.busy||!this.active||this.openKey!==this.wallet.key())return;this.busy=true;try{if(!this.wallet.spend(p.price)){this.bindText(status,()=>this.tr('Créditos insuficientes.'));return;}try{this.wallet.grant(foodItem(p));}catch{this.wallet.refund(p.price);this.bindText(status,()=>this.tr('Compra não concluída. Créditos devolvidos.'));return;}this.wallet.pickup();this.bindText(status,()=>`${this.tr('Adicionado ao inventário:')} ${this.tr(p.name)}`);}finally{this.busy=false;this.refresh();}};row.append(b);grid.append(row);this.buttons.push(b);}
+    for(const p of FARM_PRODUCTS){const row=doc.createElement('div');style(row,{background:'#332845',border:'1px solid #605075',borderRadius:'8px',padding:'10px'});const item=doc.createElement('div');style(item,{display:'flex',gap:'8px',alignItems:'center',marginBottom:'8px'});const img=doc.createElement('img');img.src=ICONS[p.key];img.alt='';style(img,{width:'36px',height:'36px',imageRendering:'pixelated'});const text=doc.createElement('div');const name=doc.createElement('strong');this.bindText(name,()=>this.tr(p.name));const desc=doc.createElement('div');this.bindText(desc,()=>this.tr(effectText(p)));style(desc,{fontSize:'12px',color:'#b7dcb0'});text.append(name,desc);item.append(img,text);row.append(item);const b=doc.createElement('button');b.type='button';this.bindText(b,()=>`${this.tr('Comprar')} · ${p.price} ${this.tr('créditos')}`);this.buttonStyle(b);style(b,{width:'100%'});b.onclick=async()=>{if(this.busy||!this.active||this.openKey!==this.wallet.key())return;const key=this.openKey;this.busy=true;this.refresh();try{await this.wallet.buy(foodItem(p),p.price);if(this.openKey!==key||this.wallet.key()!==key||!status.isConnected)return;this.wallet.pickup();this.bindText(status,()=>`${this.tr('Adicionado ao inventário:')} ${this.tr(p.name)}`);}catch(error){if(this.openKey===key&&this.wallet.key()===key&&status.isConnected)this.bindText(status,()=>error instanceof Error?this.tr(error.message):this.tr('Compra não concluída.'));}finally{this.busy=false;this.updatePendingProduct();this.refresh();}};row.append(b);grid.append(row);this.buttons.push(b);}
     card.append(status);overlay.append(card);for(const event of ['mousedown','mouseup','click','contextmenu'])overlay.addEventListener(event,e=>e.stopPropagation());overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();this.close();}});this.world.append(overlay);this.panel=overlay;this.refresh();close.focus();
   }
   private buttonStyle(b:HTMLButtonElement):void{style(b,{background:'#665084',border:'1px solid #a58ac6',color:'#fff2d9',padding:'8px 10px',borderRadius:'6px',fontWeight:'bold',cursor:'pointer'});}
-  private refresh():void{const b=this.wallet.balance();if(this.balanceLabel)this.balanceLabel.textContent=`${this.tr('Saldo:')} ${b} ${this.tr('créditos')}`;this.buttons.forEach((button,i)=>{button.disabled=b<FARM_PRODUCTS[i].price;button.style.opacity=button.disabled?'.45':'1';});}
+  private updatePendingProduct():void{this.pendingProduct=FARM_PRODUCTS.find(p=>this.wallet.pending('farm-'+p.key))?.key??null;}
+  private refresh():void{const b=this.wallet.balance();if(this.balanceLabel)this.balanceLabel.textContent=`${this.tr('Saldo:')} ${b} ${this.tr('créditos')}`;this.buttons.forEach((button,i)=>{button.disabled=this.busy||(b<FARM_PRODUCTS[i].price&&this.pendingProduct!==FARM_PRODUCTS[i].key);button.style.opacity=button.disabled?'.45':'1';});}
   close():void {if(this.panel)for(const node of this.localized.keys())if(this.panel.contains(node))this.localized.delete(node);this.panel?.remove();this.panel=null;this.balanceLabel=null;this.buttons=[];this.openKey='';}
   destroy():void {this.close();this.localized.clear();this.lastLanguage='';this.clearPickupFloats();this.root?.remove();this.notice?.remove();this.root=null;this.notice=null;this.hint=null;this.layer=null;this.world=null;this.animals=[];this.resources=[];this.ambient=[];}
 }

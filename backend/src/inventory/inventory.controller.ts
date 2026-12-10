@@ -15,7 +15,7 @@ import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { InventoryService } from './inventory.service';
 
 import { DtoPipe } from '../auth/auth-input.dto';
-import { parseHotbar, parseEquipment } from './inventory-input.dto';
+import { parseHotbar, parseEquipment, parseLoadout } from './inventory-input.dto';
 import type { HotbarDto, EquipmentDto } from './inventory-input.dto';
 
 @Controller('inventory')
@@ -101,4 +101,10 @@ export class InventoryController {
     );
     return { equipment };
   }
+  @Patch('me/loadout')
+  async updateLoadout(@Req() request: AuthenticatedRequest, @Body(new DtoPipe(parseLoadout)) body: unknown) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.inventoryService.updateLoadout(request.user.sub,body);
+  }
+
 }

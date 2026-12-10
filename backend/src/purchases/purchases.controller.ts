@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Param,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -38,6 +39,12 @@ export class PurchasesController {
     if (!request.user) throw new UnauthorizedException();
     const purchases = await this.purchasesService.getHistory(request.user.sub);
     return { purchases };
+  }
+
+  @Get('me/receipt/:requestId')
+  getReceipt(@Req() request: AuthenticatedRequest, @Param('requestId') requestId: string) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.purchasesService.getReceipt(request.user.sub, requestId);
   }
 
   @Get('me/economy')

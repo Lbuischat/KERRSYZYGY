@@ -50,6 +50,8 @@ const TRADE_ITEMS:TradeEntry[]=[
  {item:deepIron,price:100,level:3}, {item:ancient,price:150,level:5}
 ];
 interface Wallet {
+  pending(id:string,craft:boolean):boolean;
+  trade(item:InventoryItem,price:number,craft:boolean,recipe:readonly {itemCode:string;quantity:number}[]):Promise<void>;
   key():string; count(id:string):number; grant(item:InventoryItem, amount:number):void;
   remove(id:string,amount:number):boolean; reward():void; pickup():void; low():boolean; level():number;
   balance():number; spend(amount:number):boolean; refund(amount:number):void;
@@ -92,20 +94,13 @@ export class ForgeRuntime {
     if(this.state.stage!==3){this.flash('Conclua O Despertar da Forja para liberar o comércio de Brann.');return true;}
     this.openTrade();return true;
   }
-  private tradeAction(entry:TradeEntry,craft:boolean):string {
+  private async tradeAction(entry:TradeEntry,craft:boolean):Promise<string> {
     this.sync();
     if(this.state.stage!==3||this.tradeKey!==this.key)return 'Comércio indisponível nesta conta.';
-    if(this.wallet.level()<entry.level)return `Requer nível ${entry.level}.`;
-    if(gearFor(entry.item.id)&&this.count(entry.item)>0)return 'Você já possui este equipamento.';
-    if(craft){
-      if(!entry.recipe||entry.recipe.some(([i,n])=>this.count(i)<n))return 'Materiais insuficientes.';
-      const spent:[InventoryItem,number][]=[];
-      for(const [i,n] of entry.recipe){if(!this.wallet.remove(i.id,n)){for(const [j,m] of spent)this.wallet.grant(j,m);return 'Materiais insuficientes.';}spent.push([i,n]);}
-      try{this.wallet.grant(entry.item,1);}catch{for(const [i,n] of spent)this.wallet.grant(i,n);return 'Não foi possível fabricar.';}
-    }else{
-      if(!this.wallet.spend(entry.price))return 'Créditos insuficientes.';
-      try{this.wallet.grant(entry.item,1);}catch{this.wallet.refund(entry.price);return 'Não foi possível comprar.';}
-    }
+    const key=this.tradeKey;
+    if(craft&&!entry.recipe)return 'Receita indisponível.';
+    await this.wallet.trade(entry.item,entry.price,craft,craft?entry.recipe!.map(([i,n])=>({itemCode:i.id,quantity:n})):[]);
+    if(this.tradeKey!==key||this.wallet.key()!==key)return '';
     this.wallet.pickup();return `${craft?'Fabricado':'Comprado'}: ${entry.item.name}.`;
   }
   private openTrade():void {
@@ -124,7 +119,7 @@ export class ForgeRuntime {
     const tabs=doc.createElement('div');style(tabs,{display:'flex',gap:'8px',marginBottom:'12px'});card.append(tabs);
     const status=doc.createElement('p');status.setAttribute('role','status');style(status,{minHeight:'20px',color:'#c9e7ad'});card.append(status);
     const list=doc.createElement('div');style(list,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(235px,1fr))',gap:'9px'});card.append(list);
-    let craft=false;
+    let craft=false;let busy=false;
     const render=()=>{
       balance.textContent=`◈ ${this.wallet.balance()} créditos · Nível ${this.wallet.level()}`;list.replaceChildren();
       for(const entry of TRADE_ITEMS){
@@ -137,8 +132,8 @@ export class ForgeRuntime {
         const cost=doc.createElement('small');cost.textContent=craft?entry.recipe!.map(([i,n])=>`${i.name} ${this.count(i)}/${n}`).join(' · '):`${entry.price} créditos`;style(cost,{color:'#e7cb91'});tile.append(cost);
         const owned=!!gearFor(entry.item.id)&&this.count(entry.item)>0;
         const locked=this.wallet.level()<entry.level;
-        const b=btn(owned?'Já possui':locked?`Nível ${entry.level}`:craft?'Fabricar':'Comprar',()=>{status.textContent=this.tradeAction(entry,craft);render();});
-        b.disabled=owned||locked||(craft?entry.recipe!.some(([i,n])=>this.count(i)<n):this.wallet.balance()<entry.price);if(b.disabled)style(b,{opacity:'.5',cursor:'not-allowed'});tile.append(b);list.append(tile);
+        const b=btn(this.wallet.pending(entry.item.id,craft)?'Conferir operação':owned?'Já possui':locked?`Nível ${entry.level}`:craft?'Fabricar':'Comprar',async()=>{if(busy)return;const making=craft;busy=true;render();try{const message=await this.tradeAction(entry,making);if(status.isConnected)status.textContent=message;}catch(error){if(status.isConnected)status.textContent=error instanceof Error?error.message:'Operação não concluída.';}finally{busy=false;if(status.isConnected)render();}});
+        b.disabled=busy||(!this.wallet.pending(entry.item.id,craft)&&(owned||locked||(craft?entry.recipe!.some(([i,n])=>this.count(i)<n):this.wallet.balance()<entry.price)));if(b.disabled)style(b,{opacity:'.5',cursor:'not-allowed'});tile.append(b);list.append(tile);
       }
     };
     tabs.append(btn('Comprar',()=>{craft=false;status.textContent='';render();}),btn('Fabricar',()=>{craft=true;status.textContent='';render();}));

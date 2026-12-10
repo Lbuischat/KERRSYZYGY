@@ -238,12 +238,14 @@
               <p class="selected-description">{{ equipmentLabels[slot] | gameText }}: {{ equippedName(slot) | gameText }}</p>
             }
           }
+          @if (cloudUseMessage()) { <p class="selected-description" role="status">{{ cloudUseMessage() | gameText }}</p> }
           <div class="selected-actions">
 
             @if (canUse(selectedItem)) {
 
               <button
                 type="button"
+                [disabled]="cloudUseBusy()"
                 (click)="useItem()"
               >
                 {{ isGear(selectedItem) ? (isEquipped(selectedItem) ? 'Desequipar' : 'Equipar') : 'Use' }}

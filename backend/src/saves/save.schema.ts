@@ -110,6 +110,19 @@ export class Save {
   @Prop({ type: Boolean, default: false })
   forge_trade_unlocked?: boolean;
 
+  // Server-managed state of O Despertar da Forja. Never accept these fields from a client.
+  @Prop({ type: Number, enum: [0, 1, 2, 3], default: 0 })
+  forge_quest_stage?: number;
+
+  @Prop({ type: Boolean, default: false })
+  forge_guardian_defeated?: boolean;
+
+  @Prop({ type: [String], default: () => [] })
+  forge_mined_nodes?: string[];
+
+  @Prop({ type: [String], default: () => [] })
+  forge_wood_nodes?: string[];
+
   // Permanent bonuses are written only by a validated item-use transaction.
   @Prop({
     type: new MongooseSchema<PermanentUpgrades>(
@@ -139,6 +152,13 @@ export class Save {
   // Server-managed farm respawn times, never writable by a client.
   @Prop({ type: Map, of: Number, default: () => new Map() })
   farm_cooldowns?: Map<string, number>;
+
+  // Optional cloud settings; absent on older saves. Never a source of combat state.
+  @Prop({ type: MongooseSchema.Types.Mixed, default: undefined })
+  cloud_preferences?: Record<string, unknown>;
+
+  @Prop({ type: Number, min: 0, default: 0, validate: Number.isSafeInteger })
+  preferences_revision?: number;
 
   created_at!: Date;
 

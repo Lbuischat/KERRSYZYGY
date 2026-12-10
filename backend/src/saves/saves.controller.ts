@@ -16,6 +16,7 @@ import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 
 import { DtoPipe } from '../auth/auth-input.dto';
 import { parseProfile, parseCharacter } from './save-input.dto';
+import { parsePreferencesUpdate } from './preferences';
 import type { ProfileDto, CharacterDto } from './save-input.dto';
 
 @Controller('saves')
@@ -48,6 +49,18 @@ export class SavesController {
       throw new UnauthorizedException();
     }
     return this.savesService.updateProgress();
+  }
+
+  @Get('me/preferences')
+  getPreferences(@Req() request: AuthenticatedRequest) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.savesService.getPreferences(request.user.sub);
+  }
+
+  @Patch('me/preferences')
+  updatePreferences(@Req() request: AuthenticatedRequest, @Body(new DtoPipe(parsePreferencesUpdate)) body: unknown) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.savesService.updatePreferences(request.user.sub, body);
   }
 
   @Patch('me/profile')

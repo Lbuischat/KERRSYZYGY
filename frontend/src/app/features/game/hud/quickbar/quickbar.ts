@@ -127,7 +127,7 @@ export class Quickbar implements OnDestroy {
   }
 
   // Utiliza o consumível, quando permitido.
-  use(index: QuickbarSlot): void {
+  async use(index: QuickbarSlot): Promise<void> {
     const item = this.getItem(index);
 
     if (!item) {
@@ -137,11 +137,11 @@ export class Quickbar implements OnDestroy {
       return;
     }
 
-    if (this.quickbar.use(index)) {
+    if (await this.quickbar.useAsync(index)) {
       this.message(gearFor(item.id) ? 'Item equipped' : 'Item used');
     } else {
       this.message(
-        'Item cannot be used right now'
+        this.quickbar.cloudUseStatus() || 'Item cannot be used right now'
       );
     }
   }

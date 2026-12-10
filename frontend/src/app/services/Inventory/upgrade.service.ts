@@ -31,6 +31,13 @@ export class UpgradeService {
     this.save();
     return true;
   }
+  restoreCloud(accountId: string, value: UpgradeStats): boolean {
+    if (!isPlatformBrowser(this.platform) || this.account.accountId()!==accountId || !this.account.getAccessToken() ||
+        !(Object.keys(LIMIT) as UpgradeStat[]).every(k=>Number.isFinite(value[k])&&value[k]>=0&&value[k]<=LIMIT[k])) return false;
+    localStorage.setItem(this.key,JSON.stringify(value));
+    this.bonuses.set({...value});
+    return true;
+  }
   private get key(): string { return this.account.storageKey('kerr-permanent-upgrades-v1'); }
   private load(): void {
     if (!isPlatformBrowser(this.platform)) return;

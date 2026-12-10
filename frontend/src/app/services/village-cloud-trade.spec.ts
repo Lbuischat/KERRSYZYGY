@@ -1,0 +1,25 @@
+import { checkedVillageReceipt,matchVillageOffer,reconcileVillageTrade } from './village-cloud-trade';
+import type { EconomyIntent } from './economy-journal';
+import type { EconomySnapshot,MerchantOfferPreview,PurchaseReceipt } from './backend-read.service';
+const id='000000000000000000000001';
+const intent:EconomyIntent={accountId:'mongo-'+id,operation:'guild',itemCode:'guild-astral-cake',quantity:1,requestId:'test-request-12345678'};
+const receipt:PurchaseReceipt={_id:'000000000000000000000003',item_id:'000000000000000000000004',merchant:'guild',request_id:intent.requestId,quantity:1,currency:'credits',unit_price:120,total_price:120,purchased_at:'2026-12-10T00:00:00Z'};
+const offer:MerchantOfferPreview={merchant:'guild',itemCode:intent.itemCode,price:120,currency:'credits',minLevel:0,unique:false,requiresForgeUnlock:false};
+const snapshot:EconomySnapshot={accountId:id,saveId:'000000000000000000000002',wallet:{credits:380,shopXp:0},inventory:[{itemCode:intent.itemCode,quantity:1}],hotbar:[null,null,null],equipment:{melee:null,ranged:null,armor:null,accessory:null}};
+const craft:EconomyIntent={...intent,operation:'forge/craft',itemCode:'forge-first-light'};
+const recipe=[{itemCode:'forge-iron',quantity:1},{itemCode:'forge-crystal',quantity:1}];
+const craftReceipt={...receipt,merchant:'forge',action:'craft',total_price:0,unit_price:0};
+const craftOffer:MerchantOfferPreview={...offer,merchant:'forge',itemCode:craft.itemCode,price:180,recipe};
+const craftAfter:EconomySnapshot={...snapshot,inventory:[{itemCode:craft.itemCode,quantity:1},{itemCode:'forge-iron',quantity:2}]};
+describe('Village economy reconciliation',()=>{
+ it('checks merchant and price',()=>{expect(matchVillageOffer(intent,offer,120,[])).toBe(true);expect(matchVillageOffer(intent,{...offer,merchant:'farm'},120,[])).toBe(false);expect(matchVillageOffer(intent,offer,1,[])).toBe(false);});
+ it('validates receipts',()=>{expect(checkedVillageReceipt(intent,receipt,120)).toEqual(receipt);expect(()=>checkedVillageReceipt(intent,{...receipt,merchant:'farm'},120)).toThrow();});
+ it('applies confirmed guild purchase',()=>expect(reconcileVillageTrade(snapshot,{credits:500,shopXp:0,inventory:[]},intent,receipt,[])).toBe('apply'));
+ it('recovers without delivering twice',()=>expect(reconcileVillageTrade(snapshot,{credits:380,shopXp:0,inventory:[{id:intent.itemCode,quantity:1}]},intent,receipt,[])).toBe('already-applied'));
+ it('refuses divergent balances or accounts',()=>{expect(reconcileVillageTrade(snapshot,{credits:501,shopXp:0,inventory:[]},intent,receipt,[])).toBe('conflict');expect(reconcileVillageTrade({...snapshot,accountId:'other'},{credits:500,shopXp:0,inventory:[]},intent,receipt,[])).toBe('conflict');});
+ it('requires exactly the server recipe',()=>{expect(matchVillageOffer(craft,craftOffer,180,recipe)).toBe(true);expect(matchVillageOffer(craft,craftOffer,180,recipe.slice(0,1))).toBe(false);expect(matchVillageOffer(craft,craftOffer,180,[recipe[0],recipe[0]])).toBe(false);});
+ it('requires a zero-credit craft receipt',()=>{expect(checkedVillageReceipt(craft,craftReceipt,180)).toEqual(craftReceipt);expect(()=>checkedVillageReceipt(craft,{...craftReceipt,unit_price:180,total_price:180},180)).toThrow();});
+ it('reconstructs materials spent without changing credits',()=>expect(reconcileVillageTrade(craftAfter,{credits:380,shopXp:0,inventory:[{id:'forge-iron',quantity:3},{id:'forge-crystal',quantity:1}]},craft,craftReceipt,recipe)).toBe('apply'));
+ it('refuses partially applied craft instead of overwriting progress',()=>expect(reconcileVillageTrade(craftAfter,{credits:380,shopXp:0,inventory:[{id:'forge-iron',quantity:2},{id:'forge-crystal',quantity:1}]},craft,craftReceipt,recipe)).toBe('conflict'));
+ it('recognizes already applied craft',()=>expect(reconcileVillageTrade(craftAfter,{credits:380,shopXp:0,inventory:[{id:craft.itemCode,quantity:1},{id:'forge-iron',quantity:2}]},craft,craftReceipt,recipe)).toBe('already-applied'));
+});

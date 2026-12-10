@@ -31,6 +31,8 @@ import { FountainRuntime } from '../village/fountain-runtime';
 import { PlayerService } from '../../../services/player.service';
 import { AccountSessionService } from '../../../services/account-session.service';
 import { BackendReadService } from '../../../services/backend-read.service';
+import { GamePersistenceService } from '../../../services/game-persistence.service';
+import { VillageCloudTradeService } from '../../../services/village-cloud-trade.service';
 import { Enemy } from '../enemy/enemy';
 import { Player } from '../player/player';
 
@@ -167,6 +169,7 @@ export class GameWorld implements OnDestroy {
 
   private readonly onWeatherVisibility = (): void => {
     if (!document.hidden) void this.refreshWeather();
+    else this.saveBeforeHide();
   };
 
   private startWeather(): void {
@@ -258,7 +261,40 @@ export class GameWorld implements OnDestroy {
   );
   private readonly fountainPlayer = inject(PlayerService);
   private readonly fountainAccount = inject(AccountSessionService);
+  private readonly worldOwner = this.fountainAccount.accountId();
+  private readonly saveBeforeHide = (): void => {
+    if (!this.destroyed && this.fountainAccount.accountId() === this.worldOwner && this.settings.autoSave) this.settings.saveCheckpoint();
+  };
   private readonly backendRead = inject(BackendReadService);
+  private readonly persistence = inject(GamePersistenceService);
+  private readonly villageTrade = inject(VillageCloudTradeService);
+  private syncingDiscoveries = false;
+  private discoveriesDirty = false;
+  private readonly discoveryAbort = new AbortController();
+
+  private async syncVisualDiscoveries(): Promise<void> {
+    this.discoveriesDirty = true;
+    if (this.syncingDiscoveries || this.destroyed || !isPlatformBrowser(this.platformId)) return;
+    const account = this.fountainAccount.accountId(), token = this.fountainAccount.getAccessToken();
+    if (!account || !token) return;
+    const signal = this.discoveryAbort.signal;
+    const current = () => !signal.aborted && this.fountainAccount.accountId() === account && this.fountainAccount.getAccessToken() === token;
+    this.syncingDiscoveries = true;
+    try {
+      // Bounded by discovery events, never by the animation loop.
+      while (this.discoveriesDirty && current()) {
+        this.discoveriesDirty = false;
+        const key = this.fountainAccount.storageKey('aster-discovered-regions-v1');
+        const raw: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+        const local = (['village','farm'] as const).filter(id => Array.isArray(raw) && raw.includes(id));
+        const result = (local.length ? await this.persistence.saveDiscoveries(account,local,signal) : await this.persistence.getDiscoveries(signal)) as {regions?: unknown};
+        if (!current()) return;
+        if (!Array.isArray(result.regions) || !result.regions.every(id => id === 'village' || id === 'farm')) throw new Error('Invalid visual discoveries.');
+        this.village.mergeCloudDiscoveries(result.regions);
+      }
+    } catch { /* Offline discoveries remain local and are retried on next entry/discovery. */ }
+    finally { this.syncingDiscoveries = false; }
+  }
   private readonly fountain = new FountainRuntime({
     key: () => this.fountainAccount.storageKey('aster-fountain-daily-v1'),
     balance: () => this.fountainPlayer.shopXp(),
@@ -268,6 +304,8 @@ export class GameWorld implements OnDestroy {
   });
   private readonly farm = new FarmRuntime({
     key: () => this.fountainAccount.storageKey('aster-farm-harvest-v1'),
+    buy: (item, price) => this.villageTrade.trade('farm',item,price),
+    pending: id => this.villageTrade.pending('farm',id),
     balance: () => this.fountainPlayer.credits(),
     spend: amount => this.fountainPlayer.spendCredits(amount),
     refund: amount => this.fountainPlayer.addCredits(amount),
@@ -277,6 +315,8 @@ export class GameWorld implements OnDestroy {
   }, text => gameplayText(text, this.language.language()), () => this.language.language());
   private readonly forge = new ForgeRuntime({
     key: () => this.fountainAccount.storageKey('aster-forge-quest-v1'),
+    trade: (item,price,craft,recipe) => this.villageTrade.trade(craft?'forge/craft':'forge',item,price,recipe),
+    pending: (id,craft) => this.villageTrade.pending(craft?'forge/craft':'forge',id),
     count: id => this.inventoryService.getItem(id)?.quantity ?? 0,
     grant: (item, amount) => this.inventoryService.addItem(item, amount),
     remove: (id, amount) => this.inventoryService.removeItem(id, amount),
@@ -466,6 +506,9 @@ export class GameWorld implements OnDestroy {
   ) {
     this.village.questDialogue = id => this.forge.resident(id);
     this.village.guild.barWallet = {
+      buy:(item,price)=>this.villageTrade.trade('guild',item,price),
+      pending:id=>this.villageTrade.pending('guild',id),
+      key:()=>this.fountainAccount.storageKey('aster-guild-trade'),
       balance:()=>this.fountainPlayer.credits(),
       spend:n=>this.fountainPlayer.spendCredits(n),
       refund:n=>this.fountainPlayer.addCredits(n),
@@ -493,8 +536,11 @@ export class GameWorld implements OnDestroy {
       } catch {return [];}
     };
     if (isPlatformBrowser(this.platformId)) {
+      this.village.onDiscovery = () => { void this.syncVisualDiscoveries(); };
+      void this.syncVisualDiscoveries();
       this.startGameLoop();
       this.startWeather();
+      window.addEventListener('pagehide',this.saveBeforeHide);
       window.addEventListener('pointerdown',this.startMusic);
       window.addEventListener('keydown',this.startMusic);
     }
@@ -538,7 +584,7 @@ export class GameWorld implements OnDestroy {
     let lastTime = performance.now();
 
     const frame = (now: number): void => {
-      if (this.destroyed) return;
+      if (this.destroyed || this.fountainAccount.accountId() !== this.worldOwner) return;
 
       const dt = Math.min(
         0.05,
@@ -1954,6 +2000,8 @@ export class GameWorld implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.discoveryAbort.abort();
+    this.village.onDiscovery = undefined;
     if (this.weatherTimer !== null) clearInterval(this.weatherTimer);
     this.weatherTimer = null;
     this.weatherRequest?.abort();
@@ -1962,8 +2010,8 @@ export class GameWorld implements OnDestroy {
     this.ruinsRoot?.remove();
     this.ruinsNotice?.remove();
     this.slimeRespawnElapsed.clear();
-    if(this.player && !this.gameOver() && !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.farm.active && !this.forge.trading) {const p=this.player.getPosition(); if(this.player.canRestorePosition(p.x,p.y))this.settings.rememberPosition(p.x,p.y);}
-    if(this.settings.autoSave)this.settings.saveCheckpoint();
+    if(this.fountainAccount.accountId() === this.worldOwner && this.player && !this.gameOver() && !this.village.guild.active && !this.forge.active && !this.fountain.active && !this.farm.active && !this.forge.trading) {const p=this.player.getPosition(); if(this.player.canRestorePosition(p.x,p.y))this.settings.rememberPosition(p.x,p.y);}
+    if(this.fountainAccount.accountId() === this.worldOwner && this.settings.autoSave)this.settings.saveCheckpoint();
     this.fountain.destroy();
     this.farm.destroy();
     this.clearGuardianStrike();
@@ -1974,6 +2022,7 @@ export class GameWorld implements OnDestroy {
       return;
     }
 
+    window.removeEventListener('pagehide',this.saveBeforeHide);
     window.removeEventListener('pointerdown',this.startMusic);
     window.removeEventListener('keydown',this.startMusic);
     this.audioService.stopMusic();

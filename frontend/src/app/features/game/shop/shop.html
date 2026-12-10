@@ -620,6 +620,7 @@
                 <button
                   type="button"
                   class="item-buy"
+                  [disabled]="cloudBusy"
                   (pointerdown)="iniciarCompraContinua(boost)"
                   (pointerup)="pararAcaoContinua()"
                   (pointerleave)="pararAcaoContinua()"

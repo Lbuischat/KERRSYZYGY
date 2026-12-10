@@ -1,6 +1,7 @@
 import {
   Injectable,
   ForbiddenException,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -8,6 +9,7 @@ import { Model, Types } from 'mongoose';
 import { Save, SaveDocument } from './save.schema';
 import { UsersService } from '../users/users.service';
 import { parseProfile, parseCharacter } from './save-input.dto';
+import { parsePreferences, parsePreferencesUpdate } from './preferences';
 
 @Injectable()
 export class SavesService {
@@ -24,6 +26,28 @@ export class SavesService {
     return this.saveModel
       .findOne({ user_id: new Types.ObjectId(userId), slot: 'main' })
       .exec();
+  }
+
+  // Preferences are versioned independently from economic progression.
+  async getPreferences(userId: string) {
+    const save = await this.getCurrentSave(userId);
+    if (!save) throw new NotFoundException('Save not found.');
+    return { revision: save.preferences_revision ?? 0,
+      preferences: save.cloud_preferences ? parsePreferences(save.cloud_preferences) : null };
+  }
+
+  async updatePreferences(userId: string, raw: unknown) {
+    const input = parsePreferencesUpdate(raw);
+    const owner = { user_id: new Types.ObjectId(userId), slot: 'main' };
+    await this.usersService.findUserById(userId);
+    const revision = input.revision === 0 ? { $or: [{ preferences_revision: 0 }, { preferences_revision: { $exists: false } }] } : { preferences_revision: input.revision };
+    const saved = await this.saveModel.findOneAndUpdate(
+      { ...owner, ...revision },
+      { $set: { cloud_preferences: input.preferences }, $inc: { preferences_revision: 1 } },
+      { new: true, runValidators: true },
+    ).exec();
+    if (!saved) throw new ConflictException('Preferences changed. Reload before retrying.');
+    return { revision: saved.preferences_revision, preferences: saved.cloud_preferences };
   }
 
   // CRIAR SALVAMENTO INICIAL
