@@ -237,6 +237,16 @@ export class GameSettingsService {
       return p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.y>=0 && p.x<=2500 && p.y<=2500 ? p : null;
     } catch { return null; }
   }
+  restoreCloudCheckpoint(owner:string, position:{x:number;y:number}):boolean {
+    if(this.account.accountId()!==owner || this.settingsOwner!==owner || !this.account.getAccessToken() ||
+       !Number.isFinite(position.x)||!Number.isFinite(position.y)||position.x<0||position.y<0||position.x>2500||position.y>2500) return false;
+    try {
+      const store=this.storage(); if(!store)return false;
+      store.setItem(this.account.storageKey('kerrsyzygy-position-v1'),JSON.stringify(position));
+      this.position={...position,owner};
+      return true; // GameWorld will collision-check before restoring the position.
+    }catch{return false;}
+  }
   toggleDamageNumbers(): void { this.showDamageNumbers = !this.showDamageNumbers; this.saveSettings(); }
   toggleTutorials(): void { this.showTutorials = !this.showTutorials; this.saveSettings(); }
   toggleHints(): void { this.hints = !this.hints; this.saveSettings(); }

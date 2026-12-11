@@ -3,6 +3,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { AuthModule } from "../auth/auth.module";
 import { InventoryModule } from "../inventory/inventory.module";
 import { AccountsModule } from "../users/accounts.module";
+import { Artifact, ArtifactSchema } from '../inventory/artifact.schema';
 import { Purchase, PurchaseSchema } from "./purchase.schema";
 import { PurchasesController } from "./purchases.controller";
 import { PurchasesService } from "./purchases.service";
@@ -14,6 +15,7 @@ import { PurchasesService } from "./purchases.service";
     InventoryModule,
     MongooseModule.forFeature([
       { name: Purchase.name, schema: PurchaseSchema },
+      { name: Artifact.name, schema: ArtifactSchema },
     ]),
   ],
   controllers: [PurchasesController],

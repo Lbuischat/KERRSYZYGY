@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { AccountsModule } from '../users/accounts.module';
 import { CharactersController } from "./characters.controller";
-@Module({ controllers: [CharactersController] })
+import { CharacterCatalogService } from './character-catalog.service';
+@Module({ imports:[AccountsModule], controllers: [CharactersController], providers:[CharacterCatalogService] })
 export class CharactersModule {}

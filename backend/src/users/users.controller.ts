@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { UsersService } from './users.service';
 import { SavesService } from '../saves/saves.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles, RolesGuard } from '../auth/roles.guard';
 import { Public } from '../auth/public.decorator';
 import {
   DtoPipe,
@@ -78,6 +79,20 @@ export class UsersController {
 
     return this.usersService.findUserById(request.user.sub);
   }
+
+  // These endpoints expose capabilities only; no cross-account data or admin mutations.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('dev_primary', 'dev_secondary')
+  @Get('dev/access')
+  async developerAccess(@Req() request: AuthenticatedRequest) {
+    const user = await this.usersService.findUserById(request.user!.sub);
+    return { role: user.role, directNavigation: true, testEnvironment: true };
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('dev_primary')
+  @Get('dev/primary')
+  primaryAccess() { return { role: 'dev_primary', primary: true }; }
 
   // GOOGLE LOGIN
 

@@ -12,6 +12,8 @@ import { NasaService } from "./nasa/nasa.service";
 import { ObservatoryService } from "./nasa/observatory.service";
 import { ITEM_CATALOG } from "./items/item-catalog";
 import { VILLAGE_ITEM_CATALOG } from "./items/village-item-catalog";
+import { CHARACTER_RULES } from "./characters/character-rules";
+import { DAILY_TEMPLATES } from "./quests/daily-rules";
 
 // Exercise the real module graph and HTTP routing without a database connection.
 describe("AppModule wiring (offline)", () => {
@@ -27,8 +29,8 @@ describe("AppModule wiring (offline)", () => {
           init: async () => undefined,
           updateOne: (filter: { code: string }) => ({
             exec: async () => {
-              if (name !== "Item") throw new Error("Unexpected model write");
-              seeded.push(filter.code);
+              if (!["Item","Character","QuestTemplate"].includes(name)) throw new Error("Unexpected model write");
+              seeded.push(`${name}:${filter.code}`);
             },
           }),
         };
@@ -42,7 +44,7 @@ describe("AppModule wiring (offline)", () => {
       .useValue(connection)
       .overrideProvider(ConfigService)
       .useValue({
-        get: () => undefined,
+        get: (key:string) => key==="JWT_SECRET" ? "test-only-module-wiring-secret" : undefined,
         getOrThrow: (key: string) => {
           if (key !== "JWT_SECRET") throw new Error("Unexpected configuration");
           return "test-only-module-wiring-secret";
@@ -53,17 +55,21 @@ describe("AppModule wiring (offline)", () => {
     try {
       await app.init();
       expect(registrations.sort()).toEqual([
+        "Artifact",
+        "Character",
         "Inventory",
         "Item",
+        "PlayerCharacter",
         "PlayerQuest",
         "Purchase",
+        "QuestTemplate",
         "Save",
         "User",
       ]);
       expect(seeded.sort()).toEqual(
-        [...ITEM_CATALOG, ...VILLAGE_ITEM_CATALOG]
-          .map((item) => item.code)
-          .sort(),
+        [...[...ITEM_CATALOG, ...VILLAGE_ITEM_CATALOG].map(item=>`Item:${item.code}`),
+          ...CHARACTER_RULES.map(rule=>`Character:${rule.id}`),
+          ...DAILY_TEMPLATES.map(t=>`QuestTemplate:daily-${t[0]}`)].sort(),
       );
       for (const service of [
         UsersService,
@@ -83,6 +89,11 @@ describe("AppModule wiring (offline)", () => {
         ["get", "/users/me"],
         ["get", "/saves/me"],
         ["get", "/saves/me/preferences"],
+        ["get", "/saves/me/checkpoint"],
+        ["patch", "/saves/me/checkpoint"],
+        ["get", "/saves/me/character"],
+        ["get", "/quests/me/daily"],
+        ["post", "/quests/me/daily/command"],
         ["patch", "/saves/me/preferences"],
         ["post", "/saves/me"],
         ["patch", "/saves/me"],

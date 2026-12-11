@@ -1,3 +1,4 @@
+import { backendBaseUrl } from './backend-url';
 import { Injectable, inject } from '@angular/core';
 import { AccountSessionService } from './account-session.service';
 import { PlayerService } from './player.service';
@@ -217,7 +218,7 @@ export class BackendReadService implements ObservatoryAccess {
   private readonly session = inject(AccountSessionService);
   private readonly player = inject(PlayerService);
   private readonly persistence = inject(GamePersistenceService);
-  private readonly baseUrl = 'http://localhost:3000';
+  private readonly baseUrl = backendBaseUrl();
 
   getCurrentUser(signal?: AbortSignal): Promise<unknown> {
     return this.get('/users/me', signal);
@@ -330,6 +331,7 @@ export class BackendReadService implements ObservatoryAccess {
 
   // Consulta o save autenticado; a marca antiga no navegador não autoriza entrar no mapa.
   async verifyConfirmedStart(): Promise<boolean> {
+    if (this.session.isGuest()) return this.session.hasCompletedStart();
     const token = this.session.getAccessToken();
     if (!token) throw new Error('Authentication required');
     const result = await this.getCurrentSave();
@@ -352,6 +354,10 @@ export class BackendReadService implements ObservatoryAccess {
 
   // Só confirma a seleção após o servidor aceitar o personagem.
   async selectCharacter(characterId: string): Promise<void> {
+    if (this.session.isGuest()) {
+      if (!CHARACTERS.some(character => character.id === characterId)) throw new Error('Invalid character');
+      return;
+    }
     const token = this.session.getAccessToken();
     if (!token) throw new Error('Authentication required');
     const response = await fetch(`${this.baseUrl}/saves/me/character`, {

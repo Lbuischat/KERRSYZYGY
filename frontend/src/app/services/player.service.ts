@@ -333,6 +333,18 @@ export class PlayerService {
     return true;
   }
 
+  // A daily reward is a confirmed server transition, never a client reward claim.
+  applyCloudDailyReward(owner:string,before:{credits:number;shopXp:number;xp:number;level:number},after:{credits:number;shopXp:number;xp:number;level:number}):boolean {
+    if(!isPlatformBrowser(this.platformId)||this.loadedOwner!==owner||this.accountSession.accountId()!==owner||!this.accountSession.getAccessToken())return false;
+    const previous=this.p();
+    if(Object.keys(before).some(k=>previous[k as keyof typeof before]!==before[k as keyof typeof before])||
+       !Object.values(after).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)||after.xp>=this.getXpRequired(after.level))return false;
+    const next={...previous,credits:after.credits,shopXp:after.shopXp,xp:after.xp,level:after.level};
+    localStorage.setItem(this.storageKey,JSON.stringify(next));
+    this.p.set(next);
+    if(after.level>previous.level)this.lastLevelUp.set(after.level);
+    return true;
+  }
   // Apply only a confirmed, reconciled server snapshot (never grant a reward locally).
   applyCloudProgress(accountId: string, value: {xp:number;level:number;shopXp:number}): boolean {
     if (!isPlatformBrowser(this.platformId) || this.loadedOwner !== accountId || this.accountSession.accountId() !== accountId || !this.accountSession.getAccessToken() ||

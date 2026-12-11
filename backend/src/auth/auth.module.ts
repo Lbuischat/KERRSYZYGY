@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { jwtSettings } from './test-environment';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Module({
@@ -9,13 +10,14 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.getOrThrow<string>('JWT_SECRET'),
-        signOptions: {
-          expiresIn: '1h',
-          algorithm: 'HS256',
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const { secret, issuer, audience } = jwtSettings(configService);
+        return {
+          secret,
+          signOptions: { expiresIn: '1h', algorithm: 'HS256', ...(issuer ? { issuer, audience } : {}) },
+          verifyOptions: issuer ? { issuer, audience } : {},
+        };
+      },
     }),
   ],
   providers: [JwtAuthGuard, { provide: APP_GUARD, useExisting: JwtAuthGuard }],

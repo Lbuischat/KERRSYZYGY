@@ -80,13 +80,11 @@ export const focusGuard:
 
 export const focusExitGuard:
   CanDeactivateFn<unknown> =
-  () => {
+  async () => {
 
-    const focusService =
-      inject(
-        FocusSessionService
-      );
-
+    const account = inject(AccountSessionService);
+    const focusService = inject(FocusSessionService);
+    if (account.temporaryOffline || await account.verifyDeveloperAccess()) return true;
 
     /*
      * Focus ativo:

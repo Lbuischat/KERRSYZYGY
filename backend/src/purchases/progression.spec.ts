@@ -22,7 +22,7 @@ const save = {
 };
 const xp = { usable: true, effect: { type: 'xp', value: 55 } };
 function fixture() {
-  let state = { ...structuredClone(save), quantity: 1, receipts: [] as any[] };
+  let state = { ...structuredClone(save), quantity: 1, receipts: [] as any[], artifacts: [] as any[] };
   let fail = false;
   let item: any = { _id: iid, ...xp };
   const session = {
@@ -38,6 +38,7 @@ function fixture() {
     endSession: jest.fn(async () => {}),
   };
   const read = (v: unknown) => ({
+    exec: async () => v,
     session: (s: unknown) => {
       expect(s).toBe(session);
       return { exec: async () => v };
@@ -89,9 +90,10 @@ function fixture() {
       return [{ toObject: () => rows[0] }];
     }),
   };
+  const artifacts={init:async()=>{},listIndexes:async()=>[{key:{save_id:1,item_id:1,bonus_type:1},unique:true,partialFilterExpression:{kind:'permanent-upgrade'}}],findOne:(f:any)=>read(state.artifacts.find(r=>r.bonus_type===f.bonus_type)),updateOne:(f:any,u:any,o:any)=>({exec:async()=>{expect(o.session).toBe(session);state.artifacts.push({...f,...u.$set});return {matchedCount:1};}})};
   const service = new PurchasesService(
     ...([
-      { startSession: async () => session },
+      { startSession: async () => session, model:()=>artifacts },
       saves,
       items,
       inventory,
@@ -113,6 +115,13 @@ function fixture() {
 }
 
 describe('Server progression and item use', () => {
+  it('records real applied artifact bonuses atomically, including retries and rollback',async()=>{
+    const f=fixture();f.setItem({_id:iid,usable:true,effect:{type:'upgrade',stats:{damage:0.2}}});
+    await f.service.consumeProgressItem(uid,input);await f.service.consumeProgressItem(uid,input);
+    expect(f.state().artifacts).toHaveLength(1);expect(f.state().artifacts[0]).toMatchObject({bonus_type:'damage',bonus_value:0.2,upgrade_level:1});
+    const rollback=fixture();rollback.setItem({_id:iid,usable:true,effect:{type:'upgrade',stats:{damage:0.2}}});rollback.fail();
+    await expect(rollback.service.consumeProgressItem(uid,input)).rejects.toThrow();expect(rollback.state().artifacts).toHaveLength(0);expect(rollback.state().quantity).toBe(1);expect(rollback.state().permanent_upgrades.damage).toBe(0);
+  });
   it('rejects client supplied reward, quantity and account', () => {
     expect(parseProgressItem(input)).toEqual(input);
     for (const fields of [

@@ -17,6 +17,7 @@ import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { DtoPipe } from '../auth/auth-input.dto';
 import { parseProfile, parseCharacter } from './save-input.dto';
 import { parsePreferencesUpdate } from './preferences';
+import { parseCheckpointUpdate } from './checkpoint';
 import type { ProfileDto, CharacterDto } from './save-input.dto';
 
 @Controller('saves')
@@ -63,6 +64,18 @@ export class SavesController {
     return this.savesService.updatePreferences(request.user.sub, body);
   }
 
+  @Get('me/checkpoint')
+  getCheckpoint(@Req() request: AuthenticatedRequest) {
+    if(!request.user) throw new UnauthorizedException();
+    return this.savesService.getCheckpoint(request.user.sub);
+  }
+
+  @Patch('me/checkpoint')
+  updateCheckpoint(@Req() request: AuthenticatedRequest,@Body(new DtoPipe(parseCheckpointUpdate)) body:unknown) {
+    if(!request.user) throw new UnauthorizedException();
+    return this.savesService.updateCheckpoint(request.user.sub,body);
+  }
+
   @Patch('me/profile')
   async updateProfile(
     @Req() request: AuthenticatedRequest,
@@ -73,6 +86,12 @@ export class SavesController {
     }
     const save = await this.savesService.updateProfile(request.user.sub, body);
     return { save };
+  }
+
+  @Get('me/character')
+  getCharacter(@Req() request: AuthenticatedRequest) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.savesService.getCharacter(request.user.sub);
   }
 
   @Patch('me/character')

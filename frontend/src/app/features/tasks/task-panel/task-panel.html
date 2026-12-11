@@ -36,6 +36,10 @@
     </div>
   </div>
 
+  <div *ngIf="cloudDaily" aria-live="polite" class="quest-actions">
+    <small>{{ dailyCloudMessage | gameText }}</small>
+    <button type="button" class="quest-action secondary" [disabled]="dailyCloudBusy" (click)="refreshDaily()">{{ "Refresh" | gameText }}</button>
+  </div>
   <!-- DAILY COMPLETED -->
   <div
     class="daily-limit-message"
@@ -92,7 +96,7 @@
       <button
         type="button"
         class="quest-action primary"
-        [disabled]="focusActive"
+        [disabled]="focusActive || dailyCloudBusy"
         (click)="completeDaily()"
       >
         {{ "COMPLETE" | gameText }}
@@ -103,6 +107,7 @@
         class="quest-action secondary"
         [disabled]="
           focusActive ||
+          dailyCloudBusy ||
           dailyChanges >= maxDailyChanges ||
           dailyCompletedCount >= 9
         "

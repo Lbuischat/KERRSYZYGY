@@ -12,14 +12,18 @@ import {
 import type { AuthenticatedRequest } from "../auth/jwt-auth.guard";
 import { DtoPipe } from "../auth/auth-input.dto";
 import { parseQuestCommand } from "./quest-input";
+import { DailyService } from './daily.service';
+import { parseDailyCommand } from './daily-rules';
 import { QuestsService } from "./quests.service";
 @Controller("quests/me")
 export class QuestsController {
-  constructor(private readonly quests: QuestsService) {}
+  constructor(private readonly quests: QuestsService,private readonly daily:DailyService) {}
   private user(req: AuthenticatedRequest) {
     if (!req.user) throw new UnauthorizedException();
     return req.user.sub;
   }
+  @Get("daily") getDaily(@Req() req:AuthenticatedRequest){return this.daily.get(this.user(req));}
+  @Post("daily/command") dailyCommand(@Req() req:AuthenticatedRequest,@Body(new DtoPipe(parseDailyCommand)) body:unknown){return this.daily.command(this.user(req),body);}
   @Get("personal") list(
     @Req() req: AuthenticatedRequest,
     @Query("before") before?: string,

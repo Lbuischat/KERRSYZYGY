@@ -64,6 +64,34 @@ export class Settings implements OnDestroy {
     } catch (error) { if (current()) this.loadoutMessage = error instanceof Error ? error.message : 'Loadout sync unavailable.'; }
     finally { this.loadoutBusy = false; }
   }
+  checkpointBusy=false;
+  checkpointMessage='';
+  async syncCheckpoint(direction:'upload'|'download'):Promise<void> {
+    if(this.checkpointBusy||this.destroyed)return;
+    const owner=this.account.accountId(), token=this.account.getAccessToken();
+    if(!owner||!token){this.checkpointMessage='Sign in to synchronize the checkpoint.';return;}
+    const current=()=>!this.destroyed&&this.account.accountId()===owner&&this.account.getAccessToken()===token;
+    const local=this.settings.readCheckpoint();
+    this.checkpointBusy=true;
+    try {
+      const raw=await this.cloud.getCloudCheckpoint();
+      if(!current())return;
+      const remote=checkedCheckpoint(raw);
+      if(JSON.stringify(local)!==JSON.stringify(this.settings.readCheckpoint()))throw new Error('Local checkpoint changed. Try again.');
+      if(direction==='upload'){
+        if(!local)throw new Error('No local checkpoint saved yet.');
+        const confirmed=checkedCheckpoint(await this.cloud.saveCloudCheckpoint(owner,remote.revision,local));
+        if(!current())return;
+        if(confirmed.revision!==remote.revision+1||JSON.stringify(confirmed.position)!==JSON.stringify(local))throw new Error('Cloud checkpoint not confirmed.');
+        this.checkpointMessage='Checkpoint saved to cloud.';
+      }else{
+        if(!remote.position)throw new Error('No cloud checkpoint saved yet.');
+        if(!this.settings.restoreCloudCheckpoint(owner,remote.position))throw new Error('Could not restore checkpoint.');
+        this.checkpointMessage='Checkpoint restored. Return to the game; position will be checked for collisions.';
+      }
+    }catch(error){if(current())this.checkpointMessage=error instanceof Error?error.message:'Checkpoint sync unavailable.';}
+    finally{this.checkpointBusy=false;}
+  }
   cloudBusy = false;
   cloudMessage = '';
   ngOnDestroy(): void { this.destroyed = true; }
@@ -147,4 +175,11 @@ export class Settings implements OnDestroy {
 
     return index < litCount ? 'lit' : '';
   }
+}
+export function checkedCheckpoint(raw:unknown):{revision:number;position:{x:number;y:number}|null} {
+  if(!raw||typeof raw!=='object')throw new Error('Invalid checkpoint response.');
+  const r=raw as {revision:number;position:{x:number;y:number}|null};
+  if(!Number.isSafeInteger(r.revision)||r.revision<0||r.revision>2147483647||
+    (r.position!==null&&(!r.position||!Number.isFinite(r.position.x)||!Number.isFinite(r.position.y)||r.position.x<0||r.position.y<0||r.position.x>2500||r.position.y>2500)))throw new Error('Invalid checkpoint response.');
+  return {revision:r.revision,position:r.position===null?null:{x:r.position.x,y:r.position.y}};
 }

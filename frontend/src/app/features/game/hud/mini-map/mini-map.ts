@@ -8,6 +8,7 @@ import {
 
 import { GameSettingsService } from '../../settings/settings.service';
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
+import { ProceduralPreview } from '../../procedural/procedural-preview';
 import { FocusSessionService } from '../../../../services/tasks/focus-session';
 import {
   toSignal
@@ -25,7 +26,7 @@ export interface MiniMapEntity {
 @Component({
   selector: 'app-mini-map',
   standalone: true,
-  imports: [GameplayTextPipe],
+  imports: [GameplayTextPipe, ProceduralPreview],
   templateUrl: './mini-map.html',
   styleUrl: './mini-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   ConflictException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -10,6 +11,9 @@ import { Save, SaveDocument } from './save.schema';
 import { UsersService } from '../users/users.service';
 import { parseProfile, parseCharacter } from './save-input.dto';
 import { parsePreferences, parsePreferencesUpdate } from './preferences';
+import { Character, PlayerCharacter } from '../characters/character.schema';
+import { CHARACTER_RULES } from '../characters/character-rules';
+import { parseCheckpointUpdate, parseResumePosition } from './checkpoint';
 
 @Injectable()
 export class SavesService {
@@ -48,6 +52,26 @@ export class SavesService {
     ).exec();
     if (!saved) throw new ConflictException('Preferences changed. Reload before retrying.');
     return { revision: saved.preferences_revision, preferences: saved.cloud_preferences };
+  }
+
+  async getCheckpoint(userId:string) {
+    const save = await this.getCurrentSave(userId);
+    if (!save) throw new NotFoundException('Save not found.');
+    const p = save.resume_position;
+    return {revision:save.checkpoint_revision??0,position:p?parseResumePosition({x:p.x,y:p.y}):null};
+  }
+
+  async updateCheckpoint(userId:string, raw:unknown) {
+    const input = parseCheckpointUpdate(raw);
+    await this.usersService.findUserById(userId);
+    const rev = input.revision===0 ? {$or:[{checkpoint_revision:0},{checkpoint_revision:{$exists:false}}]} : {checkpoint_revision:input.revision};
+    const save = await this.saveModel.findOneAndUpdate(
+      {user_id:new Types.ObjectId(userId),slot:'main',...rev},
+      {$set:{resume_position:input.position},$inc:{checkpoint_revision:1}},
+      {new:true,runValidators:true},
+    ).exec();
+    if(!save) throw new ConflictException('Checkpoint changed. Reload before retrying.');
+    return {revision:save.checkpoint_revision,position:input.position};
   }
 
   // CRIAR SALVAMENTO INICIAL
@@ -103,11 +127,14 @@ export class SavesService {
   async updateProfile(userId: string, body: unknown) {
     await this.usersService.findUserById(userId);
     const profile = parseProfile(body);
+    // Only the character-selection transaction may change these two fields.
+    const {characterName: _characterName, characterCreated: _characterCreated, ...editable} = profile;
+    const fields = Object.fromEntries(Object.entries(editable).map(([key,value])=>[`profile.${key}`,value]));
 
     const save = await this.saveModel
       .findOneAndUpdate(
         { user_id: new Types.ObjectId(userId), slot: 'main' },
-        { $set: { profile } },
+        { $set: fields },
         { new: true, runValidators: true },
       )
       .exec();
@@ -121,21 +148,37 @@ export class SavesService {
   async selectCharacter(userId: string, body: unknown) {
     const { characterId: id } = parseCharacter(body);
     await this.createSave(userId);
-    const save = await this.saveModel
-      .findOneAndUpdate(
-        { user_id: new Types.ObjectId(userId), slot: 'main' },
-        {
-          $set: {
-            'profile.characterName': id,
-            'profile.characterCreated': true,
-            start_completed: true,
-          },
-        },
-        { new: true, runValidators: true },
-      )
-      .exec();
+    const catalog = this.saveModel.db.model<Character>(Character.name);
+    const links = this.saveModel.db.model<PlayerCharacter>(PlayerCharacter.name);
+    await Promise.all([catalog.init(), links.init()]);
+    const indexes = await links.listIndexes();
+    if(!indexes.some(i=>i.unique===true&&!i.sparse&&(!i.collation||i.collation.locale==='simple')&&JSON.stringify(i.key)===JSON.stringify({save_id:1,slot:1})&&(!i.partialFilterExpression||JSON.stringify(i.partialFilterExpression)===JSON.stringify({slot:'selected'}))))throw new ServiceUnavailableException('Character links are not ready.');
+
+    // Both documents are updated in one transaction; do not overwrite legacy sample records.
+    return this.saveModel.db.transaction(async session => {
+      const character = await catalog.findOne({code:id}).session(session).exec();
+      if (!character) throw new ServiceUnavailableException('Character catalogue is not ready.');
+      const save = await this.saveModel.findOneAndUpdate(
+        {user_id:new Types.ObjectId(userId),slot:'main'},
+        {$set:{'profile.characterName':id,'profile.characterCreated':true,start_completed:true}},
+        {new:true,runValidators:true,session},
+      ).exec();
+      if (!save) throw new NotFoundException('Save not found.');
+      await links.updateOne({save_id:save._id,slot:'selected'},
+        {$set:{character_id:character._id,selected_at:new Date()},$setOnInsert:{save_id:save._id,slot:'selected'}},
+        {upsert:true,runValidators:true,session}).exec();
+      return save;
+    });
+  }
+
+  // Read progression from the save rather than maintaining a duplicate level or HP.
+  // Older saves can still be read; the link is created on their next character selection.
+  async getCharacter(userId:string) {
+    const save = await this.getCurrentSave(userId);
     if (!save) throw new NotFoundException('Save not found.');
-    return save;
+    const rule = CHARACTER_RULES.find(r=>r.id===save.profile?.characterName);
+    if (!rule || !save.profile?.characterCreated) return {character:null};
+    return {character:{...rule,level:save.current_levels,health:save.current_health}};
   }
 
   // CONCLUIR TUTORIAL
@@ -155,7 +198,7 @@ export class SavesService {
     await this.usersService.findUserById(userId);
     const save = await this.saveModel
       .findOneAndUpdate(
-        { user_id: new Types.ObjectId(userId), slot: 'main' },
+        { user_id: new Types.ObjectId(userId), slot: 'main', ...(field==='start_completed'?{'profile.characterCreated':true,'profile.characterName':{$in:CHARACTER_RULES.map(r=>r.id)}}:{}) },
         { $set: { [field]: true } },
         { new: true, runValidators: true },
       )

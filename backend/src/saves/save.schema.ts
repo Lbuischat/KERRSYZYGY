@@ -5,6 +5,8 @@ import { PlayerProfile, PlayerProfileSchema } from "./player-profile.schema";
 import { emptyUpgrades, UPGRADE_LIMITS } from "../purchases/progression";
 import type { PermanentUpgrades } from "../purchases/progression";
 
+import type { DailyState } from '../quests/daily-rules';
+
 export type SaveDocument = HydratedDocument<Save>;
 
 export const EQUIPMENT_SLOTS = [
@@ -159,6 +161,17 @@ export class Save {
 
   @Prop({ type: Number, min: 0, default: 0, validate: Number.isSafeInteger })
   preferences_revision?: number;
+
+  // Visual resume hint, not authoritative position. The client must collision-check it.
+  @Prop({type: new MongooseSchema({x:{type:Number,required:true,min:0,max:2500},y:{type:Number,required:true,min:0,max:2500}},{_id:false}),default:undefined})
+  resume_position?: {x:number;y:number};
+
+  @Prop({type:Number,default:0,min:0,validate:Number.isSafeInteger})
+  checkpoint_revision?: number;
+
+  // Daily state is committed atomically with server rewards; no client-owned counter.
+  @Prop({type:new MongooseSchema({date:{type:String,required:true},order:{type:[Number],required:true},completed:{type:Number,min:0,max:10,required:true},changes:{type:Number,min:0,max:3,required:true},revision:{type:Number,min:0,max:13,required:true}},{_id:false}),default:undefined})
+  daily_progress?:DailyState;
 
   created_at!: Date;
 

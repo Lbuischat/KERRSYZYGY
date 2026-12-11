@@ -4,6 +4,7 @@ import { APP_FILTER } from "@nestjs/core";
 import { MongooseModule } from "@nestjs/mongoose";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
+import { databaseOptions } from "./auth/test-environment";
 import { AuthModule } from "./auth/auth.module";
 import { MongoExceptionFilter } from "./core/exceptions/mongo-exception.filter";
 import { InventoryModule } from "./inventory/inventory.module";
@@ -23,9 +24,7 @@ import { CharactersModule } from "./characters/characters.module";
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        uri: configService.get<string>("MONGODB_URI"),
-      }),
+      useFactory: (configService: ConfigService) => databaseOptions(configService),
     }),
     AuthModule,
     AccountsModule,

@@ -12,6 +12,8 @@ import { randomBytes } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import { User, UserDocument } from './user.schema';
 import { Save, SaveDocument } from '../saves/save.schema';
+import { effectiveRole } from '../auth/user-role';
+import { testMode } from '../auth/test-environment';
 
 @Injectable()
 export class UsersService {
@@ -26,6 +28,10 @@ export class UsersService {
     private readonly connection: Connection,
     private readonly config: ConfigService,
   ) {}
+
+  private publicRole(user: UserDocument) {
+    return effectiveRole(user.role, testMode(this.config));
+  }
 
   // CADASTRO
 
@@ -85,6 +91,7 @@ export class UsersService {
           _id: savedUser._id,
           username: savedUser.username,
           email: savedUser.email,
+          role: this.publicRole(savedUser),
         };
       });
     } catch (error: unknown) {
@@ -120,6 +127,7 @@ export class UsersService {
       _id: user._id,
       username: user.username,
       email: user.email,
+      role: this.publicRole(user),
     };
   }
 
@@ -136,6 +144,7 @@ export class UsersService {
       _id: user._id,
       username: user.username,
       email: user.email,
+      role: this.publicRole(user),
     };
   }
 
@@ -170,6 +179,7 @@ export class UsersService {
       _id: user._id,
       username: user.username,
       email: user.email,
+      role: this.publicRole(user),
     };
   }
 
@@ -190,7 +200,7 @@ export class UsersService {
     }
     const email = payload.email.trim().toLowerCase();
     const publicUser = (user: UserDocument) => ({
-      _id: user._id, username: user.username, email: user.email,
+      _id: user._id, username: user.username, email: user.email, role: this.publicRole(user),
     });
     // Identidade estável do Google; não vincula automaticamente por e-mail.
     const linked = await this.userModel.findOne({ googleId: payload.sub });

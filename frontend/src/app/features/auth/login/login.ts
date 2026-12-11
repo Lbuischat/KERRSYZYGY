@@ -1,3 +1,4 @@
+import { backendBaseUrl } from '../../../services/backend-url';
 import {
   AfterViewInit,
   Component,
@@ -210,7 +211,7 @@ export class Login implements AfterViewInit, OnDestroy {
 
     }
 
-    this.waitForGoogle();
+    if (!this.accountSession.temporaryOffline) this.waitForGoogle();
 
   }
 
@@ -255,11 +256,18 @@ export class Login implements AfterViewInit, OnDestroy {
     // Begin request
     // ---------------------------------------------------------
 
+    // UI-only test: never send passwords or issue a fake token.
+    if (this.accountSession.temporaryOffline) {
+      this.password = '';
+      this.accountSession.visitOfflinePage('/start');
+      void this.router.navigateByUrl('/start');
+      return;
+    }
     this.isLoggingIn = true;
 
 
     this.http.post<unknown>(
-      'http://localhost:3000/users/login',
+      `${backendBaseUrl()}/users/login`,
       {
         email,
         password: this.password
@@ -340,6 +348,14 @@ export class Login implements AfterViewInit, OnDestroy {
   // LOGIN SUCCESS
   // =========================================================
 
+  enterGuest(): void {
+    if (this.isLoggingIn) return;
+    this.accountSession.activateGuest();
+    this.playerService.reloadForCurrentAccount();
+    this.focusService.reloadForCurrentAccount();
+    void this.router.navigateByUrl('/start');
+  }
+
   private async finishLogin(response: unknown): Promise<void> {
 
 
@@ -399,7 +415,9 @@ export class Login implements AfterViewInit, OnDestroy {
       if (this.destroyed || token !== this.accountSession.getAccessToken()) return;
       // Ambos os métodos de login abrem a tela Start; nunca o mapa diretamente.
       // O próprio Start decide o próximo passo após o clique do jogador.
-      if (!await this.router.navigateByUrl('/start')) {
+      const destination = await this.accountSession.verifyDeveloperAccess() ? '/dev/access' : '/start';
+      if (this.destroyed || token !== this.accountSession.getAccessToken()) return;
+      if (!await this.router.navigateByUrl(destination)) {
         throw new Error('Start navigation blocked');
       }
     } catch {
@@ -486,7 +504,7 @@ export class Login implements AfterViewInit, OnDestroy {
         // -----------------------------------------------------
 
         this.http.post<unknown>(
-          'http://localhost:3000/users/google',
+          `${backendBaseUrl()}/users/google`,
           {
             credential: response.credential
           }

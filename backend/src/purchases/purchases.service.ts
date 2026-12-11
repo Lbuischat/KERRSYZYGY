@@ -14,6 +14,8 @@ import { merchantOffer } from './merchant-catalog';
 import { Item, ItemDocument } from '../items/item.schema';
 import { Save, SaveDocument } from '../saves/save.schema';
 import { Purchase, PurchaseDocument } from './purchase.schema';
+import { Artifact } from '../inventory/artifact.schema';
+import type { UpgradeStat } from './progression';
 import {
   parseProgressItem,
   progressFromItem,
@@ -326,6 +328,13 @@ export class PurchasesService {
     if (!/^[a-fA-F0-9]{24}$/.test(userId))
       throw new BadRequestException('Invalid user ID.');
     await this.ensureReady();
+    const candidate = await this.items.findOne({code:input.itemCode}).exec();
+    if(candidate?.effect?.['type']==='upgrade') {
+      const artifacts=this.connection.model<Artifact>(Artifact.name);
+      await artifacts.init();
+      const indexes=await artifacts.listIndexes();
+      if(!indexes.some(i=>i.unique===true&&!i.sparse&&(!i.collation||i.collation.locale==='simple')&&JSON.stringify(i.key)===JSON.stringify({save_id:1,item_id:1,bonus_type:1})&&(!i.partialFilterExpression||JSON.stringify(i.partialFilterExpression)===JSON.stringify({kind:'permanent-upgrade'}))))throw new ServiceUnavailableException('Artifact storage is not ready.');
+    }
     const session = await this.connection.startSession();
     try {
       const receipt = await session.withTransaction(async () => {
@@ -384,6 +393,20 @@ export class PurchasesService {
           .exec();
         if (progress.matchedCount !== 1)
           throw new ConflictException('Save changed.');
+        if(changes.permanent_upgrades){
+          if(candidate?.effect?.['type']!=='upgrade')throw new ConflictException('Item definition changed. Retry.');
+          const artifacts=this.connection.model<Artifact>(Artifact.name);
+          const old=checkedUpgrades(save.permanent_upgrades),next=checkedUpgrades(changes.permanent_upgrades);
+          for(const stat of Object.keys(next) as UpgradeStat[]){
+            const delta=Math.round((next[stat]-old[stat])*10000)/10000;
+            if(delta<=0)continue;
+            const key={...ownership,kind:'permanent-upgrade' as const,bonus_type:stat};
+            const existing=await artifacts.findOne(key).session(session).exec();
+            const count=existing?.upgrade_level??0, value=existing?.bonus_value??0;
+            if(!Number.isSafeInteger(count)||count<0||count>=MAX_BALANCE||!Number.isFinite(value)||value<0)throw new ConflictException('Invalid artifact history.');
+            await artifacts.updateOne(key,{$set:{upgrade_level:count+1,bonus_value:Math.round((value+delta)*10000)/10000},$setOnInsert:key},{upsert:true,session,runValidators:true}).exec();
+          }
+        }
         const [created] = await this.purchases.create(
           [
             {

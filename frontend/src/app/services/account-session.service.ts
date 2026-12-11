@@ -1,5 +1,8 @@
 
 import { isPlatformBrowser } from '@angular/common';
+import { backendBaseUrl } from './backend-url';
+import { isTemporaryOfflineMode } from './temporary-offline-mode';
+import { OFFLINE_TEST_ACCOUNT } from './temporary-offline-policy';
 
 import {
   Injectable,
@@ -10,11 +13,19 @@ import {
 
 export type JourneyStage = 'start' | 'character' | 'productivity' | 'playerinfo' | 'game';
 
+export type AccountRole = 'user' | 'dev_primary' | 'dev_secondary' | 'guest';
+
+function parseRole(value: unknown): AccountRole {
+  return value === 'dev_primary' || value === 'dev_secondary' ? value : 'user';
+}
+
 interface SessionInfo {
   accountId: string;
   username: string;
   accessToken?: string;
   journeyStage?: JourneyStage;
+  role?: AccountRole;
+  normalFlow?: boolean;
 }
 
 @Injectable({
@@ -23,6 +34,7 @@ interface SessionInfo {
 export class AccountSessionService {
 
   private readonly platformId = inject(PLATFORM_ID);
+  readonly temporaryOffline = isTemporaryOfflineMode();
 
   private readonly sessionKey =
     'kerrsyzygy-current-account';
@@ -42,6 +54,60 @@ export class AccountSessionService {
     this.initialSession?.username ?? ''
   );
 
+  private readonly roleState = signal<AccountRole>(this.initialSession?.role ?? 'user');
+  readonly role = this.roleState.asReadonly();
+  private readonly normalFlowState = signal(this.initialSession?.normalFlow ?? false);
+  readonly normalFlow = this.normalFlowState.asReadonly();
+
+  isGuest(): boolean { return this.role() === 'guest' && !!this.accountId()?.startsWith('guest-'); }
+
+  async verifyDeveloperAccess(): Promise<boolean> {
+    const token = this.getAccessToken();
+    if (!token || this.normalFlow() || !['dev_primary', 'dev_secondary'].includes(this.role())) return false;
+    try {
+      const response = await fetch(`${backendBaseUrl()}/users/dev/access`, {
+        headers: {Authorization: `Bearer ${token}`}, cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok || token !== this.getAccessToken()) return false;
+      const data = await response.json() as Record<string, unknown>;
+      return token === this.getAccessToken() && !this.normalFlow() && data['directNavigation'] === true && data['testEnvironment'] === true &&
+        (data['role'] === 'dev_primary' || data['role'] === 'dev_secondary');
+    } catch { return false; }
+  }
+
+  // Only called after the route verifies permissions with the server.
+  visitDeveloperPage(path: string): void {
+    const target = (['start','character','productivity','playerinfo'] as const).find(stage => path === `/${stage}`);
+    this.setJourneyStage(target ?? 'game');
+  }
+
+  setNormalFlow(value: boolean): void {
+    this.normalFlowState.set(value);
+    this.setJourneyStage('start');
+  }
+
+  // Local-only UI access. Never assign a developer role or a fake JWT.
+  visitOfflinePage(path: string): void {
+    if (!this.temporaryOffline) return;
+    this.token.set(null);
+    this.accountId.set(OFFLINE_TEST_ACCOUNT);
+    this.accountName.set('Teste local');
+    this.roleState.set('guest');
+    this.normalFlowState.set(false);
+    const stage = (['start','character','productivity','playerinfo'] as const).find(value => path === `/${value}`);
+    this.setJourneyStage(stage ?? 'game');
+  }
+
+  activateGuest(): void {
+    if (this.temporaryOffline) { this.visitOfflinePage('/start'); return; }
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.endSession();
+    this.accountId.set(`guest-${crypto.randomUUID()}`);
+    this.accountName.set('Visitante');
+    this.roleState.set('guest');
+    this.setJourneyStage('start');
+  }
+
   private readonly token = signal<string | null>(
     this.initialSession?.accessToken ?? null
   );
@@ -55,7 +121,7 @@ export class AccountSessionService {
       start: 'character', character: 'productivity',
       productivity: 'playerinfo', playerinfo: 'game'
     };
-    if (!this.getAccessToken() || this.stage() !== from || next[from] !== to) return false;
+    if ((!this.getAccessToken() && !this.isGuest()) || this.stage() !== from || next[from] !== to) return false;
     this.setJourneyStage(to);
     return true;
   }
@@ -66,9 +132,9 @@ export class AccountSessionService {
     this.stage.set(value);
     const token = this.getAccessToken();
     const accountId = this.accountId();
-    if (token && accountId && isPlatformBrowser(this.platformId)) {
+    if ((token || this.isGuest()) && accountId && isPlatformBrowser(this.platformId)) {
       sessionStorage.setItem(this.sessionKey, JSON.stringify({
-        accountId, username: this.accountName(), accessToken: token, journeyStage: value
+        accountId, username: this.accountName(), accessToken: token, journeyStage: value, role: this.role(), normalFlow: this.normalFlow()
       }));
     }
   }
@@ -88,7 +154,7 @@ export class AccountSessionService {
   // The backend verifies the JWT signature. This client-side check
   // only prevents sending expired tokens or tokens from another account.
   getAccessToken(): string | null {
-    return this.validToken(this.token(), this.accountId());
+    return this.temporaryOffline ? null : this.validToken(this.token(), this.accountId());
   }
 
   private validToken(value: unknown, accountId: string | null): string | null {
@@ -122,7 +188,7 @@ export class AccountSessionService {
 
   activateFromBackend(response: unknown): boolean {
 
-    if (!response || typeof response !== 'object') {
+    if (this.temporaryOffline || !response || typeof response !== 'object') {
       return false;
     }
 
@@ -169,6 +235,7 @@ export class AccountSessionService {
       accountId,
       username,
       journeyStage: 'start',
+      role: parseRole(user['role']),
       ...(accessToken ? { accessToken } : {})
     };
 
@@ -181,6 +248,8 @@ export class AccountSessionService {
 
     this.verifiedStart = null;
     this.stage.set('start');
+    this.roleState.set(session.role ?? 'user');
+    this.normalFlowState.set(false);
     this.token.set(accessToken);
     this.accountId.set(accountId);
     this.accountName.set(username);
@@ -253,6 +322,8 @@ export class AccountSessionService {
     this.verifiedStart = null;
     this.stage.set('start');
     this.token.set(null);
+    this.roleState.set('user');
+    this.normalFlowState.set(false);
     this.accountId.set(null);
     this.accountName.set('');
   }
@@ -262,6 +333,8 @@ export class AccountSessionService {
   // =========================================
 
   private readSession(): SessionInfo | null {
+    // Ignore real sessions, even if a token was manually copied to this origin.
+    if (this.temporaryOffline) return {accountId: OFFLINE_TEST_ACCOUNT, username: 'Teste local', role: 'guest', journeyStage: 'start'};
 
     if (!isPlatformBrowser(this.platformId)) {
       return null;
@@ -298,6 +371,8 @@ export class AccountSessionService {
 
       return {
         accountId: session['accountId'],
+        role: session['accountId'].startsWith('guest-') ? 'guest' : parseRole(session['role']),
+        normalFlow: session['normalFlow'] === true,
         username:
           typeof session['username'] === 'string'
             ? session['username']
@@ -316,7 +391,8 @@ export class AccountSessionService {
 
     return (
       typeof value === 'string' &&
-      /^(mongo|google)-[a-zA-Z0-9_-]{1,100}$/.test(value)
+      value !== OFFLINE_TEST_ACCOUNT &&
+      /^(mongo|google|guest)-[a-zA-Z0-9_-]{1,100}$/.test(value)
     );
   }
 }

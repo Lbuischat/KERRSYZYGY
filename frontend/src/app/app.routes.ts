@@ -1,6 +1,7 @@
 
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
+import { requireLocalPreview } from './features/game/procedural/local-preview.guard';
 import { AccountSessionService } from './services/account-session.service';
 import { BackendReadService } from './services/backend-read.service';
 import { FocusSessionService } from './services/tasks/focus-session';
@@ -17,11 +18,13 @@ import {
   focusExitGuard
 } from './services/tasks/focus-guard';
 
-// Cada login inicia a sequência. Não há atalhos via Focus, URL ou save antigo.
-const requireJourney: CanActivateFn = (_route, state) => {
+// Cada login normal inicia a sequência. Somente desenvolvedores validados pelo servidor têm acesso direto.
+const requireJourney: CanActivateFn = async (_route, state) => {
   const account = inject(AccountSessionService);
+  if (account.temporaryOffline) { account.visitOfflinePage(state.url.split(/[?#]/)[0]); return true; }
   const router = inject(Router);
-  if (!account.getAccessToken()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  if (!account.getAccessToken() && !account.isGuest()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  if (await account.verifyDeveloperAccess()) { account.visitDeveloperPage(state.url.split(/[?#]/)[0]); return true; }
   const stage = account.journeyStage();
   const target = state.url.split(/[?#]/)[0];
   if (stage !== 'game') {
@@ -33,10 +36,17 @@ const requireJourney: CanActivateFn = (_route, state) => {
 // O save continua sendo verificado pelo servidor antes de abrir o jogo.
 const requireConfirmedCharacter: CanActivateFn = async (_route, state) => {
   const account = inject(AccountSessionService);
+  if (account.temporaryOffline) { account.visitOfflinePage(state.url.split(/[?#]/)[0]); return true; }
   const router = inject(Router);
   const backend = inject(BackendReadService);
   const focus = inject(FocusSessionService);
-  if (!account.getAccessToken()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  if (!account.getAccessToken() && !account.isGuest()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
+  if (await account.verifyDeveloperAccess()) { account.visitDeveloperPage(state.url.split(/[?#]/)[0]); return true; }
+  if (account.isGuest()) {
+    if (!account.hasCompletedStart()) { account.resetJourney(); return router.createUrlTree(['/start']); }
+    if (account.journeyStage() === 'game' && focus.active && state.url.split(/[?#]/)[0] !== '/game') return router.createUrlTree(['/game']);
+    return true;
+  }
   try {
     const completed = account.confirmedStartForSession() ?? await backend.verifyConfirmedStart();
     if (!completed) {
@@ -50,7 +60,23 @@ const requireConfirmedCharacter: CanActivateFn = async (_route, state) => {
   }
 };
 
+const requireDeveloper: CanActivateFn = async () => {
+  const account = inject(AccountSessionService);
+  // Only the navigation panel, not developer privileges, is available offline.
+  if (account.temporaryOffline) { account.visitOfflinePage('/dev/access'); return true; }
+  const router = inject(Router);
+  return await account.verifyDeveloperAccess() ? true : router.createUrlTree(['/'], {queryParams: {login: '1'}});
+};
+
 export const routes: Routes = [
+  { path: 'dev/access', canActivate: [requireDeveloper], loadComponent: () => import('./features/game/dev-access/dev-access').then(m => m.DevAccess) },
+
+  // Previa local isolada: nao altera os guards das paginas reais.
+  {
+    path: 'dev/procedural',
+    canActivate: [requireLocalPreview],
+    loadComponent: () => import('./features/game/procedural/procedural-dev-page').then(m => m.ProceduralDevPage)
+  },
 
   // ENTRY
   {

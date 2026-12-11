@@ -16,6 +16,8 @@ import { Router } from '@angular/router';
 import { PlayerService } from '../../../services/player.service';
 import { AccountSessionService } from '../../../services/account-session.service';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
+import { GamePersistenceService } from '../../../services/game-persistence.service';
+import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,type DailySnapshot } from '../../../services/daily-cloud';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
 type QuestMode = 'normal' | 'focus';
@@ -64,6 +66,59 @@ export class TaskPanel implements OnInit, OnDestroy {
   private readonly playerService = inject(PlayerService);
   private readonly accountSession = inject(AccountSessionService);
   private readonly focusService = inject(FocusSessionService);
+
+  private readonly cloud=inject(GamePersistenceService);
+  private dailyRemote:DailySnapshot|null=null;
+  private destroyed=false;
+  dailyCloudBusy=false;
+  dailyCloudMessage='';
+  get cloudDaily():boolean{return !!this.accountSession.accountId()?.startsWith('mongo-');}
+  private localDailyBalance(){return {credits:this.playerService.credits(),shopXp:this.playerService.shopXp(),xp:this.playerService.xp(),level:this.playerService.level()};}
+  private async syncDaily(action?:'complete'|'swap'):Promise<void>{
+    if(!this.cloudDaily||this.dailyCloudBusy||this.destroyed)return;
+    const owner=this.accountSession.accountId()!,token=this.accountSession.getAccessToken();
+    if(!token||!navigator.locks){this.dailyCloudMessage='Sign in to synchronize daily missions.';return;}
+    const current=()=>{if(this.destroyed||this.accountSession.accountId()!==owner||this.accountSession.getAccessToken()!==token)throw new Error('Session changed.');};
+    this.dailyCloudBusy=true;
+    try{
+      await navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
+        if(!lock)throw new Error('Another operation is in progress.');
+        current();
+        const key=this.accountSession.storageKey('kerr-daily-pending-v1');
+        let remote=checkedDaily(await this.cloud.getDailyQuests());current();
+        const pending=localStorage.getItem(key);
+        if(pending){
+          const before=checkedDaily(JSON.parse(pending)),decision=dailyRecovery(before,remote,this.localDailyBalance());
+          if(decision==='conflict')throw new Error('Daily reward could not be reconciled. Pending operation preserved.');
+          if(decision==='apply'&&!this.playerService.applyCloudDailyReward(owner,dailyBalance(before),dailyBalance(remote)))throw new Error('Daily reward recovery failed.');
+          localStorage.removeItem(key);
+          // Recover first. Never claim another reward in the same click.
+          action=undefined;
+        }
+        if(action){
+          if(!this.dailyRemote||remote.state.date!==this.dailyRemote.state.date||remote.state.revision!==this.dailyRemote.state.revision){this.dailyCloudMessage='Daily missions refreshed. Choose again.';}
+          else{
+            if(this.cloud.getPendingEconomy()||localStorage.getItem(this.accountSession.storageKey('kerr-observatory-pending-v1'))!==null)throw new Error('Resolve the pending economy operation first.');
+            if(!sameDailyBalance(dailyBalance(remote),this.localDailyBalance()))throw new Error('Local and cloud progression differ. No reward claimed.');
+            const before=remote,templateId=before.state.order[before.state.completed];
+            if(!templateId)return;
+            if(action==='complete')localStorage.setItem(key,JSON.stringify(before));
+            remote=checkedDaily(await this.cloud.changeDailyQuest(owner,{date:before.state.date,revision:before.state.revision,templateId,action}));current();
+            if(action==='complete'){
+              const decision=dailyRecovery(before,remote,this.localDailyBalance());
+              if(decision==='apply'&&!this.playerService.applyCloudDailyReward(owner,dailyBalance(before),dailyBalance(remote)))throw new Error('Daily reward application failed.');
+              if(decision!=='apply'&&decision!=='already-applied')throw new Error('Daily reward not reconciled.');
+              localStorage.removeItem(key);
+            }
+            this.dailyCloudMessage='Daily mission synchronized.';
+          }
+        }else this.dailyCloudMessage='Daily missions synchronized.';
+        this.dailyRemote=remote;this.dailyOrder=[...remote.state.order];this.dailyCompletedCount=remote.state.completed;this.dailyChanges=remote.state.changes;
+      });
+    }catch(error){if(!this.destroyed&&this.accountSession.accountId()===owner)this.dailyCloudMessage=error instanceof Error?error.message:'Daily synchronization failed.';}
+    finally{this.dailyCloudBusy=false;if(!this.destroyed)this.cdr.markForCheck();}
+  }
+  refreshDaily():void{void this.syncDaily();}
 
   readonly maxDaily = 10;
   readonly maxDailyChanges = 3;
@@ -209,12 +264,13 @@ export class TaskPanel implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (!this.isBrowser) return;
 
-    this.prepareDaily();
+    if(this.cloudDaily)void this.syncDaily(); else this.prepareDaily();
     this.loadPlayerQuests();
     this.restorePlayerSlots();
 
     // Verifica o dia mesmo se a página ficar aberta.
     this.dailyCheckTimer = setInterval(() => {
+      if(this.cloudDaily){void this.syncDaily();return;}
       if (localStorage.getItem(this.dateKey) !== this.todayKey()) {
         this.prepareDaily();
         this.loadPlayerQuests();
@@ -232,6 +288,7 @@ export class TaskPanel implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed=true;
     if (this.feedbackTimer) clearTimeout(this.feedbackTimer);
     if (this.dailyCheckTimer) clearInterval(this.dailyCheckTimer);
   }
@@ -362,6 +419,7 @@ export class TaskPanel implements OnInit, OnDestroy {
   // =========================================
 
   get dailyQuest(): DailyQuest | null {
+    if(this.cloudDaily&&!this.dailyRemote)return null;
     if (this.dailyCompletedCount >= this.maxDaily) {
       return null;
     }
@@ -390,6 +448,7 @@ export class TaskPanel implements OnInit, OnDestroy {
 
   completeDaily(): void {
     if (!this.isBrowser || this.focusActive) return;
+    if(this.cloudDaily){void this.syncDaily('complete');return;}
 
     if (localStorage.getItem(this.dateKey) !== this.todayKey()) {
       this.prepareDaily();
@@ -433,6 +492,7 @@ export class TaskPanel implements OnInit, OnDestroy {
 
   changeDailyQuest(): void {
     if (!this.isBrowser || this.focusActive) return;
+    if(this.cloudDaily){void this.syncDaily('swap');return;}
 
     if (
       this.dailyCompletedCount >= this.maxDaily ||

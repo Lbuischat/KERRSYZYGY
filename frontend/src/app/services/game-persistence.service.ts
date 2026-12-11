@@ -1,3 +1,4 @@
+import { backendBaseUrl } from './backend-url';
 import { Injectable, inject } from '@angular/core';
 import { AccountSessionService } from './account-session.service';
 
@@ -23,7 +24,7 @@ export interface PersonalQuestDraft {
 @Injectable({providedIn:'root'})
 export class GamePersistenceService {
   private readonly session = inject(AccountSessionService);
-  private readonly baseUrl = 'http://localhost:3000';
+  private readonly baseUrl = backendBaseUrl();
   prepareEconomy(operation:EconomyOperation,itemCode:string,quantity=1):EconomyIntent {
     const accountId=this.session.accountId();
     if(!accountId?.startsWith('mongo-') || !this.session.getAccessToken()) throw new Error('Authentication required.');
@@ -79,6 +80,10 @@ export class GamePersistenceService {
   saveCloudLoadout(accountId: string, slots: (string|null)[], equipment: Record<'melee'|'ranged'|'armor'|'accessory',string|null>, signal?: AbortSignal) {
     return this.request('PATCH','/inventory/me/loadout',accountId,{slots,equipment},signal);
   }
+  getCloudCheckpoint(signal?:AbortSignal) {return this.read('/saves/me/checkpoint',signal);}
+  saveCloudCheckpoint(accountId:string,revision:number,position:{x:number;y:number},signal?:AbortSignal) {
+    return this.request('PATCH','/saves/me/checkpoint',accountId,{revision,position,syncConsent:true},signal);
+  }
   getCloudPreferences(signal?: AbortSignal) { return this.read('/saves/me/preferences', signal); }
   saveCloudPreferences(accountId: string, revision: number, preferences: Record<string, unknown>, syncConsent: true, signal?: AbortSignal) {
     if (syncConsent !== true) throw new Error('Explicit cloud sync consent required.');
@@ -92,6 +97,10 @@ export class GamePersistenceService {
   getDiscoveries(signal?:AbortSignal) {return this.read('/world/me/discoveries',signal);}
   saveDiscoveries(accountId:string,regions:readonly ('village'|'farm')[],signal?:AbortSignal) {
     return this.request('PATCH','/world/me/discoveries',accountId,{regions},signal);
+  }
+  getDailyQuests(signal?:AbortSignal){return this.read('/quests/me/daily',signal);}
+  changeDailyQuest(owner:string,body:{date:string;revision:number;templateId:number;action:'complete'|'swap'},signal?:AbortSignal){
+    return this.request('POST','/quests/me/daily/command',owner,body,signal);
   }
   listPersonalQuests(before?:string,signal?:AbortSignal) {
     return this.read('/quests/me/personal'+(before?'?before='+encodeURIComponent(before):''),signal);

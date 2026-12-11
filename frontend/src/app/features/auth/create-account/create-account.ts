@@ -1,3 +1,5 @@
+import { backendBaseUrl } from '../../../services/backend-url';
+import { AccountSessionService } from '../../../services/account-session.service';
 
 import {
   AfterViewInit,
@@ -60,6 +62,8 @@ export class CreateAccount
   // =========================================================
   // DEPENDENCIES
   // =========================================================
+
+  private readonly accountSession = inject(AccountSessionService);
 
   private readonly http =
     inject(HttpClient);
@@ -232,11 +236,22 @@ export class CreateAccount
     // Begin request
     // ---------------------------------------------------------
 
+    // Exercise validation and navigation only, without storing credentials.
+    if (this.accountSession.temporaryOffline) {
+      this.password = '';
+      this.confirmPassword = '';
+      this.successMessage = 'LOCAL TEST — NO REAL ACCOUNT CREATED.';
+      this.isCreatingAccount = true;
+      this.returnTimer = setTimeout(() => {
+        if (!this.destroyed) void this.router.navigate(['/'], {queryParams: {login: '1'}});
+      }, 1200);
+      return;
+    }
     this.isCreatingAccount = true;
 
 
     this.http.post(
-      'http://localhost:3000/users',
+      `${backendBaseUrl()}/users`,
       {
 
         username:
