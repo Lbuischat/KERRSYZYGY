@@ -1,9 +1,8 @@
 
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
-import { requireLocalPreview } from './features/game/procedural/local-preview.guard';
-import { AccountSessionService } from './services/account-session.service';
-import { BackendReadService } from './services/backend-read.service';
+import { AccountSessionService } from './services/backend/account-session.service';
+import { BackendReadService } from './services/backend/backend-read.service';
 import { FocusSessionService } from './services/tasks/focus-session';
 
 import { GameShell } from './features/game/game-shell/game-shell';
@@ -70,13 +69,6 @@ const requireDeveloper: CanActivateFn = async () => {
 
 export const routes: Routes = [
   { path: 'dev/access', canActivate: [requireDeveloper], loadComponent: () => import('./features/game/dev-access/dev-access').then(m => m.DevAccess) },
-
-  // Previa local isolada: nao altera os guards das paginas reais.
-  {
-    path: 'dev/procedural',
-    canActivate: [requireLocalPreview],
-    loadComponent: () => import('./features/game/procedural/procedural-dev-page').then(m => m.ProceduralDevPage)
-  },
 
   // ENTRY
   {

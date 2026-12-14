@@ -1,6 +1,6 @@
 import { Component, signal, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { isTemporaryOfflineMode } from './services/temporary-offline-mode';
+import { isTemporaryOfflineMode } from './services/backend/temporary-offline-mode';
 import { RouterOutlet } from '@angular/router';
 
 @Component({

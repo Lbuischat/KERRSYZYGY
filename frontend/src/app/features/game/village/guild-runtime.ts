@@ -1,6 +1,6 @@
 import type { Point } from './village-npcs';
 import { mountObservatoryPanel } from './observatory-panel';
-import type { ObservatoryAccess } from '../../../services/backend-read.service';
+import type { ObservatoryAccess } from '../../../services/backend/backend-read.service';
 import type { InventoryItem } from '../hud/inventory/inventory-item.model';
 
 // O interior usa coordenadas válidas do mundo, mas não compartilha a cena exterior.

@@ -19,11 +19,11 @@ import { LanguageService } from '../../../services/language/language.service';
 
 import {
   AccountSessionService
-} from '../../../services/account-session.service';
+} from '../../../services/backend/account-session.service';
 
 import {
   PlayerService
-} from '../../../services/player.service';
+} from '../../../services/game-state/player.service';
 
 interface EditableProfile {
   username: string;

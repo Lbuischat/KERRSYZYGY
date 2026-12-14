@@ -1,6 +1,6 @@
 
 import { isPlatformBrowser } from '@angular/common';
-import { AccountSessionService } from '../account-session.service';
+import { AccountSessionService } from '../backend/account-session.service';
 import {
   Injectable,
   PLATFORM_ID,

@@ -4,16 +4,16 @@ import { APP_FILTER } from "@nestjs/core";
 import { MongooseModule } from "@nestjs/mongoose";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
-import { databaseOptions } from "./auth/test-environment";
-import { AuthModule } from "./auth/auth.module";
+import { databaseOptions } from "./core/test-environment";
+import { AuthModule } from "./modules/auth/auth.module";
 import { MongoExceptionFilter } from "./core/exceptions/mongo-exception.filter";
-import { InventoryModule } from "./inventory/inventory.module";
-import { NasaModule } from "./nasa/nasa.module";
-import { PurchasesModule } from "./purchases/purchases.module";
-import { AccountsModule } from "./users/accounts.module";
-import { QuestsModule } from "./quests/quests.module";
-import { WorldModule } from "./world/world.module";
-import { CharactersModule } from "./characters/characters.module";
+import { InventoryModule } from "./modules/inventory/inventory.module";
+import { NasaModule } from "./modules/nasa/nasa.module";
+import { PurchasesModule } from "./modules/purchases/purchases.module";
+import { AccountsModule } from "./modules/accounts/accounts.module";
+import { QuestsModule } from "./modules/quests/quests.module";
+import { WorldModule } from "./modules/world/world.module";
+import { CharactersModule } from "./modules/characters/characters.module";
 
 @Module({
   imports: [

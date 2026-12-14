@@ -8,7 +8,7 @@ import {
   Router
 } from '@angular/router';
 
-import { AccountSessionService } from '../account-session.service';
+import { AccountSessionService } from '../backend/account-session.service';
 
 import {
   FocusSessionService

@@ -12,7 +12,7 @@ import { InventoryItem, ItemCategory, GearSlot, GEAR_LABELS, GEAR_SLOTS, gearFor
 
 import {
   InventoryService
-} from '../../../../services/Inventory/inventory.service';
+} from '../../../../services/inventory/inventory.service';
 
 
 // ================================================================

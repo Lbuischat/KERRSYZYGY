@@ -1,9 +1,9 @@
 // Local, explicitly invoked provisioning command. Never exposed through HTTP.
 import { createConnection } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { User, UserSchema } from '../users/user.schema';
-import { databaseOptions, jwtSettings, testMode, TEST_DATABASE } from '../auth/test-environment';
-import { isTestRole } from '../auth/user-role';
+import { User, UserSchema } from '../modules/accounts/user.schema';
+import { databaseOptions, jwtSettings, testMode, TEST_DATABASE } from '../core/test-environment';
+import { isTestRole } from '../core/security/user-role';
 
 async function main() {
   const config = { get<T = string>(key: string): T | undefined { return process.env[key] as T | undefined; } };

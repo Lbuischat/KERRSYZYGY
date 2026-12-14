@@ -1,14 +1,15 @@
 import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { Component, inject, OnDestroy } from '@angular/core';
-import { AccountSessionService } from '../../../services/account-session.service';
-import { GamePersistenceService } from '../../../services/game-persistence.service';
-import { BackendReadService, compareEconomySnapshot } from '../../../services/backend-read.service';
-import { InventoryService } from '../../../services/Inventory/inventory.service';
-import { QuickbarService } from '../../../services/Inventory/quickbar.service';
-import { PlayerService } from '../../../services/player.service';
-import { sameEconomy } from '../../../services/shop-cloud-reconciliation';
-import { withProgress } from '../../../services/cloud-progression';
-import { UpgradeService } from '../../../services/Inventory/upgrade.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { BackendReadService, compareEconomySnapshot } from '../../../services/backend/backend-read.service';
+import { InventoryService } from '../../../services/inventory/inventory.service';
+import { QuickbarService } from '../../../services/inventory/quickbar.service';
+import { PlayerService } from '../../../services/game-state/player.service';
+import { sameEconomy } from '../../../services/backend/shop-cloud-reconciliation';
+import { withProgress } from '../../../services/backend/cloud-progression';
+import { buildCloudRestore, writeCloudRestore } from '../../../services/backend/cloud-restore';
+import { UpgradeService } from '../../../services/inventory/upgrade.service';
 import { Router } from '@angular/router';
 
 import { GameSettingsService } from './settings.service';
@@ -118,6 +119,30 @@ export class Settings implements OnDestroy {
       this.economyCheckMessage = `Credits (local / Atlas): ${d.wallet.credits.local} / ${d.wallet.credits.server}. Shop XP: ${d.wallet.shopXp.local} / ${d.wallet.shopXp.server}. Level: ${this.player.level()} / ${progress.level}. XP: ${this.player.xp()} / ${progress.xp}. Different upgrades: ${differentUpgrades}. Different item stacks: ${d.items.length}. No data changed.`;
     } catch { if (current()) this.economyCheckMessage = 'Could not compare progress. No data changed.'; }
     finally { this.economyCheckBusy = false; }
+  }
+
+  async restoreCloudEconomy(): Promise<void> {
+    if (this.economyCheckBusy || this.destroyed) return;
+    const owner=this.account.accountId(),token=this.account.getAccessToken();
+    if(!owner||!token||!navigator.locks){this.economyCheckMessage='Sign in to restore cloud progress.';return;}
+    if(!window.confirm('Restore the wallet, XP, upgrades, inventory and loadout from the server? Local progress will be backed up first. Local rewards not saved to the server will not be uploaded.'))return;
+    const current=()=>!this.destroyed&&this.account.accountId()===owner&&this.account.getAccessToken()===token;
+    this.economyCheckBusy=true;
+    try {
+      await navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
+        if(!lock||!current())throw new Error('Another operation is in progress.');
+        if(this.cloud.getPendingEconomy()||['kerr-observatory-pending-v1','kerr-daily-pending-v1'].some(key=>localStorage.getItem(this.account.storageKey(key))!==null))throw new Error('Recover pending operations before restoring.');
+        const catalogue=await this.backend.getInventoryCatalog();
+        const snapshot=await this.backend.getEconomySnapshot();
+        if(!current())throw new Error('Session changed.');
+        const restored=buildCloudRestore(snapshot,catalogue,this.player.profile);
+        writeCloudRestore(localStorage,owner,crypto.randomUUID(),restored);
+        this.economyCheckMessage='Cloud progress restored. Local backup retained.';
+        // Reload the original screen so all account-scoped services read the same data.
+        window.location.reload();
+      });
+    }catch(error){if(current())this.economyCheckMessage=error instanceof Error?error.message:'Cloud restore unavailable.';}
+    finally{this.economyCheckBusy=false;}
   }
 
   async syncPreferences(direction: 'upload' | 'download'): Promise<void> {

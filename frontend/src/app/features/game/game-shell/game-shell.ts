@@ -26,7 +26,7 @@ import { tutorial } from '../tutorial/tutorial';
 import { FocusMode } from '../../tasks/focus-mode/focus-mode';
 
 import { FocusSessionService } from '../../../services/tasks/focus-session';
-import { PlayerService } from '../../../services/player.service';
+import { PlayerService } from '../../../services/game-state/player.service';
 import { resolveCharacter, SPRITES, type SpritePalette, type AccessoryKind } from '../player-info/character-catalog';
 
 // ========================================

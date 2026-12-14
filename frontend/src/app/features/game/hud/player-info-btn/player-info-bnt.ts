@@ -16,7 +16,7 @@ import { Router } from '@angular/router';
 
 import {
   PlayerService
-} from '../../../../services/player.service';
+} from '../../../../services/game-state/player.service';
 
 import {
   FocusSessionService

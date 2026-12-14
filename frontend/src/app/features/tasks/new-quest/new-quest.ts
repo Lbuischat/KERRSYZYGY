@@ -16,7 +16,7 @@ import {
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { AccountSessionService } from '../../../services/account-session.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 type QuestMode = 'normal' | 'focus';
 type QuestDifficulty = 'easy' | 'medium' | 'hard';

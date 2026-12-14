@@ -1,4 +1,4 @@
-import type { ObservatoryAccess, ObservatoryState } from '../../../services/backend-read.service';
+import type { ObservatoryAccess, ObservatoryState } from '../../../services/backend/backend-read.service';
 
 // Monta o painel e encerra as consultas quando o jogador fecha a janela.
 const PRICE = 50;

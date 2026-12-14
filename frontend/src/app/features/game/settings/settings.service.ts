@@ -1,10 +1,10 @@
 import { DOCUMENT, Injectable, PLATFORM_ID, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { AudioService } from '../../../services/audio/audio.service';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { readCloudPreferences } from './cloud-preferences';
 import { PreferenceAutoSave } from './preference-autosave';
-import { GamePersistenceService } from '../../../services/game-persistence.service';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type HudMode = 'full' | 'normal' | 'minimal';

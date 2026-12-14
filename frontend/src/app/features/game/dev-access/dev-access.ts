@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 @Component({
   standalone: true,
@@ -25,6 +25,6 @@ import { AccountSessionService } from '../../../services/account-session.service
 export class DevAccess {
   readonly account = inject(AccountSessionService);
   private readonly router = inject(Router);
-  readonly pages = ['/', '/create-account', '/start', '/character', '/productivity', '/playerinfo', '/game', '/settings', '/shop', '/new-quest', '/dev/procedural'];
+  readonly pages = ['/', '/create-account', '/start', '/character', '/productivity', '/playerinfo', '/game', '/settings', '/shop', '/new-quest'];
   normalFlow() { this.account.setNormalFlow(true); void this.router.navigateByUrl('/start'); }
 }

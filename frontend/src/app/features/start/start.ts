@@ -9,8 +9,8 @@ import { GameplayTextPipe } from '../../services/language/gameplay-text';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { PlayerService } from '../../services/player.service';
-import { AccountSessionService } from '../../services/account-session.service';
+import { PlayerService } from '../../services/game-state/player.service';
+import { AccountSessionService } from '../../services/backend/account-session.service';
 import { LanguageService } from '../../services/language/language.service';
 
 interface BackgroundStar {

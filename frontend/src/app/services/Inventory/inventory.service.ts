@@ -4,15 +4,15 @@ import type { Observable } from 'rxjs';
 import { type InventoryItem, type GearSlot, GEAR_SLOTS, gearFor, normalizeGear, canQuickbar } from '../../features/game/hud/inventory/inventory-item.model';
 import { GameSettingsService } from '../../features/game/settings/settings.service';
 import { refreshKnownItemEffects } from '../../features/game/shop/shop-inventory.adapter';
-import { AccountSessionService } from '../account-session.service';
-import { PlayerService } from '../player.service';
+import { AccountSessionService } from '../backend/account-session.service';
+import { PlayerService } from '../game-state/player.service';
 import { GameStateService } from '../game-state/game-state.service';
-import { BuffService } from './Buff/buff.service';
+import { BuffService } from './buff.service';
 import { UpgradeService } from './upgrade.service';
 import { ItemEffectsRuntimeService } from './item-effects-runtime.service';
-import { BackendReadService } from '../backend-read.service';
-import { GamePersistenceService } from '../game-persistence.service';
-import { checkedConsumeReceipt, expectedUse, isProgressItem, sameProgress, withProgress, type LocalProgress } from '../cloud-progression';
+import { BackendReadService } from '../backend/backend-read.service';
+import { GamePersistenceService } from '../backend/game-persistence.service';
+import { checkedConsumeReceipt, expectedUse, isProgressItem, sameProgress, withProgress, type LocalProgress } from '../backend/cloud-progression';
 
 const INITIAL: InventoryItem[] = [
   // O desenho original da berry não é substituído.

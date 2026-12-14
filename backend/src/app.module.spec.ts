@@ -4,16 +4,16 @@ import { getConnectionToken } from "@nestjs/mongoose";
 import { JwtService } from "@nestjs/jwt";
 import request from "supertest";
 import { AppModule } from "./app.module";
-import { UsersService } from "./users/users.service";
-import { SavesService } from "./saves/saves.service";
-import { InventoryService } from "./inventory/inventory.service";
-import { PurchasesService } from "./purchases/purchases.service";
-import { NasaService } from "./nasa/nasa.service";
-import { ObservatoryService } from "./nasa/observatory.service";
-import { ITEM_CATALOG } from "./items/item-catalog";
-import { VILLAGE_ITEM_CATALOG } from "./items/village-item-catalog";
-import { CHARACTER_RULES } from "./characters/character-rules";
-import { DAILY_TEMPLATES } from "./quests/daily-rules";
+import { UsersService } from "./modules/accounts/users.service";
+import { SavesService } from "./modules/accounts/saves.service";
+import { InventoryService } from "./modules/inventory/inventory.service";
+import { PurchasesService } from "./modules/purchases/purchases.service";
+import { NasaService } from "./modules/nasa/nasa.service";
+import { ObservatoryService } from "./modules/nasa/observatory.service";
+import { ITEM_CATALOG } from "./modules/inventory/item-catalog";
+import { VILLAGE_ITEM_CATALOG } from "./modules/inventory/village-item-catalog";
+import { CHARACTER_RULES } from "./modules/characters/character-rules";
+import { DAILY_TEMPLATES } from "./modules/quests/daily-rules";
 
 // Exercise the real module graph and HTTP routing without a database connection.
 describe("AppModule wiring (offline)", () => {

@@ -1,4 +1,4 @@
-import { backendBaseUrl } from '../../../services/backend-url';
+import { backendBaseUrl } from '../../../services/backend/backend-url';
 import {
   AfterViewInit,
   Component,
@@ -24,11 +24,11 @@ import { environment } from '../../../../environments/environment';
 
 import { LanguageService } from '../../../services/language/language.service';
 
-import { AccountSessionService } from '../../../services/account-session.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 import { gameplayText } from '../../../services/language/gameplay-text';
-import { BackendReadService } from '../../../services/backend-read.service';
-import { PlayerService } from '../../../services/player.service';
+import { BackendReadService } from '../../../services/backend/backend-read.service';
+import { PlayerService } from '../../../services/game-state/player.service';
 
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 

@@ -1,6 +1,6 @@
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 import { GameSettingsService } from '../settings/settings.service';
-import { ItemEffectsRuntimeService, type ItemEffectsPlayerBridge } from '../../../services/Inventory/item-effects-runtime.service';
+import { ItemEffectsRuntimeService, type ItemEffectsPlayerBridge } from '../../../services/inventory/item-effects-runtime.service';
 import { inject } from '@angular/core';
 
 import {
@@ -22,9 +22,9 @@ import {
   GameStateService,
   type PlayerVitals
 } from '../../../services/game-state/game-state.service';
-import { PlayerService } from '../../../services/player.service';
+import { PlayerService } from '../../../services/game-state/player.service';
 import { CHARACTERS, resolveCharacter, characterMultiplier } from '../player-info/character-catalog';
-import { BuffService } from '../../../services/Inventory/Buff/buff.service';
+import { BuffService } from '../../../services/inventory/buff.service';
 
 @Component({
   selector: 'app-player',

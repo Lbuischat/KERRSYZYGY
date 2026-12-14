@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { PlayerService } from '../player.service';
-import { BuffService } from './Buff/buff.service';
+import { PlayerService } from '../game-state/player.service';
+import { BuffService } from './buff.service';
 import { UpgradeService } from './upgrade.service';
 
 // Interface mínima: não altera os controles, o HUD ou a física do Player.

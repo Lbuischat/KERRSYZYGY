@@ -1,8 +1,8 @@
 import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { isPlatformBrowser } from '@angular/common';
-import { InventoryService } from '../../../services/Inventory/inventory.service';
-import { UpgradeService } from '../../../services/Inventory/upgrade.service';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { InventoryService } from '../../../services/inventory/inventory.service';
+import { UpgradeService } from '../../../services/inventory/upgrade.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { GEAR_SLOTS, GEAR_LABELS } from '../hud/inventory/inventory-item.model';
 import {
   Component,
@@ -19,9 +19,9 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 
-import { PlayerService } from '../../../services/player.service';
+import { PlayerService } from '../../../services/game-state/player.service';
 import { LanguageService } from '../../../services/language/language.service';
-import { BackendReadService } from '../../../services/backend-read.service';
+import { BackendReadService } from '../../../services/backend/backend-read.service';
 import { PersonalQuestRecord, questStats, localQuestDate } from '../../tasks/task-panel/task.model';
 
 import { CHARACTERS, resolveCharacter, characterPassiveDescription } from './character-catalog';

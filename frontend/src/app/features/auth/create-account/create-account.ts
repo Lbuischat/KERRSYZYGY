@@ -1,5 +1,5 @@
-import { backendBaseUrl } from '../../../services/backend-url';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { backendBaseUrl } from '../../../services/backend/backend-url';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 import {
   AfterViewInit,

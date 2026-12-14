@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, effect, inject, signal } from '@angular/core';
-import { AccountSessionService } from '../account-session.service';
+import { AccountSessionService } from '../backend/account-session.service';
 
 export type UpgradeStat = 'maxHealth' | 'maxStamina' | 'damage' | 'speed' | 'xpGain';
 export type UpgradeStats = Record<UpgradeStat, number>;

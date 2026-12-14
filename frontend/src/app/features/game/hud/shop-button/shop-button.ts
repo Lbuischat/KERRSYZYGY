@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, effect, ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { PlayerService } from '../../../../services/player.service';
+import { PlayerService } from '../../../../services/game-state/player.service';
 
 @Component({
   selector: 'app-shop-button',

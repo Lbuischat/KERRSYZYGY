@@ -4,7 +4,7 @@ import { LanguageService } from '../../../services/language/language.service';
 import { gameplayText } from '../../../services/language/gameplay-text';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 import { GameSettingsService } from '../settings/settings.service';
-import { ItemEffectsRuntimeService } from '../../../services/Inventory/item-effects-runtime.service';
+import { ItemEffectsRuntimeService } from '../../../services/inventory/item-effects-runtime.service';
 import { inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
@@ -28,11 +28,11 @@ import { FarmRuntime } from '../village/farm-runtime';
 import { ForgeRuntime, CAVE_ROOM } from '../village/forge-runtime';
 import { gearFor } from '../hud/inventory/inventory-item.model';
 import { FountainRuntime } from '../village/fountain-runtime';
-import { PlayerService } from '../../../services/player.service';
-import { AccountSessionService } from '../../../services/account-session.service';
-import { BackendReadService } from '../../../services/backend-read.service';
-import { GamePersistenceService } from '../../../services/game-persistence.service';
-import { VillageCloudTradeService } from '../../../services/village-cloud-trade.service';
+import { PlayerService } from '../../../services/game-state/player.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
+import { BackendReadService } from '../../../services/backend/backend-read.service';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { VillageCloudTradeService } from '../../../services/backend/village-cloud-trade.service';
 import { Enemy } from '../enemy/enemy';
 import { Player } from '../player/player';
 
@@ -46,7 +46,7 @@ import {
 
 import {
   InventoryService
-} from '../../../services/Inventory/inventory.service';
+} from '../../../services/inventory/inventory.service';
 
 import {
   AudioService

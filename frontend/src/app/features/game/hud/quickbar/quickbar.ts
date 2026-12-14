@@ -1,4 +1,4 @@
-import { AccountSessionService } from '../../../../services/account-session.service';
+import { AccountSessionService } from '../../../../services/backend/account-session.service';
 import { GameplayTextPipe } from '../../../../services/language/gameplay-text';
 import { GameStateService } from '../../../../services/game-state/game-state.service';
 import { FocusSessionService } from '../../../../services/tasks/focus-session';
@@ -13,12 +13,12 @@ import {
 
 import {
   InventoryService
-} from '../../../../services/Inventory/inventory.service';
+} from '../../../../services/inventory/inventory.service';
 
 import {
   QuickbarService,
   type QuickbarSlot
-} from '../../../../services/Inventory/quickbar.service';
+} from '../../../../services/inventory/quickbar.service';
 
 import { type InventoryItem, canQuickbar, gearFor } from '../inventory/inventory-item.model';
 

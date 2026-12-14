@@ -1,6 +1,6 @@
-import { parseProfile, parseCharacter } from '../saves/save-input.dto';
-import { parseHotbar, parseEquipment } from '../inventory/inventory-input.dto';
-import { parseShopPurchase } from '../purchases/purchases.service';
+import { parseProfile, parseCharacter } from '../modules/accounts/save-input.dto';
+import { parseHotbar, parseEquipment } from '../modules/inventory/inventory-input.dto';
+import { parseShopPurchase } from '../modules/purchases/purchases.service';
 
 const profile = {
   username: 'Example',

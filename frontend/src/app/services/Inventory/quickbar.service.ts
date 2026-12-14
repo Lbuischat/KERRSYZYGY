@@ -8,7 +8,7 @@ import {
   signal
 } from '@angular/core';
 
-import { AccountSessionService } from '../account-session.service';
+import { AccountSessionService } from '../backend/account-session.service';
 import { InventoryService } from './inventory.service';
 import { canQuickbar } from '../../features/game/hud/inventory/inventory-item.model';
 

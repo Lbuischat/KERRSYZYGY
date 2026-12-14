@@ -13,11 +13,11 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { PlayerService } from '../../../services/player.service';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { PlayerService } from '../../../services/game-state/player.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
-import { GamePersistenceService } from '../../../services/game-persistence.service';
-import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,type DailySnapshot } from '../../../services/daily-cloud';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,type DailySnapshot } from '../../../services/backend/daily-cloud';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
 type QuestMode = 'normal' | 'focus';

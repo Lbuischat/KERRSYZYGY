@@ -18,7 +18,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Player } from '../player/player';
 import { GameStateService } from '../../../services/game-state/game-state.service';
 import { GameSettingsService } from '../settings/settings.service';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 // ========================================
 // TYPES

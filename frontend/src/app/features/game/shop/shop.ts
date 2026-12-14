@@ -13,15 +13,15 @@ import {
 import { Router } from '@angular/router';
 
 import { ShopCbb } from './shop-cbb';
-import { PlayerService } from '../../../services/player.service';
-import { InventoryService } from '../../../services/Inventory/inventory.service';
+import { PlayerService } from '../../../services/game-state/player.service';
+import { InventoryService } from '../../../services/inventory/inventory.service';
 import { toInventoryItem } from './shop-inventory.adapter';
 import { SHOP_CONSUMABLES } from './consumables';
 import { SHOP_EXPANSION } from './shop-expansion';
-import { AccountSessionService } from '../../../services/account-session.service';
-import { BackendReadService } from '../../../services/backend-read.service';
-import { GamePersistenceService } from '../../../services/game-persistence.service';
-import { checkedShopReceipt, reconcileShopPurchase, sameEconomy } from '../../../services/shop-cloud-reconciliation';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
+import { BackendReadService } from '../../../services/backend/backend-read.service';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { checkedShopReceipt, reconcileShopPurchase, sameEconomy } from '../../../services/backend/shop-cloud-reconciliation';
 
 type ShopCategory =
   | 'recommended'

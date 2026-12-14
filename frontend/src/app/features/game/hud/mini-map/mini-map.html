@@ -104,9 +104,6 @@
 
   </div>
   @if (expanded()) {
-    @if (scene() === 'world') {
-      <app-procedural-preview />
-    }
     <div class="map-legend">
       <span>◉ {{ "Player" | gameText }}</span><span class="map-enemy-key">● {{ "Enemies" | gameText }}</span><span>✦ {{ "Landmarks" | gameText }}</span>
       @if (state.mapObjective()) {<span class="ks-map-objective-key">◆ {{ "Current objective" | gameText }}</span>}
