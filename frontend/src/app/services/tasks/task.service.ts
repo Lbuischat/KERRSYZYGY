@@ -4,7 +4,7 @@ import {
 
 import {
   PlayerService
-} from '../player.service';
+} from '../game-state/player.service';
 
 import {
   Task

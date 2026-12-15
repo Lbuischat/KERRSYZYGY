@@ -54,21 +54,20 @@
   </div>
 
   <!-- =====================================================
-       CONTINUOUS ONBOARDING
-       Completed stages remain visible.
+       ONBOARDING — uma etapa por vez.
        ===================================================== -->
 
-  <div class="question-container">
+  <div class="question-container" [class.intro-container]="etapa === 5">
 
     <!-- MAIN LOGO -->
 
-    <img class="logo" src="assets/logo.png" alt="KERRSYZYGY" />
+    <img class="logo" src="assets/logo-optimized.webp" alt="KERRSYZYGY" />
 
     <!-- ===================================================
          STAGE 0 — STORY
          =================================================== -->
 
-    @if (etapa >= 0) {
+    @if (etapa === 0) {
       <section
         #stageSection
         class="question-screen story-screen"
@@ -101,7 +100,7 @@
          STAGE 1 — GENDER
          =================================================== -->
 
-    @if (etapa >= 1) {
+    @if (etapa === 1) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -152,7 +151,7 @@
          STAGE 2 — USERNAME
          =================================================== -->
 
-    @if (etapa >= 2) {
+    @if (etapa === 2) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -198,7 +197,7 @@
          STAGE 3 — PRONOUNS
          =================================================== -->
 
-    @if (etapa >= 3) {
+    @if (etapa === 3) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -249,7 +248,7 @@
          STAGE 4 — BIRTHDAY
          =================================================== -->
 
-    @if (etapa >= 4) {
+    @if (etapa === 4) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -362,7 +361,7 @@
          STAGE 5 — READY
          =================================================== -->
 
-    @if (etapa >= 5) {
+    @if (etapa === 5) {
       <section
         #stageSection
         class="question-screen choice-screen"
@@ -375,21 +374,19 @@
               {{ languageService.t().start.ready.eyebrow }}
             </p>
 
-            <h1>
-              {{ languageService.t().start.ready.title }}
-            </h1>
-
-            <p class="choice-description">
-              {{ languageService.t().start.ready.description }}
-            </p>
-
-            <button
-              class="continue-button"
-              type="button"
-              (click)="startJourney()"
-            >
-              {{ languageService.t().start.ready.begin }}
-            </button>
+            <div class="intro-orbit" aria-hidden="true"><i></i><i></i><b>✦</b></div>
+            <div class="intro-steps" aria-live="polite" aria-atomic="true">
+              @switch (introPage) {
+                @case (0) { <div class="intro-copy"><h1>{{ "Um universo à sua espera" | gameText }}</h1><p>{{ "Explore um mundo de fantasia astronômica, conheça seus habitantes e descubra novos caminhos." | gameText }}</p></div> }
+                @case (1) { <div class="intro-copy"><h1>{{ "Pequenas missões, grandes jornadas" | gameText }}</h1><p>{{ "Transforme seus objetivos em missões. Conclua tarefas e sessões de foco para evoluir no jogo, no seu próprio ritmo." | gameText }}</p></div> }
+                @case (2) { <div class="intro-copy"><h1>{{ "Sua jornada, suas escolhas" | gameText }}</h1><p>{{ "Escolha um personagem, explore, enfrente desafios e acompanhe seu progresso. Você não precisa fazer tudo de uma vez." | gameText }}</p></div> }
+              }
+            </div>
+            <div class="intro-progress" aria-hidden="true">@for (step of [0,1,2]; track step) {<span [class.current]="step === introPage"></span>}</div>
+            <div class="intro-actions">
+              @if (introPage > 0) {<button type="button" class="intro-secondary" (click)="previousIntro()">{{ "Voltar" | gameText }}</button>}
+              <button class="continue-button" type="button" (click)="nextIntro()">{{ introPage === 2 ? ("Escolher personagem" | gameText) : languageService.t().start.story.continue }}</button>
+            </div>
           </div>
         </fieldset>
       </section>

@@ -1,6 +1,6 @@
 
 import { isPlatformBrowser } from '@angular/common';
-import { AccountSessionService } from '../account-session.service';
+import { AccountSessionService } from '../backend/account-session.service';
 import {
   Injectable,
   PLATFORM_ID,
@@ -22,6 +22,7 @@ export interface FocusSessionData {
 export class FocusSessionService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
+  private loadedOwner = this.accountSession.accountId();
 
   // Mantém a chave usada anteriormente pelo projeto.
   private get storageKey(): string {
@@ -67,6 +68,7 @@ export class FocusSessionService {
   // =========================================
 
   reloadForCurrentAccount(): void {
+    this.loadedOwner = this.accountSession.accountId();
     this.session.set(null);
     this.finishedQuestId.set(null);
     if (!this.isBrowser) return;
@@ -83,7 +85,7 @@ export class FocusSessionService {
     questTitle: string,
     durationSeconds: number
   ): boolean {
-    if (!this.isBrowser) return false;
+    if (!this.isBrowser || this.loadedOwner !== this.accountSession.accountId()) return false;
 
     this.checkExpired();
 
@@ -215,6 +217,7 @@ export class FocusSessionService {
   }
 
   checkExpired(): void {
+    if (this.loadedOwner !== this.accountSession.accountId()) return;
     const current = this.session();
 
     if (!current) return;
@@ -231,9 +234,10 @@ export class FocusSessionService {
   // =========================================
 
   finish(): void {
+    if (this.loadedOwner !== this.accountSession.accountId()) return;
     const current = this.session();
 
-    if (!current) return;
+    if (!current || Date.now()<current.endsAt) return;
 
     const completedId = current.questId;
 
@@ -259,7 +263,7 @@ export class FocusSessionService {
   // =========================================
 
   acknowledgeFinishedQuest(questId: number): void {
-    if (this.finishedQuestId() !== questId) {
+    if (this.loadedOwner !== this.accountSession.accountId() || this.finishedQuestId() !== questId) {
       return;
     }
 

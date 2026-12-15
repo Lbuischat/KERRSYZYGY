@@ -1,3 +1,4 @@
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 
 import { CommonModule } from '@angular/common';
 
@@ -17,7 +18,7 @@ import {
 @Component({
   selector: 'app-focus-mode',
   standalone: true,
-  imports: [CommonModule],
+  imports: [GameplayTextPipe, CommonModule],
   templateUrl: './focus-mode.html',
   styleUrl: './focus-mode.css'
 })

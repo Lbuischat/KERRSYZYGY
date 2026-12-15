@@ -1,5 +1,7 @@
 
 <div class="new-quest-page">
+  <button type="button" class="ks-page-close" (click)="backToGame()" [attr.aria-label]="'Voltar ao jogo' | gameText" [title]="'Voltar ao jogo' | gameText">×</button>
+
   <div class="stars stars-one"></div>
   <div class="stars stars-two"></div>
 
@@ -12,17 +14,16 @@
       (click)="backToGame()"
     >
       <span aria-hidden="true">←</span>
-      BACK TO GAME
+      {{ "BACK TO GAME" | gameText }}
     </button>
 
     <div class="header-title">
-      <span>MISSION ARCHIVE</span>
+      <span>{{ "MISSION ARCHIVE" | gameText }}</span>
 
-      <h1>NEW QUEST</h1>
+      <h1>{{ "NEW QUEST" | gameText }}</h1>
 
       <p>
-        Create missions, complete objectives
-        and build your journey.
+        {{ "Create missions, complete objectives and build your journey." | gameText }}
       </p>
     </div>
 
@@ -43,24 +44,22 @@
 
       <div class="section-heading">
         <div>
-          <span class="eyebrow">QUEST CREATOR</span>
-          <h2>Create Your Quest</h2>
+          <span class="eyebrow">{{ "QUEST CREATOR" | gameText }}</span>
+          <h2>{{ "Create Your Quest" | gameText }}</h2>
         </div>
-
-        <span class="section-number">01</span>
       </div>
 
       <form
         #questForm="ngForm"
-        (ngSubmit)="saveQuest(questForm)"
+        (ngSubmit)="saveQuest(questForm)" (input)="saveDraft()" (change)="saveDraft()"
       >
 
         <!-- NOME -->
         <div class="field">
 
           <label for="questName">
-            QUEST NAME
-            <span>REQUIRED</span>
+            {{ "QUEST NAME" | gameText }}
+            <span>{{ "REQUIRED" | gameText }}</span>
           </label>
 
           <input
@@ -71,7 +70,7 @@
             required
             [(ngModel)]="model.name"
             #questName="ngModel"
-            placeholder="Example: Finish Angular exercise"
+            placeholder="{{ &quot;Example: Organize a bookshelf&quot; | gameText }}"
           />
 
           <small
@@ -81,7 +80,7 @@
               questName.touched
             "
           >
-            Give your quest a name.
+            {{ "Give your quest a name." | gameText }}
           </small>
 
         </div>
@@ -90,8 +89,8 @@
         <div class="field">
 
           <label for="details">
-            DETAILS
-            <span>OPTIONAL</span>
+            {{ "DETAILS" | gameText }}
+            <span>{{ "OPTIONAL" | gameText }}</span>
           </label>
 
           <textarea
@@ -100,7 +99,7 @@
             maxlength="240"
             rows="4"
             [(ngModel)]="model.details"
-            placeholder="Add notes, context or your objective..."
+            placeholder="{{ &quot;Add notes, context or your objective...&quot; | gameText }}"
           ></textarea>
 
           <div class="character-count">
@@ -112,7 +111,7 @@
         <!-- TIPO DE MISSÃO -->
         <div class="field">
 
-          <label>QUEST TYPE</label>
+          <label>{{ "QUEST TYPE" | gameText }}</label>
 
           <div class="choice-grid">
 
@@ -125,10 +124,9 @@
               <span class="choice-icon">✦</span>
 
               <span class="choice-copy">
-                <strong>NORMAL</strong>
+                <strong>{{ "NORMAL" | gameText }}</strong>
                 <small>
-                  Complete the mission whenever
-                  you are ready.
+                  {{ "Complete the mission whenever you are ready." | gameText }}
                 </small>
               </span>
             </button>
@@ -142,10 +140,9 @@
               <span class="choice-icon focus">◉</span>
 
               <span class="choice-copy">
-                <strong>FOCUS</strong>
+                <strong>{{ "FOCUS" | gameText }}</strong>
                 <small>
-                  A timed mission for focused
-                  work sessions.
+                  {{ "A timed mission for focused work sessions." | gameText }}
                 </small>
               </span>
             </button>
@@ -158,7 +155,7 @@
           class="field focus-field"
           *ngIf="model.mode === 'focus'"
         >
-          <label>FOCUS DURATION</label>
+          <label>{{ "FOCUS DURATION" | gameText }}</label>
 
           <div class="duration-grid">
             <button
@@ -167,20 +164,21 @@
               [class.selected]="model.focusMinutes === minute"
               (click)="model.focusMinutes = minute"
             >
-              {{ minute }} MIN
+              {{ minute }} {{ "MIN" | gameText }}
             </button>
           </div>
 
+          <label for="customFocus">{{ "Custom duration (minutes)" | gameText }}</label>
+          <input id="customFocus" type="number" name="customFocus" [(ngModel)]="model.focusMinutes" min="1" max="240" step="1" required />
           <p class="field-info">
-            Focus Mode will lock the game while
-            the timer is running.
+            {{ "Focus Mode will lock the game while the timer is running." | gameText }}
           </p>
         </div>
 
         <!-- DIFICULDADE -->
         <div class="field">
 
-          <label>DIFFICULTY</label>
+          <label>{{ "DIFFICULTY" | gameText }}</label>
 
           <div class="difficulty-grid">
 
@@ -190,8 +188,8 @@
               [class.selected]="model.difficulty === 'easy'"
               (click)="selectDifficulty('easy')"
             >
-              <strong>EASY</strong>
-              <span>Light mission</span>
+              <strong>{{ "EASY" | gameText }}</strong>
+              <span>{{ "Light mission" | gameText }}</span>
             </button>
 
             <button
@@ -200,8 +198,8 @@
               [class.selected]="model.difficulty === 'medium'"
               (click)="selectDifficulty('medium')"
             >
-              <strong>MEDIUM</strong>
-              <span>Standard challenge</span>
+              <strong>{{ "MEDIUM" | gameText }}</strong>
+              <span>{{ "Standard challenge" | gameText }}</span>
             </button>
 
             <button
@@ -210,8 +208,8 @@
               [class.selected]="model.difficulty === 'hard'"
               (click)="selectDifficulty('hard')"
             >
-              <strong>HARD</strong>
-              <span>Major objective</span>
+              <strong>{{ "HARD" | gameText }}</strong>
+              <span>{{ "Major objective" | gameText }}</span>
             </button>
 
           </div>
@@ -223,11 +221,11 @@
           <div class="reward-title">
             <div>
               <span>✦</span>
-              QUEST REWARDS
+              {{ "QUEST REWARDS" | gameText }}
             </div>
 
             <small>
-              {{ model.difficulty | uppercase }}
+              {{ (model.difficulty | uppercase) | gameText }}
             </small>
           </div>
 
@@ -241,14 +239,14 @@
             </div>
 
             <div>
-              <span>CREDITS</span>
+              <span>{{ "CREDITS" | gameText }}</span>
               <strong>
                 +{{ rewardPreview.credits }}
               </strong>
             </div>
 
             <div>
-              <span>SHOP XP</span>
+              <span>{{ "Shop XP" | gameText }}</span>
               <strong>
                 +{{ rewardPreview.shopXp }}
               </strong>
@@ -261,7 +259,7 @@
         <!-- DATA -->
         <div class="field when-field">
 
-          <label>WHEN?</label>
+          <label>{{ "WHEN?" | gameText }}</label>
 
           <div class="date-options">
 
@@ -270,7 +268,7 @@
               [class.selected]="model.dateMode === 'today'"
               (click)="model.dateMode = 'today'"
             >
-              TODAY
+              {{ "TODAY" | gameText }}
             </button>
 
             <button
@@ -278,9 +276,10 @@
               [class.selected]="model.dateMode === 'specific'"
               (click)="model.dateMode = 'specific'"
             >
-              SPECIFIC DATE
+              {{ "SPECIFIC DATE" | gameText }}
             </button>
 
+            <button type="button" [class.selected]="model.dateMode === 'none'" (click)="model.dateMode = 'none'">{{ "No deadline" | gameText }}</button>
           </div>
 
           <input
@@ -294,6 +293,36 @@
 
         </div>
 
+        <!-- Opções adicionais: mantêm o formulário principal simples. -->
+        <details class="quest-advanced">
+          <summary>{{ "Advanced mission options" | gameText }}</summary>
+          <div class="advanced-grid">
+            <label>{{ "Category" | gameText }}<select name="category" [(ngModel)]="model.category"><option value="">{{ "None" | gameText }}</option>@for (c of categories; track c.value) { <option [value]="c.value">{{ c.label | gameText }}</option> }</select></label>
+            <label>{{ "Priority" | gameText }}<select name="priority" [(ngModel)]="model.priority">@for (p of priorities; track p.value) { <option [value]="p.value">{{ p.label | gameText }}</option> }</select></label>
+            <label>{{ "Repeat" | gameText }}<select name="repeat" [(ngModel)]="model.repeat"><option value="none">{{ "Never" | gameText }}</option><option value="daily">{{ "Daily" | gameText }}</option><option value="weekly">{{ "Weekly" | gameText }}</option><option value="custom">{{ "Specific days" | gameText }}</option></select></label>
+            <label>{{ "Time of day" | gameText }}<select name="period" [(ngModel)]="model.period"><option value="any">{{ "Any time" | gameText }}</option><option value="morning">{{ "Morning" | gameText }}</option><option value="afternoon">{{ "Afternoon" | gameText }}</option><option value="evening">{{ "Evening" | gameText }}</option></select></label>
+            <label>{{ "Estimated minutes" | gameText }}<input type="number" name="estimate" min="0" max="1440" [(ngModel)]="model.estimatedMinutes" /></label>
+            <label>{{ "Campaign" | gameText }}<input name="campaign" maxlength="60" [(ngModel)]="model.campaign" /></label>
+            <label>{{ "Alternative group" | gameText }}<input name="alternativeGroup" maxlength="60" [(ngModel)]="model.alternativeGroup" /></label>
+            <label>{{ "Depends on" | gameText }}<select name="dependency" [(ngModel)]="model.dependsOn"><option [ngValue]="undefined">{{ "None" | gameText }}</option>@for (q of dependencyOptions; track q.id) {<option [ngValue]="q.id">{{ q.name }}</option>}</select></label>
+            <label>{{ "Target quantity" | gameText }}<input type="number" name="target" min="0" max="100000" [(ngModel)]="model.target" /></label>
+            <label>{{ "Unit" | gameText }}<input name="unit" maxlength="30" [(ngModel)]="model.unit" /></label>
+          </div>
+          @if(model.repeat==='custom') { <div class="repeat-days">@for(d of repeatDayOptions; track d.day) {<button type="button" [class.selected]="model.repeatDays?.includes(d.day)" (click)="toggleRepeatDay(d.day)">{{d.label | gameText}}</button>}</div> }
+          @if(model.repeat && model.repeat!=='none') { <p>{{ "Repeated missions do not grant extra rewards." | gameText }}</p> }
+          <div class="advanced-checks">
+            <label><input type="checkbox" name="noReward" [(ngModel)]="model.noReward" />{{ "No rewards" | gameText }}</label>
+            <label><input type="checkbox" name="privateQuest" [(ngModel)]="model.privateQuest" />{{ "Private mission" | gameText }}</label>
+            <label><input type="checkbox" name="remind" [(ngModel)]="model.remind" />{{ "Show deadline reminder" | gameText }}</label>
+            <label><input type="checkbox" name="pinned" [(ngModel)]="model.pinned" />{{ "Pin mission" | gameText }}</label>
+          </div>
+          <label>{{ "Mission steps" | gameText }}</label>
+          <div class="step-entry"><input name="stepText" [(ngModel)]="stepText" maxlength="120"/><button type="button" (click)="addStep()">{{ "Add step" | gameText }}</button></div>
+          @for (step of model.steps ?? []; track $index) {<div class="step-entry"><span>{{step.text}}</span><button type="button" (click)="removeStep($index)" [attr.aria-label]="'Remove step' | gameText">×</button></div>}
+          <p>{{ "Missions in the same alternative group are mutually exclusive." | gameText }}</p>
+          <label>{{ "Save as reusable template" | gameText }}</label><div class="step-entry"><input name="templateName" maxlength="60" [(ngModel)]="templateName"/><button type="button" (click)="saveTemplate()">{{ "Save template" | gameText }}</button></div>
+          <label>{{ "Notes" | gameText }}<textarea name="notes" [(ngModel)]="model.notes" maxlength="1000" rows="3"></textarea></label>
+        </details>
         <!-- AÇÕES -->
         <div class="form-actions">
 
@@ -303,7 +332,7 @@
             class="cancel-button"
             (click)="cancelEdit()"
           >
-            CANCEL EDIT
+            {{ "CANCEL EDIT" | gameText }}
           </button>
 
           <button
@@ -314,8 +343,8 @@
 
             {{
               editingId !== null
-                ? 'UPDATE QUEST'
-                : 'CREATE QUEST'
+                ? ('UPDATE QUEST' | gameText)
+                : ('CREATE QUEST' | gameText)
             }}
           </button>
 
@@ -327,7 +356,7 @@
         class="success-message"
         *ngIf="successMessage"
       >
-        ✦ {{ successMessage }}
+        ✦ {{ (successMessage) | gameText }}
       </div>
 
     </section>
@@ -337,22 +366,20 @@
 
       <div class="section-heading">
         <div>
-          <span class="eyebrow">QUEST JOURNAL</span>
-          <h2>Mission Log</h2>
+          <span class="eyebrow">{{ "QUEST JOURNAL" | gameText }}</span>
+          <h2>{{ "Mission Log" | gameText }}</h2>
         </div>
-
-        <span class="section-number">02</span>
       </div>
 
       <!-- RESUMO SEMANAL -->
       <div class="weekly-summary">
 
         <div class="weekly-title">
-          <span>LAST 7 DAYS</span>
+          <span>{{ "LAST 7 DAYS" | gameText }}</span>
 
           <strong>
             {{ weeklySummary.completed }}
-            COMPLETED
+            {{ "COMPLETED" | gameText }}
           </strong>
         </div>
 
@@ -366,14 +393,14 @@
           </div>
 
           <div>
-            <small>CREDITS</small>
+            <small>{{ "CREDITS" | gameText }}</small>
             <strong>
               +{{ weeklySummary.credits }}
             </strong>
           </div>
 
           <div>
-            <small>SHOP XP</small>
+            <small>{{ "Shop XP" | gameText }}</small>
             <strong>
               +{{ weeklySummary.shopXp }}
             </strong>
@@ -382,6 +409,27 @@
         </div>
       </div>
 
+      <div class="quest-tools">
+        <div class="quest-tools-row"><button type="button" (click)="quickQuest()">{{ "Quick mission" | gameText }}</button><button type="button" (click)="exportHistory()">{{ "Export history" | gameText }}</button></div>
+        <details *ngIf="templates.length"><summary>{{ "Mission templates" | gameText }}</summary>@for(t of templates;track $index){@if(!hidePrivate||!t.model.privateQuest){<div class="quest-tools-row"><span>{{t.name}}</span><button type="button" (click)="useTemplate($index)">{{ "Use template" | gameText }}</button><button type="button" (click)="deleteTemplate($index)">{{ "Delete template" | gameText }}</button></div>}}</details>
+        <label>{{ "Search missions" | gameText }}<input [(ngModel)]="search" (ngModelChange)="savePreferences()" /></label>
+        <details><summary>{{ "Filters and privacy" | gameText }}</summary><div class="advanced-grid">
+          <label>{{ "Category" | gameText }}<select [(ngModel)]="categoryFilter" (ngModelChange)="savePreferences()"><option value="">{{ "All" | gameText }}</option>@for(c of categories; track c.value){<option [value]="c.value">{{c.label | gameText}}</option>}</select></label>
+          <label>{{ "Difficulty" | gameText }}<select [(ngModel)]="difficultyFilter" (ngModelChange)="savePreferences()"><option value="">{{ "All" | gameText }}</option><option value="easy">{{ "EASY" | gameText }}</option><option value="medium">{{ "MEDIUM" | gameText }}</option><option value="hard">{{ "HARD" | gameText }}</option></select></label>
+          <label>{{ "Quest type" | gameText }}<select [(ngModel)]="modeFilter" (ngModelChange)="savePreferences()"><option value="">{{ "All" | gameText }}</option><option value="normal">{{ "NORMAL" | gameText }}</option><option value="focus">{{ "FOCUS" | gameText }}</option></select></label>
+          <label>{{ "Time of day" | gameText }}<select [(ngModel)]="periodFilter" (ngModelChange)="savePreferences()"><option value="">{{ "All" | gameText }}</option><option value="morning">{{ "Morning" | gameText }}</option><option value="afternoon">{{ "Afternoon" | gameText }}</option><option value="evening">{{ "Evening" | gameText }}</option></select></label>
+        </div><label class="privacy-toggle"><input type="checkbox" [(ngModel)]="hidePrivate" (ngModelChange)="savePreferences()" />{{ "Hide private missions" | gameText }}</label></details>
+        <label>{{ "Personal daily limit (0 = unlimited)" | gameText }}<input type="number" min="0" max="100" [(ngModel)]="dailyLimit" (ngModelChange)="savePreferences()" /></label>
+        <p *ngIf="dailyLimit && todayPlannedCount>dailyLimit">{{ "Your planned missions exceed your daily limit." | gameText }}</p>
+        <div class="quest-tools-row"><span>{{ "Planned time today" | gameText }}: {{plannedMinutes}} {{ "MIN" | gameText }}</span><span *ngIf="dueReminders">{{ "Deadline reminders" | gameText }}: {{dueReminders}}</span></div>
+        <div class="quest-tools-row view-switch"><button type="button" [class.selected]="view==='list'" (click)="view='list';savePreferences()">{{ "List" | gameText }}</button><button type="button" [class.selected]="view==='board'" (click)="view='board';savePreferences()">{{ "Board" | gameText }}</button><button type="button" [class.selected]="view==='calendar'" (click)="view='calendar';savePreferences()">{{ "Calendar" | gameText }}</button></div>
+      </div>
+      @if(view==='board') {
+        <div class="quest-board">@for(col of boardColumns; track col.label){<section><h3>{{col.label | gameText}} · {{col.items.length}}</h3>@for(q of col.items; track q.id){<article><strong>{{q.name}}</strong><small>{{dateStatus(q) | gameText}}</small>@if(!q.completed){<button type="button" (click)="toggleStarted(q)">{{(q.started ? 'Return to pending' : 'Start mission') | gameText}}</button>}<button type="button" (click)="duplicateQuest(q)">{{ "Duplicate" | gameText }}</button></article>}</section>}</div>
+      } @else if(view==='calendar') {
+        <div class="quest-calendar"><label>{{ "Select date" | gameText }}<input type="date" [(ngModel)]="calendarDate" /></label>@for(q of calendarQuests; track q.id){<article><strong>{{q.name}}</strong><span>{{dateStatus(q) | gameText}}</span>@if(!q.completed){<button type="button" (click)="editQuest(q)">{{ "Edit or reschedule" | gameText }}</button>}</article>}@empty{<p>{{ "No missions for this date." | gameText }}</p>}</div>
+      }
+      <div *ngIf="view==='list'">
       <!-- ABAS DO DIÁRIO -->
       <div class="journal-tabs">
 
@@ -390,7 +438,7 @@
           [class.active]="selectedJournal === 'active'"
           (click)="selectJournal('active')"
         >
-          ON THE WAY
+          {{ "ON THE WAY" | gameText }}
           <span>{{ activeQuests.length }}</span>
         </button>
 
@@ -399,7 +447,7 @@
           [class.active]="selectedJournal === 'fulfilled'"
           (click)="selectJournal('fulfilled')"
         >
-          FULFILLED
+          {{ "FULFILLED" | gameText }}
           <span>{{ fulfilledQuests.length }}</span>
         </button>
 
@@ -408,7 +456,7 @@
           [class.active]="selectedJournal === 'wrapped'"
           (click)="selectJournal('wrapped')"
         >
-          WRAPPED UP
+          {{ "WRAPPED UP" | gameText }}
           <span>{{ wrappedQuests.length }}</span>
         </button>
 
@@ -422,27 +470,27 @@
         <div class="empty-planet">◌</div>
 
         <h3 *ngIf="selectedJournal === 'active'">
-          NO ACTIVE MISSIONS
+          {{ "NO ACTIVE MISSIONS" | gameText }}
         </h3>
 
         <h3 *ngIf="selectedJournal === 'fulfilled'">
-          NOTHING FULFILLED YET
+          {{ "NOTHING FULFILLED YET" | gameText }}
         </h3>
 
         <h3 *ngIf="selectedJournal === 'wrapped'">
-          ARCHIVE IS EMPTY
+          {{ "ARCHIVE IS EMPTY" | gameText }}
         </h3>
 
         <p *ngIf="selectedJournal === 'active'">
-          Create a quest and it will appear here.
+          {{ "Create a quest and it will appear here." | gameText }}
         </p>
 
         <p *ngIf="selectedJournal === 'fulfilled'">
-          Completed missions will appear here.
+          {{ "Completed missions will appear here." | gameText }}
         </p>
 
         <p *ngIf="selectedJournal === 'wrapped'">
-          Archived missions will be stored here.
+          {{ "Archived missions will be stored here." | gameText }}
         </p>
 
       </div>
@@ -476,11 +524,11 @@
                     [class.medium]="quest.difficulty === 'medium'"
                     [class.hard]="quest.difficulty === 'hard'"
                   >
-                    {{ quest.difficulty | uppercase }}
+                    {{ (quest.difficulty | uppercase) | gameText }}
                   </span>
 
                   <span class="journal-mode">
-                    {{ quest.mode | uppercase }}
+                    {{ (quest.mode | uppercase) | gameText }}
                   </span>
                 </div>
 
@@ -494,7 +542,8 @@
 
               </div>
 
-              <h3>{{ quest.name }}</h3>
+              <h3>{{ quest.pinned ? '★ ' : '' }}{{ quest.name }}</h3>
+              <small class="quest-status-line">{{ dateStatus(quest) | gameText }} · {{ (quest.priority || 'normal') | uppercase | gameText }} <span *ngIf="quest.category">· {{ quest.category | gameText }}</span><span *ngIf="quest.campaign"> · {{quest.campaign}}</span></small>
 
               <div class="journal-meta">
                 <span>✦ {{ quest.reward }} XP</span>
@@ -522,35 +571,42 @@
               class="expanded-description muted"
               *ngIf="!quest.details"
             >
-              No additional quest details.
+              {{ "No additional quest details." | gameText }}
             </p>
 
             <div class="expanded-info">
 
               <span>
-                TYPE:
+                {{ "TYPE:" | gameText }}
                 <strong>
-                  {{ quest.mode | uppercase }}
+                  {{ (quest.mode | uppercase) | gameText }}
                 </strong>
               </span>
 
               <span>
-                DATE:
+                {{ "DATE:" | gameText }}
                 <strong>
-                  {{ quest.dueDate || 'NONE' }}
+                  {{ quest.dueDate || ('NONE' | gameText) }}
                 </strong>
               </span>
 
               <span *ngIf="quest.mode === 'focus'">
-                TIMER:
+                {{ "TIMER:" | gameText }}
                 <strong>
                   {{ (quest.durationSeconds || 0) / 60 }}
-                  MIN
+                  {{ "MIN" | gameText }}
                 </strong>
               </span>
 
             </div>
 
+            <div class="quest-tools-row"><span>{{ "Free timer (seconds)" | gameText }}: {{trackedTime(quest)}}</span>@if(!quest.completed&&!quest.paused){<button type="button" (click)="toggleTracking(quest)">{{(quest.trackingSince ? 'Stop timer' : 'Start timer') | gameText}}</button>}</div>
+            @if(quest.alternativeGroup){<p>{{ "Alternative group" | gameText }}: {{quest.alternativeGroup}}</p>}
+            @if(quest.notes){<p class="expanded-description">{{quest.notes}}</p>}
+            @if(quest.steps?.length){<div class="quest-progress">@for(step of quest.steps ?? []; track $index){<label><input type="checkbox" [checked]="step.done" [disabled]="quest.completed||quest.paused" (change)="toggleStep(quest,$index)" />{{step.text}}</label>}</div>}
+            @if(quest.target){<div class="quest-progress"><span>{{quest.progress || 0}} / {{quest.target}} {{quest.unit}}</span><progress [value]="quest.progress || 0" [max]="quest.target || 1"></progress><div class="quest-tools-row"><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,-1)">−1</button><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,1)">+1</button><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,5)">+5</button></div></div>}
+            <div class="quest-tools-row"><button type="button" (click)="duplicateQuest(quest)">{{ "Duplicate" | gameText }}</button>@if(!quest.completed){<button type="button" (click)="togglePin(quest)">{{(quest.pinned ? 'Unpin' : 'Pin') | gameText}}</button><button type="button" (click)="togglePause(quest)">{{(quest.paused ? 'Resume' : 'Pause') | gameText}}</button><button type="button" (click)="toggleStarted(quest)">{{(quest.started ? 'Return to pending' : 'Start mission') | gameText}}</button>}</div>
+            @if(quest.completed){<div class="quest-tools-row"><span>{{ "Rate this mission" | gameText }}</span>@for(n of [1,2,3,4,5];track n){<button type="button" [class.selected]="quest.rating===n" (click)="rateQuest(quest,n)">{{n}}</button>}</div>}
             <!-- AÇÕES: MISSÕES ATIVAS -->
             <div
               class="quest-expanded-actions"
@@ -562,7 +618,7 @@
                 class="edit-action"
                 (click)="editQuest(quest)"
               >
-                ✎ EDIT
+                {{ "✎ EDIT" | gameText }}
               </button>
 
               <button
@@ -570,7 +626,7 @@
                 class="delete-action"
                 (click)="deleteQuest(quest.id)"
               >
-                × DELETE
+                {{ "× DELETE" | gameText }}
               </button>
 
             </div>
@@ -585,7 +641,7 @@
                 class="archive-action"
                 (click)="archiveQuest(quest.id)"
               >
-                ARCHIVE →
+                {{ "ARCHIVE →" | gameText }}
               </button>
             </div>
 
@@ -600,7 +656,7 @@
                 class="restore-action"
                 (click)="restoreQuest(quest.id)"
               >
-                ← RESTORE
+                {{ "← RESTORE" | gameText }}
               </button>
 
               <button
@@ -608,7 +664,7 @@
                 class="delete-action"
                 (click)="deleteHistoryQuest(quest.id)"
               >
-                × DELETE HISTORY
+                {{ "× DELETE HISTORY" | gameText }}
               </button>
 
             </div>
@@ -626,18 +682,9 @@
         *ngIf="currentJournalTotal > 5"
         (click)="toggleShowAll()"
       >
-        {{ showAll ? 'SHOW LESS' : 'VIEW ALL' }}
+        {{ (showAll ? 'SHOW LESS' : 'VIEW ALL') | gameText }}
       </button>
 
-      <!-- RODAPÉ DO DIÁRIO -->
-      <div class="journal-footer">
-        <span>✦</span>
-
-        <p>
-          On The Way contains active missions.
-          Fulfilled contains completed missions.
-          Wrapped Up is your mission archive.
-        </p>
       </div>
 
     </section>

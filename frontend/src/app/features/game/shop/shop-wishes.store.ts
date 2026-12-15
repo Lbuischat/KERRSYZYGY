@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 
 import { AccountSessionService } from
-  '../../../services/account-session.service';
+  '../../../services/backend/account-session.service';
 
 @Injectable({
   providedIn: 'root'

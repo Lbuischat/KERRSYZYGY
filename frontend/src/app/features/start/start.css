@@ -900,3 +900,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* Mantém o desenho original; somente a etapa atual é exibida. */
+.question-screen.active{animation:question-fade-in 350ms ease both;}
+@media(prefers-reduced-motion:reduce){.question-screen.active{animation:none;}}
+
+/* Centraliza o conteúdo sem impedir rolagem em telas pequenas. */
+.start-page { display:flex; flex-direction:column; justify-content:center; min-height:100dvh; padding:clamp(24px,5vh,56px) 20px; }
+.question-container { margin-block:auto; }
+.intro-container > .logo { width:min(90px,22vw); margin-bottom:0; }
+.intro-container { gap:18px; }
+.intro-orbit { position:relative; width:144px; height:100px; display:grid; place-items:center; margin:auto; }
+.intro-orbit i { position:absolute; inset:18px 0; border:1px solid #777; border-radius:50%; transform:rotate(-28deg); }
+.intro-orbit i:nth-child(2) { transform:rotate(28deg); }
+.intro-orbit b { font-size:50px; color:#f2f2ff; text-shadow:0 0 18px #aaa; animation:intro-glow 3s ease-in-out infinite alternate; }
+.intro-copy { animation:question-fade-in .45s ease both; display:grid; gap:14px; }
+.intro-copy p { max-width:520px; margin:auto; color:#d1d1d6; line-height:1.65; font-size:clamp(16px,2vw,19px); }
+.intro-progress,.intro-actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px; }
+.intro-progress span { width:24px; height:3px; border-radius:4px; background:#333; }
+.intro-progress span.current { background:#ddd; }
+.intro-secondary { color:#c8c8cb; background:transparent; border:0; padding:12px; cursor:pointer; text-decoration:underline; }
+.intro-actions button:focus-visible { outline:2px solid white; outline-offset:4px; }
+.intro-actions .continue-button { margin-top:0; }
+@keyframes intro-glow { from {opacity:.65; transform:scale(.9);} to {opacity:1; transform:scale(1.06);} }
+@media(prefers-reduced-motion:reduce){.intro-copy,.intro-orbit b{animation:none;}}

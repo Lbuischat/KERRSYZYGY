@@ -79,3 +79,6 @@
         transform: translateY(0) scale(1);
     }
 }
+.world-entry-overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:20px;background:rgba(5,8,17,.68)}
+.world-entry-card{width:min(440px,100%);padding:28px;box-sizing:border-box;border:1px solid #8880a3;border-radius:12px;background:#121727;color:#f4f0ff;text-align:center;box-shadow:0 12px 35px #0007}
+.world-entry-card h2{font:600 32px 'Cormorant Garamond',serif;margin:0 0 14px}.world-entry-card p{line-height:1.5;color:#c4bfd2;margin:0 0 20px}.world-entry-card button{display:block;margin:0 auto 12px;padding:12px 24px;border:1px solid #aa96dc;border-radius:8px;background:#4c3e7e;color:white;cursor:pointer}.world-entry-card small{color:#c4bfd2}.world-entry-card button:focus-visible{outline:2px solid white;outline-offset:3px}

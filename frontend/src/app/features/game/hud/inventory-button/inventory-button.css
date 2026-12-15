@@ -146,3 +146,5 @@
     transition: none;
   }
 }
+.inventory-button { position:relative; }
+.ks-inventory-key { position:absolute; right:2px; bottom:2px; color:#fff; background:#101723; font:bold 10px/1 monospace; border:1px solid #6b7687; border-radius:3px; padding:2px 3px; pointer-events:none; }

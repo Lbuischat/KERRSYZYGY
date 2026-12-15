@@ -1,9 +1,25 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AudioService {
+  readonly caption = signal('');
+  private subtitles = false;
+  private captionTimer?: ReturnType<typeof setTimeout>;
+  private activeSounds = new Map<HTMLAudioElement,string>();
+  private riverDistance = Infinity;
+  setSubtitles(enabled:boolean):void { this.subtitles=enabled; if(!enabled)this.caption.set(''); }
+  private showCaption(sound:string):void {
+    if (!this.subtitles) return;
+    const labels: Record<string,string> = {'player.attack':'[Attack]','player.dash':'[Dash]','player.hurt':'[Player hurt]','enemy.attack':'[Slime attack]','enemy.death':'[Slime defeated]','environment.bush':'[Leaves rustling]'};
+    const text=labels[sound] ?? (sound.startsWith('item.')?'[Item collected]':'');
+    if(!text)return; this.caption.set(text); clearTimeout(this.captionTimer); this.captionTimer=setTimeout(()=>this.caption.set(''),1800);
+  }
+  private refreshEffects():void {
+    for(const [audio,sound] of this.activeSounds) audio.volume=this.muted?0:this.masterVolume*this.getCategoryVolume(sound)*(this.soundVolumes[sound]??1);
+    if(this.riverAudio)this.riverAudio.volume=this.muted?0:Math.max(0,1-this.riverDistance/500)*this.masterVolume*this.environmentVolume;
+  }
   private music: HTMLAudioElement | null = null;
   private riverAudio: HTMLAudioElement | null = null;
 
@@ -21,7 +37,7 @@ export class AudioService {
   private readonly sounds: Record<string, string> = {
     // Music
     'music.title': 'audio/music/title.mp3',
-    'music.world': 'audio/music/world.mp3',
+    'music.world': 'audio/music/aster-world.wav',
     'music.combat': 'audio/music/combat.mp3',
 
     // Player
@@ -107,7 +123,8 @@ export class AudioService {
   playSfx(sound: string): void {
     const path = this.sounds[sound];
 
-    if (!path || this.muted) {
+    if (path) this.showCaption(sound);
+    if (!path || this.muted || typeof Audio === 'undefined') {
       return;
     }
 
@@ -119,9 +136,11 @@ export class AudioService {
 
     audio.volume = this.masterVolume * categoryVolume * individualVolume;
 
-    audio.play().catch(() => {
-      // Browser blocked playback.
-    });
+    this.activeSounds.set(audio,sound);
+    const cleanup=()=>this.activeSounds.delete(audio);
+    audio.addEventListener('ended',cleanup,{once:true});
+    audio.addEventListener('error',cleanup,{once:true});
+    audio.play().catch(cleanup);
   }
 
   playItemPickup(): void {
@@ -147,7 +166,7 @@ export class AudioService {
   playMusic(sound: string): void {
     const path = this.sounds[sound];
 
-    if (!path) {
+    if (!path || typeof Audio === 'undefined') {
       return;
     }
 
@@ -179,6 +198,7 @@ export class AudioService {
   // ================================================================
 
   updateRiverVolume(distance: number): void {
+    this.riverDistance = distance;
     const hearingDistance = 500;
 
     if (distance >= hearingDistance || this.muted) {
@@ -218,6 +238,7 @@ export class AudioService {
     this.riverAudio.pause();
     this.riverAudio.currentTime = 0;
     this.riverAudio = null;
+    this.riverDistance = Infinity;
   }
 
   // ================================================================
@@ -228,6 +249,7 @@ export class AudioService {
     this.masterVolume = Math.max(0, Math.min(1, volume));
 
     this.updateMusicVolume();
+    this.refreshEffects();
 
     if (this.riverAudio) {
       // River gets recalculated by the player
@@ -243,18 +265,22 @@ export class AudioService {
 
   setSfxVolume(volume: number): void {
     this.sfxVolume = Math.max(0, Math.min(1, volume));
+    this.refreshEffects();
   }
 
   setEnvironmentVolume(volume: number): void {
     this.environmentVolume = Math.max(0, Math.min(1, volume));
+    this.refreshEffects();
   }
 
   setMonstersVolume(volume: number): void {
     this.monstersVolume = Math.max(0, Math.min(1, volume));
+    this.refreshEffects();
   }
 
   setNatureVolume(volume: number): void {
     this.natureVolume = Math.max(0, Math.min(1, volume));
+    this.refreshEffects();
   }
 
   private updateMusicVolume(): void {
@@ -274,9 +300,7 @@ export class AudioService {
 
     this.updateMusicVolume();
 
-    if (this.riverAudio) {
-      this.riverAudio.volume = 0;
-    }
+    this.refreshEffects();
   }
 
   toggleMute(): void {

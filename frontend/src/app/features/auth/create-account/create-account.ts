@@ -1,3 +1,5 @@
+import { backendBaseUrl } from '../../../services/backend/backend-url';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 import {
   AfterViewInit,
@@ -13,8 +15,7 @@ import {
 } from '@angular/forms';
 
 import {
-  Router,
-  RouterLink
+  Router
 } from '@angular/router';
 
 import {
@@ -47,8 +48,7 @@ interface BackgroundStar {
   standalone: true,
 
   imports: [
-    FormsModule,
-    RouterLink
+    FormsModule
   ],
 
   templateUrl: './create-account.html',
@@ -62,6 +62,8 @@ export class CreateAccount
   // =========================================================
   // DEPENDENCIES
   // =========================================================
+
+  private readonly accountSession = inject(AccountSessionService);
 
   private readonly http =
     inject(HttpClient);
@@ -95,6 +97,9 @@ export class CreateAccount
   errorMessage = '';
 
   successMessage = '';
+
+  private returnTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
 
 
   // =========================================================
@@ -231,11 +236,22 @@ export class CreateAccount
     // Begin request
     // ---------------------------------------------------------
 
+    // Exercise validation and navigation only, without storing credentials.
+    if (this.accountSession.temporaryOffline) {
+      this.password = '';
+      this.confirmPassword = '';
+      this.successMessage = 'LOCAL TEST — NO REAL ACCOUNT CREATED.';
+      this.isCreatingAccount = true;
+      this.returnTimer = setTimeout(() => {
+        if (!this.destroyed) void this.router.navigate(['/'], {queryParams: {login: '1'}});
+      }, 1200);
+      return;
+    }
     this.isCreatingAccount = true;
 
 
     this.http.post(
-      'http://localhost:3000/users',
+      `${backendBaseUrl()}/users`,
       {
 
         username:
@@ -255,18 +271,12 @@ export class CreateAccount
       // SUCCESS
       // -------------------------------------------------------
 
-      next: (response) => {
+      next: () => {
 
-        console.log(
-          '✅ ACCOUNT CREATED:',
-          response
-        );
+        if (this.destroyed) return;
 
 
-        this.isCreatingAccount =
-          false;
-
-
+        // Mantém o envio bloqueado até voltar ao login.
         this.successMessage =
           'ACCOUNT CREATED.';
 
@@ -275,7 +285,7 @@ export class CreateAccount
          * Let the success message breathe briefly
          * before returning to the login screen.
          */
-        setTimeout(() => {
+        this.returnTimer = setTimeout(() => {
 
           void this.router.navigate(
             ['/'],
@@ -296,6 +306,8 @@ export class CreateAccount
       // -------------------------------------------------------
 
       error: (error) => {
+
+        if (this.destroyed) return;
 
         console.error(
           '❌ ACCOUNT CREATION FAILED:',
@@ -400,11 +412,8 @@ export class CreateAccount
 
   ngOnDestroy(): void {
 
-    /*
-     * There is currently no requestAnimationFrame
-     * loop on this component, so there is nothing
-     * to cancel here.
-     */
+    this.destroyed = true;
+    if (this.returnTimer) clearTimeout(this.returnTimer);
 
   }
 

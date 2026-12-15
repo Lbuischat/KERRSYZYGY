@@ -1,3 +1,5 @@
+import { PersonalQuestRecord, questExtras, questOrder, canWorkOnQuest, questReady, materializeQuestRepeats } from './task.model';
+import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
@@ -11,9 +13,11 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { PlayerService } from '../../../services/player.service';
-import { AccountSessionService } from '../../../services/account-session.service';
+import { PlayerService } from '../../../services/game-state/player.service';
+import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,type DailySnapshot } from '../../../services/backend/daily-cloud';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
 type QuestMode = 'normal' | 'focus';
@@ -38,23 +42,7 @@ interface DailyQuest extends DailyTemplate {
   shopXp: number;
 }
 
-interface PlayerQuest {
-  id: number;
-  icon: string;
-  name: string;
-  details: string;
-  mode: QuestMode;
-  difficulty: Difficulty;
-  reward: number;
-  credits: number;
-  shopXp: number;
-  completed: boolean;
-  archived: boolean;
-  createdAt: number;
-  completedAt?: number;
-  dueDate?: string;
-  durationSeconds?: number;
-}
+type PlayerQuest = PersonalQuestRecord;
 
 interface RewardFeedback {
   title: string;
@@ -66,7 +54,7 @@ interface RewardFeedback {
 @Component({
   selector: 'app-task-panel',
   standalone: true,
-  imports: [CommonModule],
+  imports: [GameplayTextPipe, CommonModule],
   templateUrl: './task-panel.html',
   styleUrl: './task-panel.css'
 })
@@ -78,6 +66,59 @@ export class TaskPanel implements OnInit, OnDestroy {
   private readonly playerService = inject(PlayerService);
   private readonly accountSession = inject(AccountSessionService);
   private readonly focusService = inject(FocusSessionService);
+
+  private readonly cloud=inject(GamePersistenceService);
+  private dailyRemote:DailySnapshot|null=null;
+  private destroyed=false;
+  dailyCloudBusy=false;
+  dailyCloudMessage='';
+  get cloudDaily():boolean{return !!this.accountSession.accountId()?.startsWith('mongo-');}
+  private localDailyBalance(){return {credits:this.playerService.credits(),shopXp:this.playerService.shopXp(),xp:this.playerService.xp(),level:this.playerService.level()};}
+  private async syncDaily(action?:'complete'|'swap'):Promise<void>{
+    if(!this.cloudDaily||this.dailyCloudBusy||this.destroyed)return;
+    const owner=this.accountSession.accountId()!,token=this.accountSession.getAccessToken();
+    if(!token||!navigator.locks){this.dailyCloudMessage='Sign in to synchronize daily missions.';return;}
+    const current=()=>{if(this.destroyed||this.accountSession.accountId()!==owner||this.accountSession.getAccessToken()!==token)throw new Error('Session changed.');};
+    this.dailyCloudBusy=true;
+    try{
+      await navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
+        if(!lock)throw new Error('Another operation is in progress.');
+        current();
+        const key=this.accountSession.storageKey('kerr-daily-pending-v1');
+        let remote=checkedDaily(await this.cloud.getDailyQuests());current();
+        const pending=localStorage.getItem(key);
+        if(pending){
+          const before=checkedDaily(JSON.parse(pending)),decision=dailyRecovery(before,remote,this.localDailyBalance());
+          if(decision==='conflict')throw new Error('Daily reward could not be reconciled. Pending operation preserved.');
+          if(decision==='apply'&&!this.playerService.applyCloudDailyReward(owner,dailyBalance(before),dailyBalance(remote)))throw new Error('Daily reward recovery failed.');
+          localStorage.removeItem(key);
+          // Recover first. Never claim another reward in the same click.
+          action=undefined;
+        }
+        if(action){
+          if(!this.dailyRemote||remote.state.date!==this.dailyRemote.state.date||remote.state.revision!==this.dailyRemote.state.revision){this.dailyCloudMessage='Daily missions refreshed. Choose again.';}
+          else{
+            if(this.cloud.getPendingEconomy()||localStorage.getItem(this.accountSession.storageKey('kerr-observatory-pending-v1'))!==null)throw new Error('Resolve the pending economy operation first.');
+            if(!sameDailyBalance(dailyBalance(remote),this.localDailyBalance()))throw new Error('Local and cloud progression differ. No reward claimed.');
+            const before=remote,templateId=before.state.order[before.state.completed];
+            if(!templateId)return;
+            if(action==='complete')localStorage.setItem(key,JSON.stringify(before));
+            remote=checkedDaily(await this.cloud.changeDailyQuest(owner,{date:before.state.date,revision:before.state.revision,templateId,action}));current();
+            if(action==='complete'){
+              const decision=dailyRecovery(before,remote,this.localDailyBalance());
+              if(decision==='apply'&&!this.playerService.applyCloudDailyReward(owner,dailyBalance(before),dailyBalance(remote)))throw new Error('Daily reward application failed.');
+              if(decision!=='apply'&&decision!=='already-applied')throw new Error('Daily reward not reconciled.');
+              localStorage.removeItem(key);
+            }
+            this.dailyCloudMessage='Daily mission synchronized.';
+          }
+        }else this.dailyCloudMessage='Daily missions synchronized.';
+        this.dailyRemote=remote;this.dailyOrder=[...remote.state.order];this.dailyCompletedCount=remote.state.completed;this.dailyChanges=remote.state.changes;
+      });
+    }catch(error){if(!this.destroyed&&this.accountSession.accountId()===owner)this.dailyCloudMessage=error instanceof Error?error.message:'Daily synchronization failed.';}
+    finally{this.dailyCloudBusy=false;if(!this.destroyed)this.cdr.markForCheck();}
+  }
+  refreshDaily():void{void this.syncDaily();}
 
   readonly maxDaily = 10;
   readonly maxDailyChanges = 3;
@@ -223,14 +264,17 @@ export class TaskPanel implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (!this.isBrowser) return;
 
-    this.prepareDaily();
+    if(this.cloudDaily)void this.syncDaily(); else this.prepareDaily();
     this.loadPlayerQuests();
     this.restorePlayerSlots();
 
     // Verifica o dia mesmo se a página ficar aberta.
     this.dailyCheckTimer = setInterval(() => {
+      if(this.cloudDaily){void this.syncDaily();return;}
       if (localStorage.getItem(this.dateKey) !== this.todayKey()) {
         this.prepareDaily();
+        this.loadPlayerQuests();
+        this.ensurePlayerSlots();
         this.cdr.markForCheck();
       }
     }, 60_000);
@@ -244,6 +288,7 @@ export class TaskPanel implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed=true;
     if (this.feedbackTimer) clearTimeout(this.feedbackTimer);
     if (this.dailyCheckTimer) clearInterval(this.dailyCheckTimer);
   }
@@ -374,6 +419,7 @@ export class TaskPanel implements OnInit, OnDestroy {
   // =========================================
 
   get dailyQuest(): DailyQuest | null {
+    if(this.cloudDaily&&!this.dailyRemote)return null;
     if (this.dailyCompletedCount >= this.maxDaily) {
       return null;
     }
@@ -402,6 +448,7 @@ export class TaskPanel implements OnInit, OnDestroy {
 
   completeDaily(): void {
     if (!this.isBrowser || this.focusActive) return;
+    if(this.cloudDaily){void this.syncDaily('complete');return;}
 
     if (localStorage.getItem(this.dateKey) !== this.todayKey()) {
       this.prepareDaily();
@@ -445,6 +492,7 @@ export class TaskPanel implements OnInit, OnDestroy {
 
   changeDailyQuest(): void {
     if (!this.isBrowser || this.focusActive) return;
+    if(this.cloudDaily){void this.syncDaily('swap');return;}
 
     if (
       this.dailyCompletedCount >= this.maxDaily ||
@@ -514,6 +562,7 @@ export class TaskPanel implements OnInit, OnDestroy {
         const completed = Boolean(rawQuest.completed);
 
         return {
+          ...questExtras(rawQuest),
           id: Number(rawQuest.id),
           icon: rawQuest.icon ?? '✦',
           name: rawQuest.name ?? rawQuest.title ?? 'Quest',
@@ -525,15 +574,15 @@ export class TaskPanel implements OnInit, OnDestroy {
           // Mantém os valores antigos do histórico concluído.
           reward: completed
             ? Number(rawQuest.reward ?? standardReward.xp)
-            : standardReward.xp,
+            : (rawQuest.noReward || rawQuest.repeatParent != null) ? 0 : standardReward.xp,
 
           credits: completed
             ? Number(rawQuest.credits ?? standardReward.credits)
-            : standardReward.credits,
+            : (rawQuest.noReward || rawQuest.repeatParent != null) ? 0 : standardReward.credits,
 
           shopXp: completed
             ? Number(rawQuest.shopXp ?? standardReward.shopXp)
-            : standardReward.shopXp,
+            : (rawQuest.noReward || rawQuest.repeatParent != null) ? 0 : standardReward.shopXp,
 
           completed,
           archived: Boolean(rawQuest.archived),
@@ -548,6 +597,7 @@ export class TaskPanel implements OnInit, OnDestroy {
         } as PlayerQuest;
       });
 
+      materializeQuestRepeats(this.playerQuests);
       this.savePlayerQuests();
     } catch {
       console.warn('Erro ao carregar playerQuests.');
@@ -566,8 +616,8 @@ export class TaskPanel implements OnInit, OnDestroy {
 
   get activePlayerQuests(): PlayerQuest[] {
     return this.playerQuests
-      .filter(quest => !quest.completed && !quest.archived)
-      .sort((a, b) => a.createdAt - b.createdAt);
+      .filter(quest => canWorkOnQuest(quest,this.playerQuests) && (!this.hidePrivate || !quest.privateQuest))
+      .sort(questOrder);
   }
 
   get playerSlots(): (PlayerQuest | null)[] {
@@ -626,6 +676,11 @@ export class TaskPanel implements OnInit, OnDestroy {
     );
   }
 
+  get hidePrivate():boolean {if(!this.isBrowser)return false;try{return !!JSON.parse(localStorage.getItem(this.accountSession.storageKey('quest-journal-preferences-v1'))||'null')?.hidePrivate;}catch{return false;}}
+  questReady(q:PlayerQuest):boolean {return questReady(q,this.playerQuests);}
+  toggleQuestStep(q:PlayerQuest,i:number):void {if(this.focusActive||!canWorkOnQuest(q,this.playerQuests)||!q.steps?.[i])return;q.steps[i].done=!q.steps[i].done;this.savePlayerQuests();}
+  advanceQuest(q:PlayerQuest,delta:number):void {if(this.focusActive||!canWorkOnQuest(q,this.playerQuests))return;q.progress=Math.max(0,Math.min(q.target??0,(q.progress??0)+delta));this.savePlayerQuests();}
+
   // =========================================
   // COMPLETE PLAYER QUEST
   // =========================================
@@ -634,15 +689,25 @@ export class TaskPanel implements OnInit, OnDestroy {
     quest: PlayerQuest,
     fromFocus = false
   ): void {
-    if (!this.isBrowser || quest.completed) return;
+    if (!this.isBrowser || !questReady(quest,this.playerQuests)) return;
 
     // Focus não pode ser concluído manualmente.
     if (quest.mode === 'focus' && !fromFocus) return;
 
     if (this.focusActive && !fromFocus) return;
 
+    // Evita concluir novamente um registro que outra aba já salvou.
+    try {
+      const latest:unknown=JSON.parse(localStorage.getItem(this.playerQuestKey)||'[]');
+      if(Array.isArray(latest)) {
+        const stored=latest.find(q=>q.id===quest.id);
+        if(!stored || stored.completed || !questReady(stored,latest)) return;
+      }
+    } catch {return;}
+
     // Marca antes de pagar a recompensa para
     // impedir cliques ou eventos duplicados.
+    if(quest.trackingSince){quest.trackedSeconds=Math.floor((quest.trackedSeconds??0)+Math.max(0,Date.now()-quest.trackingSince)/1000);quest.trackingSince=undefined;}
     quest.completed = true;
     quest.completedAt = Date.now();
     quest.archived = false;
@@ -680,12 +745,12 @@ export class TaskPanel implements OnInit, OnDestroy {
   }
 
   startFocusQuest(quest: PlayerQuest): void {
-    if (this.focusActive || quest.completed) return;
+    if (this.focusActive || !questReady(quest,this.playerQuests)) return;
     if (quest.mode !== 'focus') return;
 
     this.focusService.start(
       quest.id,
-      quest.name,
+      quest.privateQuest ? 'Focus Quest' : quest.name,
       quest.durationSeconds ?? 120
     );
   }
@@ -701,6 +766,7 @@ export class TaskPanel implements OnInit, OnDestroy {
     );
 
     if (!quest) {
+      this.focusService.acknowledgeFinishedQuest(questId);
       console.warn(
         'Focus concluído, mas missão não encontrada:',
         questId

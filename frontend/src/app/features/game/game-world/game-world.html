@@ -9,12 +9,16 @@
 
     <div id="map-background"></div>
 
+    <!-- VILA ASTER — camada independente do mapa original -->
+    <div id="village-layer"></div>
+
     <!-- BUSHES -->
     @for (bush of bushes(); track bush.id) {
       <app-bush
         [x]="bush.column * 128"
         [y]="bush.row * 128"
         [harvested]="bush.harvested"
+        [nearby]="nearbyBerry() === bush.id"
       />
     }
 
@@ -45,10 +49,47 @@
         [y]="spawn.y"
         [elite]="spawn.elite"
         [training]="spawn.training"
+        [guardian]="spawn.guardian ?? false"
+        [caveTier]="spawn.caveTier ?? 0"
+        [class.cave-enemy]="(spawn.caveTier ?? 0) > 0"
       />
     }
 
   </div>
+
+  <!-- CLIMA REAL — camada visual independente do mapa e do HUD -->
+  @if (weather(); as current) {
+    <div class="world-weather" aria-hidden="true"
+      [class.weather-drizzle]="current.kind === 'drizzle'"
+      [class.weather-snow]="current.kind === 'snow'"
+      [class.weather-fog]="current.kind === 'fog'"
+      [class.weather-reduced]="!weatherAnimationsEnabled"
+      [class.weather-paused]="weatherPaused"
+      [style.--weather-tint]="current.tint"
+      [style.--weather-drift]="current.drift"
+      [style.--weather-particle-opacity]="current.particleOpacity">
+      <div class="weather-tint"></div>
+      <div class="weather-particles">
+        @if (weatherAnimationsEnabled && (current.kind === 'drizzle' || current.kind === 'rain' || current.kind === 'storm' || current.kind === 'snow')) {
+          @for (particle of (current.kind === 'drizzle' ? weatherDrizzleParticles : weatherParticles); track $index) {
+            <span class="weather-drop"
+              [style.left]="particle.x"
+              [style.--drop-duration]="particle.duration"
+              [style.--drop-delay]="particle.delay"
+              [style.--drop-length]="particle.length"
+              [style.opacity]="particle.opacity"></span>
+          }
+        }
+      </div>
+    </div>
+    <div class="world-weather-status" [attr.title]="current.time + ' · America/Sao_Paulo'">
+      <span aria-hidden="true">{{ current.icon }}</span>
+      <span>{{ weatherStale() ? '~' : '' }}{{ current.temperature.toFixed(1) }} °C</span>
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer"
+        (mousedown)="$event.stopPropagation()" (mouseup)="$event.stopPropagation()"
+        (click)="$event.stopPropagation()">Open-Meteo</a>
+    </div>
+  }
 
   <!-- GAME OVER -->
   @if (gameOver()) {
@@ -126,7 +167,7 @@
             letter-spacing: 0.04em;
           "
         >
-          VOCÊ MORREU
+          {{ "VOCÊ MORREU" | gameText }}
         </h2>
 
         <!-- MESSAGE -->
@@ -139,10 +180,7 @@
             line-height: 1.8;
           "
         >
-          Até as estrelas mais brilhantes
-          podem se apagar.
-
-          Sua jornada ainda não terminou.
+          {{ "Até as estrelas mais brilhantes podem se apagar. Sua jornada ainda não terminou." | gameText }}
         </p>
 
         <!-- RESTART -->
@@ -172,7 +210,7 @@
             ↻
           </span>
 
-          REINICIAR JOGO
+          {{ "REINICIAR JOGO" | gameText }}
         </button>
 
         <p
@@ -182,7 +220,7 @@
             font-size: 11px;
           "
         >
-          XP, créditos e missões serão mantidos.
+          {{ "XP, créditos e missões serão mantidos." | gameText }}
         </p>
 
       </section>

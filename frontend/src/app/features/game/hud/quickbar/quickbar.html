@@ -1,0 +1,179 @@
+
+<div
+  class="quickbar-root"
+  [attr.aria-label]="&quot;Atalhos de itens do jogador&quot; | gameText"
+>
+
+  <!-- TUTORIAL -->
+  @if (quickbar.tutorialVisible()) {
+    <section
+      class="quickbar-tip ks-context-hint"
+      [attr.aria-label]="&quot;Tutorial da hotbar&quot; | gameText"
+    >
+      <button
+        type="button"
+        class="quickbar-tip-close"
+        (click)="quickbar.dismissTutorial()"
+        [attr.aria-label]="&quot;Fechar tutorial&quot; | gameText"
+      >
+        ×
+      </button>
+
+      <strong>{{ "ATALHOS DE ITENS" | gameText }}</strong>
+
+      <p>
+        {{ "Clique em um dos três slots vazios e escolha um consumível ou equipamento do inventário." | gameText }}
+      </p>
+
+      <p>
+        {{ "Durante o jogo, aperte" | gameText }}
+        <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd>
+        na <b>{{ "fileira superior" | gameText }}</b> {{ "do teclado para usar o item ou equipar a arma." | gameText }}
+      </p>
+
+      <p>
+        {{ "Press the same number twice on an empty slot to choose an item. The numeric keypad also works." | gameText }}
+      </p>
+    </section>
+  }
+
+  <!-- SELETOR DE ITENS -->
+  @if (selecting() !== null) {
+    <div
+      class="quickbar-picker"
+      role="dialog"
+      [attr.aria-label]="&quot;Escolher item para a hotbar&quot; | gameText"
+    >
+
+      <div class="quickbar-picker-heading">
+        <strong>
+          {{ "Equipar no slot" | gameText }} {{ selecting()! + 1 }}
+        </strong>
+
+        <button
+          type="button"
+          (click)="selecting.set(null)"
+          [attr.aria-label]="&quot;Fechar seleção&quot; | gameText"
+        >
+          ×
+        </button>
+      </div>
+
+      @for (item of availableItems; track item.id) {
+        <button
+          type="button"
+          class="quickbar-option"
+          (click)="equip(item.id)"
+          [title]="item.description | gameText"
+        >
+
+          @if (item.icon) {
+            <img
+              [src]="item.icon"
+              alt=""
+            />
+          }
+
+          <span>
+            <b>{{ item.name | gameText }}</b>
+            <small>{{ item.description | gameText }}</small>
+          </span>
+
+          <em>×{{ item.quantity }}</em>
+
+        </button>
+      } @empty {
+
+        <p class="quickbar-empty">
+          {{ "Você ainda não tem consumíveis ou equipamentos disponíveis. Colha frutas ou adquira itens na loja." | gameText }}
+        </p>
+
+      }
+
+      @if (
+        selecting() !== null &&
+        quickbar.slots()[selecting()!] !== null
+      ) {
+        <button
+          type="button"
+          class="quickbar-unequip"
+          (click)="unequip(selecting()!)"
+        >
+          {{ "Remover deste slot" | gameText }}
+        </button>
+      }
+
+    </div>
+  }
+
+  <!-- OS TRÊS SLOTS -->
+  <div class="quickbar-slots">
+
+    @for (slot of quickbar.slots(); track $index) {
+
+      <button
+        type="button"
+        class="quickbar-slot"
+        [class.quickbar-selected]="selecting() === $index || selectedSlot() === $index"
+        (contextmenu)="$event.preventDefault(); chooseSlot($index === 0 ? 0 : $index === 1 ? 1 : 2)"
+        [attr.aria-label]="('Configure slot' | gameText) + ' ' + ($index + 1)"
+        (click)="chooseSlot(
+          $index === 0 ? 0 : $index === 1 ? 1 : 2
+        )"
+      >
+
+        <span class="quickbar-number">
+          {{ $index + 1 }}
+        </span>
+
+        @if (
+          getItem(
+            $index === 0 ? 0 : $index === 1 ? 1 : 2
+          );
+          as item
+        ) {
+
+          @if (item.icon) {
+            <img
+              [src]="item.icon"
+              [alt]="item.name | gameText"
+            />
+          }
+
+          <span class="quickbar-count">
+            ×{{ item.quantity }}
+          </span>
+
+        } @else {
+
+          <!-- Aparece enquanto o slot estiver vazio -->
+          <span class="quickbar-plus">+</span>
+
+        }
+
+      </button>
+
+    }
+
+    <button
+      type="button"
+      class="quickbar-help"
+      (click)="quickbar.showTutorial()"
+      [attr.aria-label]="&quot;Como usar a hotbar&quot; | gameText"
+    >
+      ?
+    </button>
+
+  </div>
+
+  <!-- MENSAGEM DE FEEDBACK -->
+  @if (feedback()) {
+    <p
+      class="quickbar-feedback"
+      role="status"
+    >
+      {{ feedback() | gameText }}
+    </p>
+  }
+
+</div>

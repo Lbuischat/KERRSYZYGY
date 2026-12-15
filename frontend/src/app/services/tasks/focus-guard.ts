@@ -8,6 +8,8 @@ import {
   Router
 } from '@angular/router';
 
+import { AccountSessionService } from '../backend/account-session.service';
+
 import {
   FocusSessionService
 } from './focus-session';
@@ -44,6 +46,8 @@ export const focusGuard:
      * navegação normal.
      */
     if (
+      !inject(AccountSessionService).getAccessToken() ||
+      inject(AccountSessionService).confirmedStartForSession() !== true ||
       !focusService.active
     ) {
 
@@ -76,13 +80,11 @@ export const focusGuard:
 
 export const focusExitGuard:
   CanDeactivateFn<unknown> =
-  () => {
+  async () => {
 
-    const focusService =
-      inject(
-        FocusSessionService
-      );
-
+    const account = inject(AccountSessionService);
+    const focusService = inject(FocusSessionService);
+    if (account.temporaryOffline || await account.verifyDeveloperAccess()) return true;
 
     /*
      * Focus ativo:

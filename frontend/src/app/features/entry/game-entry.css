@@ -24,8 +24,20 @@
     z-index: 1;
 }
 
+/* O login fica acima da capa, sem cobrir o logo com um fundo opaco. */
 .login-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
     opacity: 0;
+    pointer-events: none;
+}
+
+.login-layer app-login {
+    background: transparent;
+}
+
+.game-entry.login-visible .title-layer {
     pointer-events: none;
 }
 
@@ -152,3 +164,4 @@
     opacity: 0;
     pointer-events: none;
 }
+.entry-save-error {position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:90vw;color:#efb9c4;background:#100d14;padding:8px 14px;text-align:center;z-index:5;}

@@ -22,23 +22,20 @@
    ========================================================= */
 
 .create-account-screen {
-
     position: relative;
-
-    width: 100vw;
+    box-sizing: border-box;
+    width: 100%;
     height: 100vh;
-
+    height: 100dvh;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-
-    /*
-     * GameEntry owns the larger title-screen background.
-     * This component remains transparent.
-     */
-    background: transparent;
-
-    overflow: hidden;
+    justify-content: safe center;
+    gap: clamp(24px, 5vh, 48px);
+    padding: 32px 16px;
+    background: black;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 
@@ -265,6 +262,7 @@
     position: relative;
     z-index: 5;
     width: min(360px, 86vw);
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -290,50 +288,22 @@
    ========================================================= */
 
 .journey-text {
-
-    position: absolute;
-
+    position: relative;
     z-index: 6;
-
-    top: 20%;
-
-    transform: translateX(-50%);
-
+    flex-shrink: 0;
     margin: 0;
-
-    width: max-content;
-
-    font-family:
-        'IM FELL English',
-        serif;
-
-    font-size: 50px;
-
+    max-width: 100%;
+    font-family: 'IM FELL English', serif;
+    font-size: clamp(24px, 5vw, 50px);
     font-weight: normal;
-
-    line-height: 1;
-
+    line-height: 1.15;
     letter-spacing: 0.08em;
-
-    white-space: nowrap;
-
+    text-align: center;
     color: aliceblue;
-
-    opacity: 0.9;
+    opacity: 0;
     animation: create-account-content-appear 1s ease-out forwards;
 }
 
-@keyframes create-account-content-appear {
-    0% {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
 
 /* =========================================================
    CREDENTIALS
@@ -635,23 +605,8 @@
    RESPONSIVE
    ========================================================= */
 
-@media (max-width: 700px) {
-
-    .create-account-content {
-
-        margin-top: 250px;
-    }
-
-}
-
-
 @media (max-width: 450px) {
-
     .create-account-content {
-
         width: 80vw;
-
-        margin-top: 225px;
     }
-
 }
