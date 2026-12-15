@@ -1,17 +1,17 @@
-/* Controles compactos: preserva IDs usados pelo Player. */
-:host { display: block; }
+/* Controles compactos: preserva a disposição e os IDs usados pelo Player. */
+:host { display: block; --combat-d: clamp(88px, 8vw, 112px); --combat-edge: 24px; }
 #attack-btn, #skill1-btn, #skill2-btn, #skill3-btn {
   position: fixed; border-radius: 50%; background: rgba(12, 21, 30, .82);
   border: 1px solid rgba(214, 224, 218, .45); color: #f6ead6;
   transition: background .1s ease, transform .1s ease; cursor: pointer;
   display: grid; place-items: center; padding: 0;
 }
-#attack-btn { width: clamp(84px, 10vw, 140px); height: clamp(84px, 10vw, 140px); right: 24px; bottom: 24px; }
-#skill1-btn { width: clamp(64px, 7.5vw, 105px); height: clamp(64px, 7.5vw, 105px); right: 24px; bottom: calc(36px + clamp(84px, 10vw, 140px)); }
-#skill2-btn { width: clamp(58px, 6.5vw, 88px); height: clamp(58px, 6.5vw, 88px); right: calc(38px + clamp(84px, 10vw, 140px)); bottom: calc(24px + clamp(84px, 10vw, 140px)); }
-#skill3-btn { width: clamp(54px, 5.5vw, 70px); height: clamp(54px, 5.5vw, 70px); right: calc(38px + clamp(84px, 10vw, 140px)); bottom: 30px; }
+#attack-btn { width: var(--combat-d); height: var(--combat-d); right: var(--combat-edge); bottom: var(--combat-edge); }
+#skill1-btn { width: calc(var(--combat-d) * .75); height: calc(var(--combat-d) * .75); right: var(--combat-edge); bottom: calc(var(--combat-edge) + var(--combat-d) * 1.11); }
+#skill2-btn { width: calc(var(--combat-d) * .63); height: calc(var(--combat-d) * .63); right: calc(var(--combat-edge) + var(--combat-d) * .87); bottom: calc(var(--combat-edge) + var(--combat-d) * .86); }
+#skill3-btn { width: calc(var(--combat-d) * .50); height: calc(var(--combat-d) * .50); right: calc(var(--combat-edge) + var(--combat-d) * 1.18); bottom: calc(var(--combat-edge) + var(--combat-d) * .18); }
 button img { width: 55%; height: 55%; object-fit: contain; opacity: .82; pointer-events: none; margin-bottom: 12%; }
-button span { position: absolute; bottom: 9%; left: 8%; right: 8%; text-align: center; font-size: clamp(9px, 1vw, 13px); line-height: 1.1; overflow-wrap: anywhere; pointer-events: none; }
+button span { position: absolute; bottom: 9%; left: 8%; right: 8%; text-align: center; font-size: clamp(9px, .85vw, 12px); line-height: 1.1; overflow-wrap: anywhere; pointer-events: none; }
 button:focus-visible { outline: 2px solid #e7d2a6; outline-offset: 3px; }
 #attack-btn.active {
   background: yellow;

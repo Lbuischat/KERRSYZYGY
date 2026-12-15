@@ -37,6 +37,9 @@ export interface Projectile {
 
   size: number;
   color: string;
+  /** Visual metadata only; never affects collisions. */
+  artId?: string;
+  equippedArt?: boolean;
 
   // =========================
   // LIFETIME

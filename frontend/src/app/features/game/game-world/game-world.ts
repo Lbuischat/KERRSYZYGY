@@ -40,6 +40,7 @@ import { GamePersistenceService } from '../../../services/backend/game-persisten
 import { VillageCloudTradeService } from '../../../services/backend/village-cloud-trade.service';
 import { Enemy } from '../enemy/enemy';
 import { Player } from '../player/player';
+import { combatArt, projectileArt, meleeArt, impactArt, meleeFrames } from '../combat/character-combat-art';
 
 import {
   ProjectileService
@@ -485,6 +486,42 @@ export class GameWorld implements OnDestroy {
   private projectileElements =
     new Map<number, HTMLElement>();
 
+  private readonly combatVisuals = new Set<HTMLElement>();
+
+  private clearCombatVisuals(): void {
+    for (const node of this.combatVisuals) {
+      for (const animation of node.getAnimations?.() ?? []) animation.cancel();
+      node.remove();
+    }
+    this.combatVisuals.clear();
+  }
+
+  private showCombatVisual(x: number, y: number, background: string, size: number, frames: Keyframe[], duration: number): void {
+    if (this.settings.graphicsQuality === 'low' || this.settings.effectIntensity === 0 || this.settings.reduceFlashes) return;
+    const layer = document.getElementById('projectile-layer');
+    if (!layer) return;
+    const reduced = this.settings.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (typeof layer.animate !== 'function') return;
+    // Limit temporary DOM nodes even during rapid attacks.
+    if (this.combatVisuals.size >= 12) {
+      const oldest = this.combatVisuals.values().next().value;
+      if (oldest) { for (const animation of oldest.getAnimations?.() ?? []) animation.cancel(); oldest.remove(); this.combatVisuals.delete(oldest); }
+    }
+    const node = layer.ownerDocument.createElement('div');
+    Object.assign(node.style, {position:'absolute', left:`${x}px`, top:`${y}px`, width:`${size}px`, height:`${size}px`, backgroundImage:background, backgroundSize:'contain', backgroundRepeat:'no-repeat', pointerEvents:'none'});
+    node.setAttribute('aria-hidden','true');
+    layer.appendChild(node);
+    this.combatVisuals.add(node);
+    const cleanup = () => { node.remove(); this.combatVisuals.delete(node); };
+    const effectiveFrames = reduced ? [frames[Math.min(1,frames.length-1)], frames[Math.min(1,frames.length-1)]] : frames;
+    // Never animate a movement when reduced motion is requested. The element is removed after a short still pose.
+    try {
+      const animation = node.animate(reduced ? effectiveFrames.map(({offset,...frame}) => frame) : effectiveFrames, {duration:reduced ? 110 : duration, easing:'ease-out', fill:'forwards'});
+      animation.onfinish = cleanup;
+      animation.oncancel = cleanup;
+    } catch { cleanup(); }
+  }
+
   private enemyShots: EnemyShot[] = [];
 
   private nextEnemyShotId = 1;
@@ -563,6 +600,7 @@ export class GameWorld implements OnDestroy {
   }
 
   private clearSceneCombat():void {
+    this.clearCombatVisuals();
     this.clearGuardianStrike();
     document.querySelectorAll('.orion-ground-strike').forEach(el=>el.remove());
     for(const shot of [...this.projectileService.getProjectiles()])this.projectileService.removeProjectile(shot.id);
@@ -735,6 +773,7 @@ export class GameWorld implements OnDestroy {
       healthBar.style.width = '100%';
     }
 
+    this.clearCombatVisuals();
     // Limpar projéteis do jogador.
     const playerShots = [
       ...this.projectileService.getProjectiles()
@@ -879,13 +918,14 @@ export class GameWorld implements OnDestroy {
 
     const equipped=this.inventoryService.equipment('ranged');
     const weapon=equipped ? gearFor(equipped.id) : undefined;
+    this.player.faceAttack(event.mouseX - this.cameraX - p.x);
     this.projectileService.spawnProjectile(
       'player',
       p.x,
       p.y,
       event.mouseX - this.cameraX,
       event.mouseY - this.cameraY,
-      weapon ? {damage:10+weapon.bonus,speed:weapon.speed,color:weapon.color,size:weapon.size,lifetime:weapon.lifetime} : {}
+      weapon ? {damage:10+weapon.bonus,speed:weapon.speed,color:weapon.color,size:weapon.size,lifetime:weapon.lifetime,artId:this.player.characterId,equippedArt:true} : {artId:this.player.characterId}
     );
   }
 
@@ -920,8 +960,17 @@ export class GameWorld implements OnDestroy {
       }
     }
 
+    const cx = p.x + size / 2, cy = p.y + size / 2 - 10;
+    const dx = nearest ? nearest.x + nearest.size / 2 - cx : this.player.facingDirection;
+    const dy = nearest ? nearest.y + nearest.size / 2 - (p.y + size / 2) : 0;
+    this.player.faceAttack(dx);
+    const angle = Math.atan2(dy,dx) * 180 / Math.PI;
+    const melee = this.inventoryService.equipment('melee');
+    const art = combatArt(this.player.characterId, melee && gearFor(melee.id) ? '#dfeaff' : undefined);
+    this.showCombatVisual(cx,cy,meleeArt(art),120,meleeFrames(art,angle),260);
     if (nearest) {
       nearest.takeDamage(this.itemEffectsRuntime.damage(10 + this.inventoryService.equipmentBonus('melee')));
+      this.showCombatVisual(nearest.x+nearest.size/2,nearest.y+nearest.size/2,impactArt(art),36,[{transform:'translate(-50%,-50%) scale(.65)',opacity:.8},{transform:'translate(-50%,-50%) scale(1)',opacity:.75},{transform:'translate(-50%,-50%) scale(1.25)',opacity:0}],190);
       if (nearest.guardian && nearest.isDead) this.forge.defeatGuardian();
     }
   }
@@ -1762,6 +1811,10 @@ export class GameWorld implements OnDestroy {
         }
 
         enemy.takeDamage(this.itemEffectsRuntime.damage(shot.damage));
+        if (shot.artId) {
+          const art = combatArt(shot.artId, shot.equippedArt ? shot.color : undefined);
+          this.showCombatVisual(enemy.x+enemy.size/2,enemy.y+enemy.size/2,impactArt(art),32,[{transform:'translate(-50%,-50%) scale(.55)',opacity:.8},{transform:'translate(-50%,-50%) scale(1)',opacity:.75},{transform:'translate(-50%,-50%) scale(1.25)',opacity:0}],190);
+        }
         if (enemy.guardian && enemy.isDead) this.forge.defeatGuardian();
 
         this.projectileService.removeProjectile(
@@ -1829,12 +1882,28 @@ export class GameWorld implements OnDestroy {
         );
       }
 
-      element.style.width = `${shot.size}px`;
-      element.style.height = `${shot.size}px`;
-      element.style.backgroundColor = shot.color;
-
-      element.style.transform =
-        `translate(${shot.x}px,${shot.y}px)`;
+      const themed = !!shot.artId && this.settings.graphicsQuality !== 'low' && this.settings.effectIntensity > 0 && !this.settings.reduceFlashes;
+      const artKey = themed ? `${shot.artId}:${shot.equippedArt ? shot.color : ''}` : '';
+      if (element.dataset['artKey'] !== artKey) {
+        element.dataset['artKey'] = artKey;
+        element.style.backgroundImage = themed ? projectileArt(combatArt(shot.artId!, shot.equippedArt ? shot.color : undefined)) : 'none';
+        element.style.backgroundSize = 'contain';
+        element.style.backgroundRepeat = 'no-repeat';
+        element.style.borderRadius = themed ? '0' : '50%';
+      }
+      if (themed) {
+        const width = Math.max(26, shot.size * 4.7), height = width * 34 / 68;
+        element.style.width = `${width}px`;
+        element.style.height = `${height}px`;
+        element.style.backgroundColor = 'transparent';
+        const angle = Math.atan2(shot.directionY,shot.directionX)*180/Math.PI;
+        element.style.transform = `translate(${shot.x+shot.size/2-width/2}px,${shot.y+shot.size/2-height/2}px) rotate(${angle}deg)`;
+      } else {
+        element.style.width = `${shot.size}px`;
+        element.style.height = `${shot.size}px`;
+        element.style.backgroundColor = shot.color;
+        element.style.transform = `translate(${shot.x}px,${shot.y}px)`;
+      }
     }
 
     for (const [id, element] of this.projectileElements) {
@@ -2075,6 +2144,7 @@ export class GameWorld implements OnDestroy {
   // ========================================
 
   ngOnDestroy(): void {
+    this.clearCombatVisuals();
     this.destroyed = true;
     this.discoveryAbort.abort();
     this.village.onDiscovery = undefined;

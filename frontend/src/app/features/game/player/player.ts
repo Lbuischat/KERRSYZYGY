@@ -186,6 +186,23 @@ export class Player implements OnDestroy {
   private attackVisualUntil = 0;
   private get selectedCharacter() { return resolveCharacter(this.playerService.p().characterName); }
   get characterId(): string { return this.selectedCharacter.id; }
+  get stepDuration(): string { return `${this.selectedCharacter.motion.duration}s`; }
+  get facingDirection(): number { return this.visualFacing === 'left' ? -1 : 1; }
+  faceAttack(directionX: number): void {
+    if (Math.abs(directionX) < 0.001) return;
+    this.visualFacing = directionX < 0 ? 'left' : 'right';
+    if (typeof document !== 'undefined') document.getElementById('player-character')?.setAttribute('data-ks-facing', this.visualFacing);
+  }
+  private startAttackVisual(kind: 'melee'|'ranged'|'hold'): void {
+    this.attackVisualUntil = Date.now() + 260;
+    if (typeof document === 'undefined') return;
+    const sprite = document.getElementById('player-character');
+    if (!sprite) return;
+    sprite.setAttribute('data-ks-attack-kind', kind);
+    // Retrigger even if two attacks occur within the same animation window.
+    const pose = sprite.getAttribute('data-ks-attack-pose') === 'a' ? 'b' : 'a';
+    sprite.setAttribute('data-ks-attack-pose', pose);
+  }
   // A coluna do atlas segue a ordem do catálogo; as linhas são os quadros da animação.
   get spritePositionX(): string {
     const index = Math.max(0, CHARACTERS.findIndex(character => character.id === this.characterId));
@@ -504,7 +521,7 @@ export class Player implements OnDestroy {
     if (this.gameStateService.gameplayPaused || this.focusSession.active) return;
     if (event.button === 0) {
       this.isHoldingAttack = true;
-      this.attackVisualUntil = Date.now() + 260;
+      this.startAttackVisual('melee');
       this.setButtonActive('attack-btn');
       this.changePlayerColor('yellow');
 
@@ -525,7 +542,7 @@ export class Player implements OnDestroy {
     if (event.button === 2) {
       event.preventDefault();
 
-      this.attackVisualUntil = Date.now() + 260;
+      this.startAttackVisual('ranged');
       this.shoot.emit({
         mouseX: event.clientX,
         mouseY: event.clientY
@@ -559,7 +576,7 @@ export class Player implements OnDestroy {
   // ==========================================
 
   private useSkill1(): void {
-    this.attackVisualUntil = Date.now() + 260;
+    this.startAttackVisual('hold');
     this.setButtonActive('skill1-btn');
     this.changePlayerColor('turquoise');
   }
