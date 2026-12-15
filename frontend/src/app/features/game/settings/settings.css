@@ -883,3 +883,12 @@
 .account-section .account-name { color: #e6dfff; font-size: 16px; }
 .account-section .account-logout { background: #28151e; border-color: #81414d; color: #f1a4ad; }
 @media (max-width: 600px) { .account-section .setting-info { flex-basis: 100%; } }
+
+/* Account profile forms follow the existing settings design. */
+.account-section .account-edit { align-items: flex-start; }
+.account-edit-fields { display: flex; flex: 1 1 230px; min-width: 0; flex-direction: column; gap: 8px; }
+.account-edit-fields label { font-size: 12px; color: #b9b1c5; }
+.account-edit-fields input { box-sizing: border-box; width: 100%; min-width: 0; color: #e6dfff; background: #100d18; border: 1px solid #514462; border-radius: 8px; padding: 10px 12px; font: inherit; }
+.account-edit-fields input:focus-visible { outline: 2px solid #b8a1ff; outline-offset: 2px; }
+.account-edit-fields button { align-self: flex-end; }
+.account-edit-message { color: #c7bbdc; font-size: 13px; overflow-wrap: anywhere; }

@@ -68,6 +68,19 @@ export class PurchasesController {
     return { receipt };
   }
 
+  @Get('fountain')
+  getFountain(@Req() request: AuthenticatedRequest) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.purchasesService.getFountainStatus(request.user.sub);
+  }
+
+  @Post('fountain')
+  @HttpCode(HttpStatus.OK)
+  async offerAtFountain(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    if (!request.user) throw new UnauthorizedException();
+    return { purchase: await this.purchasesService.offerAtFountain(request.user.sub, body) };
+  }
+
   @Post('shop')
   @HttpCode(HttpStatus.OK)
   async purchaseFromShop(

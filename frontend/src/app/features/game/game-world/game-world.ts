@@ -24,13 +24,18 @@ import {
 import { Bush } from '../bush/bush';
 import { VillageRuntime, WORLD_CHUNKS } from '../village/village-runtime';
 import { GUILD_ROOM } from '../village/guild-runtime';
+import { ForgeCloudService } from '../../../services/backend/forge-cloud.service';
+import { FarmCloudService } from '../../../services/backend/farm-cloud.service';
+import { hasOtherWorldPending } from '../../../services/backend/pending-world-operations';
 import { FarmRuntime } from '../village/farm-runtime';
 import { ForgeRuntime, CAVE_ROOM } from '../village/forge-runtime';
 import { gearFor } from '../hud/inventory/inventory-item.model';
 import { FountainRuntime } from '../village/fountain-runtime';
+import { FountainCloudService } from '../../../services/backend/fountain-cloud.service';
 import { PlayerService } from '../../../services/game-state/player.service';
 import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { BackendReadService } from '../../../services/backend/backend-read.service';
+import { sameEconomy } from '../../../services/backend/shop-cloud-reconciliation';
 import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
 import { VillageCloudTradeService } from '../../../services/backend/village-cloud-trade.service';
 import { Enemy } from '../enemy/enemy';
@@ -295,14 +300,20 @@ export class GameWorld implements OnDestroy {
     } catch { /* Offline discoveries remain local and are retried on next entry/discovery. */ }
     finally { this.syncingDiscoveries = false; }
   }
+  private readonly fountainCloud = inject(FountainCloudService);
   private readonly fountain = new FountainRuntime({
+    isGuest: () => this.fountainAccount.isGuest(),
+    cloud: {status:()=>this.fountainCloud.status(),offer:()=>this.fountainCloud.offer(),pending:()=>this.fountainCloud.pending()},
     key: () => this.fountainAccount.storageKey('aster-fountain-daily-v1'),
     balance: () => this.fountainPlayer.shopXp(),
     spend: amount => this.fountainPlayer.spendShopXp(amount),
     refund: amount => this.fountainPlayer.addShopXp(amount),
     grant: item => this.inventoryService.addItem(item, 1)
   });
+  private readonly farmCloud=inject(FarmCloudService);
   private readonly farm = new FarmRuntime({
+    isGuest:()=>this.fountainAccount.isGuest(),
+    collectCloud:(node,item)=>this.farmCloud.collect(node,item),
     key: () => this.fountainAccount.storageKey('aster-farm-harvest-v1'),
     buy: (item, price) => this.villageTrade.trade('farm',item,price),
     pending: id => this.villageTrade.pending('farm',id),
@@ -313,7 +324,12 @@ export class GameWorld implements OnDestroy {
     pickup: () => this.audioService.playItemPickup(),
     low: () => this.settings.graphicsQuality === 'low'
   }, text => gameplayText(text, this.language.language()), () => this.language.language());
+  private readonly forgeCloud=inject(ForgeCloudService);
   private readonly forge = new ForgeRuntime({
+    isGuest:()=>this.fountainAccount.isGuest(),
+    cloudStatus:()=>this.forgeCloud.status(),
+    cloudCommand:action=>this.forgeCloud.command(action),
+    cloudPending:()=>{try{return localStorage.getItem(this.fountainAccount.storageKey('kerr-forge-pending-v1'))!==null;}catch{return true;}},
     key: () => this.fountainAccount.storageKey('aster-forge-quest-v1'),
     trade: (item,price,craft,recipe) => this.villageTrade.trade(craft?'forge/craft':'forge',item,price,recipe),
     pending: (id,craft) => this.villageTrade.pending(craft?'forge/craft':'forge',id),
@@ -1026,6 +1042,7 @@ export class GameWorld implements OnDestroy {
   private ruinsNoticeTime = 0;
   private ruinsAccount = '';
   private ruinsClaimed = false;
+  private ruinsBusy = false;
   private readonly ruinsPlaque = { x: 1808, y: 282 };
   private readonly ruinsTreasure = { x: 1936, y: 282 };
 
@@ -1070,8 +1087,20 @@ export class GameWorld implements OnDestroy {
     const key = this.fountainAccount.storageKey('lyra-ruins-chest-v1');
     if (key !== this.ruinsAccount) {
       this.ruinsAccount = key;
-      try { this.ruinsClaimed = localStorage.getItem(key) === 'true'; }
-      catch { this.ruinsClaimed = true; }
+      if (this.fountainAccount.isGuest()) {
+        try { this.ruinsClaimed = localStorage.getItem(key) === 'true'; }
+        catch { this.ruinsClaimed = true; }
+      } else {
+        this.ruinsClaimed = false;
+        const owner = this.fountainAccount.accountId(), token = this.fountainAccount.getAccessToken();
+        if (owner && token) void this.persistence.getLyraTreasure(this.discoveryAbort.signal).then(raw => {
+          const state = raw as {claimed?:unknown};
+          if (!this.destroyed && this.fountainAccount.accountId() === owner && this.fountainAccount.getAccessToken() === token && !this.ruinsBusy && state?.claimed === true) {
+            this.ruinsClaimed = true;
+            this.renderRuinsChest();
+          }
+        }).catch(() => { /* retry on interaction */ });
+      }
       this.renderRuinsChest();
     }
   }
@@ -1110,6 +1139,52 @@ export class GameWorld implements OnDestroy {
     }
   }
 
+  private async claimCloudRuins(): Promise<void> {
+    if (this.ruinsBusy) return;
+    const owner = this.fountainAccount.accountId(), token = this.fountainAccount.getAccessToken();
+    const current = () => !this.destroyed && this.fountainAccount.accountId() === owner && this.fountainAccount.getAccessToken() === token;
+    const notice = (message:string) => { if (current() && this.ruinsNotice) { this.ruinsNotice.textContent = message; this.ruinsNoticeTime = 4; } };
+    if (!owner || !token || !navigator.locks) { notice('Entre na conta e conecte-se à nuvem para resgatar.'); return; }
+    this.ruinsBusy = true;
+    const signal = this.discoveryAbort.signal;
+    try {
+      await navigator.locks.request(`kerr-economy:${owner}`, {ifAvailable:true}, async lock => {
+        if (!lock || !current()) throw new Error('Outra operação está em andamento.');
+        if (this.persistence.getPendingEconomy() || hasOtherWorldPending(localStorage,k=>this.fountainAccount.storageKey(k),'lyra-cloud-pending-v1')) throw new Error('Recupere operações pendentes primeiro.');
+        const key = this.fountainAccount.storageKey('lyra-cloud-pending-v1');
+        const pending = localStorage.getItem(key);
+        const before = await this.backendRead.getEconomySnapshot(signal);
+        const status = await this.persistence.getLyraTreasure(signal) as {claimed:unknown;credits:unknown};
+        if (!current() || typeof status.claimed !== 'boolean' || status.credits !== before.wallet.credits) throw new Error('Economia alterada. Tente novamente.');
+        const local = () => ({credits:this.fountainPlayer.credits(),shopXp:this.fountainPlayer.shopXp(),inventory:this.inventoryService.getItems()});
+        // Retry a lost reply only when the saved intent and both snapshots match.
+        const canRecover = status.claimed && pending !== null && pending === String(local().credits) &&
+          before.wallet.credits === local().credits + 60 && sameEconomy({...before,wallet:{...before.wallet,credits:local().credits}},local());
+        if (canRecover) this.fountainPlayer.setCredits(before.wallet.credits);
+        if (!sameEconomy(before,local())) throw new Error('Progresso local diverge do Atlas. Compare na aba Conta; nada foi sobrescrito.');
+        const confirmLocalCredits = (credits:number) => {
+          this.fountainPlayer.setCredits(credits);
+          const profile = JSON.parse(localStorage.getItem(this.fountainAccount.storageKey('playerProfile')) ?? 'null');
+          if (profile?.credits !== credits) throw new Error('Salvamento local não confirmado. Confira o baú novamente.');
+        };
+        if (status.claimed) {
+          if (pending !== null) confirmLocalCredits(before.wallet.credits);
+          this.ruinsClaimed = true; this.renderRuinsChest(); localStorage.removeItem(key);
+          notice(canRecover ? 'Recompensa recuperada da nuvem.' : 'O baú já foi resgatado.'); return;
+        }
+        localStorage.setItem(key,String(before.wallet.credits));
+        const result = await this.persistence.claimLyraTreasure(owner,signal) as {claimed:unknown;granted:unknown;credits:unknown};
+        const after = await this.backendRead.getEconomySnapshot(signal);
+        if (!current() || result.claimed !== true || typeof result.granted !== 'boolean' || result.credits !== after.wallet.credits || after.wallet.credits !== before.wallet.credits + 60 || !sameEconomy({...after,wallet:{...after.wallet,credits:before.wallet.credits}},local())) throw new Error('Confira o baú novamente para recuperar a recompensa da nuvem.');
+        confirmLocalCredits(after.wallet.credits);
+        this.ruinsClaimed = true; this.renderRuinsChest();
+        localStorage.removeItem(key);
+        this.audioService.playItemPickup(); notice('+60 créditos · Tesouro de Lyra');
+      });
+    } catch (error) { notice(error instanceof Error ? error.message : 'Não foi possível conectar à nuvem.'); }
+    finally { this.ruinsBusy = false; }
+  }
+
   private interactRuins(x: number, y: number): boolean {
     const target = this.ruinsTarget(x,y);
     if (!target || !this.ruinsRoot || !this.ruinsNotice) return false;
@@ -1118,6 +1193,7 @@ export class GameWorld implements OnDestroy {
     if (target==='plaque') {
       message = 'Ruínas de Lyra — “Quando o rio se partiu, guardamos a luz para os viajantes que viriam.”';
     } else {
+      if (!this.fountainAccount.isGuest()) { void this.claimCloudRuins(); return true; }
       try {
         if (localStorage.getItem(this.ruinsAccount)==='true') {
           this.ruinsClaimed=true;

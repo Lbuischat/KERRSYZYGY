@@ -1044,6 +1044,31 @@
                     <p>{{ accountSessionLabel }}</p>
                 </div>
             </div>
+            @if (cloudControlsAvailable) {
+            <form class="setting-row account-edit" (submit)="$event.preventDefault(); saveAccountName(accountNameInput)">
+                <div class="setting-info"><h2>{{ profileText.name }}</h2><p>{{ profileText.nameDesc }}</p></div>
+                <div class="account-edit-fields">
+                    <label for="account-name-input">{{ profileText.name }}</label>
+                    <input id="account-name-input" #accountNameInput type="text" autocomplete="username" [value]="currentAccountName" required maxlength="100" [disabled]="profileBusy">
+                    <button type="submit" class="settings-action" [disabled]="profileBusy">{{ profileText.save }}</button>
+                </div>
+            </form>
+            <form class="setting-row account-edit" (submit)="$event.preventDefault(); saveAccountPassword(currentPasswordInput, newPasswordInput, repeatPasswordInput)">
+                <div class="setting-info"><h2>{{ profileText.password }}</h2><p>{{ profileText.passwordDesc }}</p></div>
+                <div class="account-edit-fields">
+                    <label for="account-current-password">{{ profileText.current }}</label>
+                    <input id="account-current-password" #currentPasswordInput type="password" autocomplete="current-password" required maxlength="72" [disabled]="profileBusy">
+                    <label for="account-new-password">{{ profileText.next }}</label>
+                    <input id="account-new-password" #newPasswordInput type="password" autocomplete="new-password" required minlength="8" maxlength="72" [disabled]="profileBusy">
+                    <label for="account-repeat-password">{{ profileText.repeat }}</label>
+                    <input id="account-repeat-password" #repeatPasswordInput type="password" autocomplete="new-password" required minlength="8" maxlength="72" [disabled]="profileBusy">
+                    <button type="submit" class="settings-action" [disabled]="profileBusy">{{ profileText.change }}</button>
+                </div>
+            </form>
+            @if (profileMessage) { <p class="account-edit-message" role="status" aria-live="polite">{{ profileMessage }}</p> }
+            } @else {
+                <p class="account-edit-message">{{ profileText.local }}</p>
+            }
             <div class="setting-row">
                 <div class="setting-info">
                     <h2>{{ accountText.cloud }}</h2>
@@ -1054,9 +1079,13 @@
             </div>
             <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud settings" | gameText }}</h2><p aria-live="polite">{{ (cloudMessage || 'Save or restore only your account settings. Game progress is not changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('download')">{{ "Restore from cloud" | gameText }}</button></div>
             <div class="setting-row"><div class="setting-info"><h2>{{ "Automatic cloud settings sync" | gameText }}</h2><p aria-live="polite">{{ (settings.cloudAutoMessage() || 'Opt in after saving or restoring settings. Only settings are synchronized during this login.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="(!cloudControlsAvailable && !settings.cloudAutoEnabled()) || cloudBusy || settings.cloudAutoBusy()" (click)="settings.cloudAutoEnabled() ? settings.disableCloudAutoSave() : settings.enableCloudAutoSave()">{{ (settings.cloudAutoEnabled() ? 'Disable' : 'Enable') | gameText }}</button></div>
+            @if (guestPreferencesAvailable) {
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Import guest settings" | gameText }}</h2><p>{{ "Copy guest preferences only. Guest progress and account economy stay separate." | gameText }}</p></div><button type="button" class="settings-action" [disabled]="cloudBusy || settings.cloudAutoBusy()" (click)="importGuestPreferences()">{{ "Import" | gameText }}</button></div>
+            }
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Automatic cloud checkpoint" | gameText }}</h2><p aria-live="polite">{{ (settings.checkpointAutoMessage() || 'Sync map position every 30 seconds after matching the local and cloud checkpoint. No economy changes.') | gameText }}</p></div><button type="button" class="settings-action" [disabled]="checkpointBusy || settings.checkpointAutoBusy() || (!cloudControlsAvailable && !settings.checkpointAutoEnabled()) || (!settings.autoSave && !settings.checkpointAutoEnabled())" (click)="settings.checkpointAutoEnabled() ? settings.disableCheckpointAutoSave() : settings.enableCheckpointAutoSave()">{{ (settings.checkpointAutoEnabled() ? 'Disable' : 'Enable') | gameText }}</button></div>
             <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud equipment and hotbar" | gameText }}</h2><p aria-live="polite">{{ (loadoutMessage || 'Synchronize shortcuts and equipped items only. Wallet and item quantities are unchanged.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || loadoutBusy" (click)="syncLoadout('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || loadoutBusy" (click)="syncLoadout('download')">{{ "Restore from cloud" | gameText }}</button></div>
             <div class="setting-row"><div class="setting-info"><h2>{{ "Recover pending item use" | gameText }}</h2><p aria-live="polite">{{ (progressionRecoveryMessage || 'Recover a confirmed progression item operation without consuming it twice.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || progressionRecoveryBusy" (click)="recoverProgression()">{{ "Recover" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud checkpoint" | gameText }}</h2><p aria-live="polite">{{ (checkpointMessage || 'Save or restore the map position only. No items, health or wallet are changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy" (click)="syncCheckpoint('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy" (click)="syncCheckpoint('download')">{{ "Restore from cloud" | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud checkpoint" | gameText }}</h2><p aria-live="polite">{{ (checkpointMessage || 'Save or restore the map position only. No items, health or wallet are changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy || settings.checkpointAutoBusy()" (click)="syncCheckpoint('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy || settings.checkpointAutoBusy()" (click)="syncCheckpoint('download')">{{ "Restore from cloud" | gameText }}</button></div>
             <div class="setting-row"><div class="setting-info"><h2>{{ "Compare local and cloud progress" | gameText }}</h2><p aria-live="polite">{{ (economyCheckMessage || 'Read balances and inventory differences without changing either save.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || economyCheckBusy" (click)="compareCloudEconomy()">{{ "Compare" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || economyCheckBusy" (click)="restoreCloudEconomy()">{{ "Restore from cloud" | gameText }}</button></div>
             <!-- ACCOUNT SESSION -->
             <div class="setting-row">

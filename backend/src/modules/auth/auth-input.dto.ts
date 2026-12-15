@@ -98,3 +98,24 @@ export function parseGoogleLogin(value: unknown): GoogleLoginDto {
   // Signature, audience and identity are still verified by UsersService.
   return { credential };
 }
+
+export interface ChangeUsernameDto { username: string; }
+export interface ChangePasswordDto { currentPassword: string; newPassword: string; }
+
+export function parseChangeUsername(value: unknown): ChangeUsernameDto {
+  const { username } = exactBody(value, ['username']);
+  if (typeof username !== 'string' || !username.trim() || username.trim().length > 100 || /[\u0000-\u001f\u007f]/u.test(username)) {
+    throw new BadRequestException('Invalid username.');
+  }
+  return { username: username.trim() };
+}
+
+export function parseChangePassword(value: unknown): ChangePasswordDto {
+  const { currentPassword, newPassword } = exactBody(value, ['currentPassword', 'newPassword']);
+  if (typeof currentPassword !== 'string' || !currentPassword || Buffer.byteLength(currentPassword, 'utf8') > 72 ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72 ||
+      currentPassword === newPassword) {
+    throw new BadRequestException('Invalid password change.');
+  }
+  return { currentPassword, newPassword };
+}

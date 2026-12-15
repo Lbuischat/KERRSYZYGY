@@ -25,3 +25,15 @@ export function dailyRecovery(before:DailySnapshot,remote:DailySnapshot,local:Da
  if(remote.state.revision!==before.state.revision+1||remote.state.completed!==before.state.completed+1||remote.state.changes!==before.state.changes||JSON.stringify(remote.state.order)!==JSON.stringify(before.state.order)||!sameDailyBalance(expected,actual))return 'conflict';
  return sameDailyBalance(expected,local)?'already-applied':sameDailyBalance(old,local)?'apply':'conflict';
 }
+
+// Reuse the original revision and template after an uncertain response. A fresh
+// GET alone cannot prove the first write will not commit later.
+export async function retryPendingDaily(before:DailySnapshot,remote:DailySnapshot,local:DailyBalance,send:(command:DailyCommand)=>Promise<unknown>,read:()=>Promise<unknown>,current:()=>void):Promise<DailySnapshot>{
+ if(dailyRecovery(before,remote,local)!=='unchanged')return remote;
+ const templateId=before.state.order[before.state.completed];
+ if(!templateId)throw new Error('Invalid pending daily reward.');
+ let next:unknown;
+ try{next=await send({date:before.state.date,revision:before.state.revision,templateId,action:'complete'});}
+ catch{current();next=await read();}
+ current();return checkedDaily(next);
+}

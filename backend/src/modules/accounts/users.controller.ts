@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Patch,
   Body,
   Get,
   Query,
@@ -19,11 +20,15 @@ import {
   parseCreateAccount,
   parseLogin,
   parseGoogleLogin,
+  parseChangeUsername,
+  parseChangePassword,
 } from '../auth/auth-input.dto';
 import type {
   CreateAccountDto,
   LoginDto,
   GoogleLoginDto,
+  ChangeUsernameDto,
+  ChangePasswordDto,
 } from '../auth/auth-input.dto';
 import type { AuthenticatedRequest } from '../../core/security/jwt-auth.guard';
 
@@ -78,6 +83,23 @@ export class UsersController {
     }
 
     return this.usersService.findUserById(request.user.sub);
+  }
+
+  // Identity is derived exclusively from the verified JWT, not the body.
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/username')
+  changeUsername(@Req() request: AuthenticatedRequest,
+    @Body(new DtoPipe(parseChangeUsername)) body: ChangeUsernameDto) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.usersService.changeUsername(request.user.sub, body.username);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/password')
+  changePassword(@Req() request: AuthenticatedRequest,
+    @Body(new DtoPipe(parseChangePassword)) body: ChangePasswordDto) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.usersService.changePassword(request.user.sub, body.currentPassword, body.newPassword);
   }
 
   // These endpoints expose capabilities only; no cross-account data or admin mutations.

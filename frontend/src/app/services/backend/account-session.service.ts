@@ -254,8 +254,26 @@ export class AccountSessionService {
   }
 
   // =========================================
+  // Update only the display name of the current authenticated session.
+  // Never call activateFromBackend here: that would reset journey progress.
+  // The API response must match both the captured token and account.
   // STORAGE SEPARADO POR CONTA
   // =========================================
+
+  applyConfirmedUsername(owner: string, token: string, response: unknown): boolean {
+    if (!isPlatformBrowser(this.platformId) || this.accountId() !== owner || this.getAccessToken() !== token ||
+        !response || typeof response !== 'object') return false;
+    const data = response as Record<string, unknown>;
+    if (typeof data['_id'] !== 'string' || `mongo-${data['_id']}` !== owner ||
+        typeof data['username'] !== 'string' || !data['username'].trim() || data['username'].length > 100) return false;
+    const username = data['username'];
+    sessionStorage.setItem(this.sessionKey, JSON.stringify({
+      accountId: owner, username, accessToken: token, journeyStage: this.journeyStage(),
+      role: this.role(), normalFlow: this.normalFlow(),
+    }));
+    this.accountName.set(username);
+    return true;
+  }
 
   storageKey(baseKey: string): string {
     const id = this.accountId() ?? 'guest';

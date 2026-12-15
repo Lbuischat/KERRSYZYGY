@@ -1,5 +1,6 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { LanguageService } from './language.service';
+import { accountCloudText } from './account-cloud-text';
 import { gameplayTranslations } from './gameplay.generated';
 import type { Language } from './language.types';
 import { CHARACTERS } from '../../features/game/player-info/character-catalog';
@@ -17,6 +18,7 @@ const protectedCatalogTexts = new Set(Object.keys(gameplayTranslations).filter(t
 
 // Traduz apenas na apresentação. Nunca altera IDs, nomes persistidos ou efeitos.
 export function gameplayText(text: string, language: Language): string {
+  const local=accountCloudText(text,language);if(local!==undefined)return local;
   if (!Object.prototype.hasOwnProperty.call(gameplayTranslations, text) || protectedCatalogTexts.has(text)) return text;
   return gameplayTranslations[text][language] ?? text;
 }

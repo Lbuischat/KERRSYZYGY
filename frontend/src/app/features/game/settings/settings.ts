@@ -1,4 +1,5 @@
-import { GameplayTextPipe } from '../../../services/language/gameplay-text';
+import { GameplayTextPipe, gameplayText } from '../../../services/language/gameplay-text';
+import { ACCOUNT_PROFILE_TEXT } from '../../../services/language/account-profile-text';
 import { LanguageService } from '../../../services/language/language.service';
 import type { Language } from '../../../services/language/language.types';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
@@ -15,6 +16,7 @@ import { buildCloudRestore, writeCloudRestore } from '../../../services/backend/
 import { UpgradeService } from '../../../services/inventory/upgrade.service';
 import { Router } from '@angular/router';
 
+import { checkedCheckpoint } from './checkpoint-autosave';
 import { GameSettingsService } from './settings.service';
 
 type SettingsSection = 'gameplay' | 'sound' | 'accessibility' | 'graphics' | 'account';
@@ -103,7 +105,8 @@ export class Settings implements OnDestroy {
   checkpointBusy=false;
   checkpointMessage='';
   async syncCheckpoint(direction:'upload'|'download'):Promise<void> {
-    if(this.checkpointBusy||this.destroyed)return;
+    if(this.checkpointBusy||this.settings.checkpointAutoBusy()||this.destroyed)return;
+    this.settings.disableCheckpointAutoSave();
     const owner=this.account.accountId(), token=this.account.getAccessToken();
     if(!owner||!token){this.checkpointMessage='Sign in to synchronize the checkpoint.';return;}
     const current=()=>!this.destroyed&&this.account.accountId()===owner&&this.account.getAccessToken()===token;
@@ -130,7 +133,7 @@ export class Settings implements OnDestroy {
   }
   cloudBusy = false;
   cloudMessage = '';
-  ngOnDestroy(): void { this.destroyed = true; this.accountCheckAbort?.abort(); }
+  ngOnDestroy(): void { this.destroyed = true; this.accountCheckAbort?.abort(); this.profileAbort?.abort(); }
 
   get progressionRecoveryBusy():boolean {return this.inventory.cloudUseBusy();}
   get progressionRecoveryMessage():string {return this.inventory.cloudUseMessage();}
@@ -151,7 +154,7 @@ export class Settings implements OnDestroy {
       const progress=withProgress(remote).progression;
       const upgrades=this.upgrades.bonuses();
       const differentUpgrades=Object.keys(upgrades).filter(k=>upgrades[k as keyof typeof upgrades]!==progress.upgrades[k as keyof typeof upgrades]).length;
-      this.economyCheckMessage = `Credits (local / Atlas): ${d.wallet.credits.local} / ${d.wallet.credits.server}. Shop XP: ${d.wallet.shopXp.local} / ${d.wallet.shopXp.server}. Level: ${this.player.level()} / ${progress.level}. XP: ${this.player.xp()} / ${progress.xp}. Different upgrades: ${differentUpgrades}. Different item stacks: ${d.items.length}. No data changed.`;
+      this.economyCheckMessage = `Credits (local / Atlas): ${d.wallet.credits.local} / ${d.wallet.credits.server}. Shop XP: ${d.wallet.shopXp.local} / ${d.wallet.shopXp.server}. Level: ${this.player.level()} / ${progress.level}. XP: ${this.player.xp()} / ${progress.xp}. Different upgrades: ${differentUpgrades}. Different item stacks: ${d.items.length}.${d.items.length ? ' Items (local / Atlas): ' + d.items.map(item => `${item.itemCode}: ${item.local} / ${item.server}`).join('; ') + '.' : ''} No data changed.`;
     } catch { if (current()) this.economyCheckMessage = 'Could not compare progress. No data changed.'; }
     finally { this.economyCheckBusy = false; }
   }
@@ -166,7 +169,7 @@ export class Settings implements OnDestroy {
     try {
       await navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
         if(!lock||!current())throw new Error('Another operation is in progress.');
-        if(this.cloud.getPendingEconomy()||['kerr-observatory-pending-v1','kerr-daily-pending-v1'].some(key=>localStorage.getItem(this.account.storageKey(key))!==null))throw new Error('Recover pending operations before restoring.');
+        if(this.cloud.getPendingEconomy()||['kerr-observatory-pending-v1','kerr-daily-pending-v1','lyra-cloud-pending-v1','kerr-farm-pending-v1','kerr-forge-pending-v1'].some(key=>localStorage.getItem(this.account.storageKey(key))!==null))throw new Error('Recover pending operations before restoring.');
         const catalogue=await this.backend.getInventoryCatalog();
         const snapshot=await this.backend.getEconomySnapshot();
         if(!current())throw new Error('Session changed.');
@@ -208,6 +211,27 @@ export class Settings implements OnDestroy {
     } finally { this.cloudBusy = false; }
   }
 
+  get guestPreferencesAvailable():boolean{return !!this.settings.readGuestPreferences();}
+  async importGuestPreferences():Promise<void>{
+    if(this.cloudBusy||this.settings.cloudAutoBusy()||this.destroyed)return;
+    const owner=this.account.accountId(),token=this.account.getAccessToken(),guest=this.settings.readGuestPreferences();
+    if(!owner||!token||!guest)return;
+    if(!window.confirm(gameplayText('Copy guest preferences to this account? This replaces account settings only. XP, credits, items and guest progress are not imported.',this.language.language())))return;
+    this.settings.disableCloudAutoSave();this.cloudBusy=true;
+    const current=()=>!this.destroyed&&this.account.accountId()===owner&&this.account.getAccessToken()===token;
+    const before=this.settings.snapshotPreferences();
+    try{const remote=this.settings.parseCloudPreferences(await this.cloud.getCloudPreferences());if(!current())return;
+      if(JSON.stringify(before)!==JSON.stringify(this.settings.snapshotPreferences()))throw new Error('Settings changed.');
+      // Preserve a local copy of the previous settings and confirmed cloud snapshot before the write.
+      localStorage.setItem(this.account.storageKey(`guest-preferences-import-backup-${crypto.randomUUID()}`),JSON.stringify({local:before,cloud:remote}));
+      const result=this.settings.parseCloudPreferences(await this.cloud.saveCloudPreferences(owner,remote.revision,guest,true));if(!current())return;
+      if(result.revision!==remote.revision+1||JSON.stringify(result.preferences)!==JSON.stringify(guest))throw new Error('Import not confirmed.');
+      if(JSON.stringify(before)!==JSON.stringify(this.settings.snapshotPreferences()))throw new Error('Cloud saved; local settings changed. Restore manually.');
+      if(!this.settings.applyCloudPreferences(result))throw new Error('Local preferences not confirmed.');
+      this.cloudMessage='Guest settings copied. Guest progress was preserved.';
+    }catch{if(current())this.cloudMessage='Guest settings import not confirmed. Check the cloud before retrying.';}
+    finally{this.cloudBusy=false;}
+  }
   activeSection: SettingsSection = 'gameplay';
 
   constructor(
@@ -287,6 +311,55 @@ export class Settings implements OnDestroy {
     }
   }
 
+  // Account edits are scoped to the active session and never touch game progress.
+  profileBusy = false;
+  private profileAbort?: AbortController;
+  private profileStatus: keyof typeof ACCOUNT_PROFILE_TEXT['en'] | null = null;
+  get profileText() { return ACCOUNT_PROFILE_TEXT[this.language.language()]; }
+  get profileMessage(): string { return this.profileStatus ? this.profileText[this.profileStatus] : ''; }
+
+  async saveAccountName(input: HTMLInputElement): Promise<void> {
+    const username = input.value.trim();
+    if (!username || username.length > 100 || /[\u0000-\u001f\u007f]/u.test(username)) { this.profileStatus = 'invalidName'; return; }
+    await this.editAccount('name', async (owner, token, signal) => {
+      const result = await this.cloud.changeAccountUsername(owner, username, signal);
+      if (signal.aborted || this.destroyed || this.account.accountId() !== owner || this.account.getAccessToken() !== token) return;
+      if (!this.account.applyConfirmedUsername(owner, token, result)) throw new Error('Unconfirmed username.');
+      this.profileStatus = 'nameOk';
+    });
+  }
+
+  async saveAccountPassword(current: HTMLInputElement, next: HTMLInputElement, repeat: HTMLInputElement): Promise<void> {
+    if (this.profileBusy || !this.cloudControlsAvailable || this.destroyed) return;
+    const currentPassword = current.value, newPassword = next.value, confirmation = repeat.value;
+    // Do not keep passwords in component state, storage, logs or request journals.
+    current.value = ''; next.value = ''; repeat.value = '';
+    if (newPassword !== confirmation) { this.profileStatus = 'mismatch'; return; }
+    const bytes = (text: string) => new TextEncoder().encode(text).length;
+    if (!currentPassword || bytes(currentPassword) > 72 || newPassword.length < 8 || bytes(newPassword) > 72 || currentPassword === newPassword) {
+      this.profileStatus = 'invalidPassword'; return;
+    }
+    await this.editAccount('password', async (owner, token, signal) => {
+      const result = await this.cloud.changeAccountPassword(owner, currentPassword, newPassword, signal);
+      if (signal.aborted || this.destroyed || this.account.accountId() !== owner || this.account.getAccessToken() !== token) return;
+      if (!result || typeof result !== 'object' || !('changed' in result) || result.changed !== true) throw new Error('Unconfirmed password change.');
+      this.profileStatus = 'passwordOk';
+    });
+  }
+
+  private async editAccount(kind: 'name' | 'password', operation: (owner: string, token: string, signal: AbortSignal) => Promise<void>): Promise<void> {
+    const owner = this.account.accountId(), token = this.account.getAccessToken();
+    if (this.profileBusy || this.destroyed || !owner || !token) return;
+    this.profileBusy = true; this.profileStatus = 'pending';
+    const abort = new AbortController(); this.profileAbort = abort;
+    try { await operation(owner, token, abort.signal); }
+    catch (error) {
+      if (!this.destroyed && !abort.signal.aborted && this.account.accountId() === owner && this.account.getAccessToken() === token) {
+        this.profileStatus = kind === 'password' && error instanceof Error && 'status' in error && error.status === 403 ? 'provider' : 'failed';
+      }
+    } finally { if (this.profileAbort === abort) { this.profileAbort = undefined; this.profileBusy = false; } }
+  }
+
   // Keep account-scoped saves and pending operation journals intact.
   logoutFailed = false;
   get logoutText(): LogoutText { return LOGOUT_TEXT[this.language.language()]; }
@@ -294,7 +367,7 @@ export class Settings implements OnDestroy {
   get logoutBlocked(): boolean {
     return this.destroyed || !this.account.accountId() || this.focus.active ||
       this.loadoutBusy || this.checkpointBusy || this.cloudBusy || this.economyCheckBusy ||
-      this.progressionRecoveryBusy || this.settings.cloudAutoBusy() || this.accountCheckBusy;
+      this.progressionRecoveryBusy || this.profileBusy || this.settings.cloudAutoBusy() || this.settings.checkpointAutoBusy() || this.accountCheckBusy;
   }
 
   logout(): void {
@@ -303,7 +376,7 @@ export class Settings implements OnDestroy {
     const text = this.logoutText;
     let pending = false;
     try {
-      pending = ['kerr-economy-pending-v1', 'kerr-observatory-pending-v1', 'kerr-daily-pending-v1']
+      pending = ['kerr-economy-pending-v1', 'kerr-observatory-pending-v1', 'kerr-daily-pending-v1', 'lyra-cloud-pending-v1', 'kerr-farm-pending-v1','kerr-forge-pending-v1']
         .some(key => localStorage.getItem(this.account.storageKey(key)) !== null);
     } catch { pending = true; }
     const message = [text.confirm, pending ? text.pending : '', this.account.isGuest() ? text.guest : '']
@@ -311,8 +384,9 @@ export class Settings implements OnDestroy {
     if (!window.confirm(message)) return;
     try {
       // Save the last known safe position locally only when autosave is enabled.
-      if (this.settings.autoSave) this.settings.saveCheckpoint();
       this.settings.disableCloudAutoSave();
+      this.settings.disableCheckpointAutoSave();
+      if (this.settings.autoSave) this.settings.saveCheckpoint();
       this.account.endSession();
       // Reload all root services so the previous player's in-memory state is discarded.
       window.location.replace(new URL('?login=1', document.baseURI).href);
@@ -331,10 +405,4 @@ export class Settings implements OnDestroy {
     return index < litCount ? 'lit' : '';
   }
 }
-export function checkedCheckpoint(raw:unknown):{revision:number;position:{x:number;y:number}|null} {
-  if(!raw||typeof raw!=='object')throw new Error('Invalid checkpoint response.');
-  const r=raw as {revision:number;position:{x:number;y:number}|null};
-  if(!Number.isSafeInteger(r.revision)||r.revision<0||r.revision>2147483647||
-    (r.position!==null&&(!r.position||!Number.isFinite(r.position.x)||!Number.isFinite(r.position.y)||r.position.x<0||r.position.y<0||r.position.x>2500||r.position.y>2500)))throw new Error('Invalid checkpoint response.');
-  return {revision:r.revision,position:r.position===null?null:{x:r.position.x,y:r.position.y}};
-}
+export { checkedCheckpoint } from './checkpoint-autosave';

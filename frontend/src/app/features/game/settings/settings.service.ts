@@ -3,6 +3,8 @@ import { isPlatformBrowser } from '@angular/common';
 import { AudioService } from '../../../services/audio/audio.service';
 import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { readCloudPreferences } from './cloud-preferences';
+import { CheckpointAutoSave, checkedCheckpoint, samePosition } from './checkpoint-autosave';
+import { readGuestSettings } from '../../../services/backend/guest-transfer';
 import { PreferenceAutoSave } from './preference-autosave';
 import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
 
@@ -83,6 +85,39 @@ export class GameSettingsService {
   private autoSession: PreferenceAutoSave<Preferences> | null = null;
   private autoTimer: ReturnType<typeof setTimeout> | null = null;
   readonly cloudAutoEnabled = signal(false);
+  readonly checkpointAutoEnabled=signal(false);
+  readonly checkpointAutoBusy=signal(false);
+  readonly checkpointAutoMessage=signal('');
+  private checkpointSync:CheckpointAutoSave|null=null;
+  private checkpointLastAttempt=0;
+  async enableCheckpointAutoSave():Promise<void>{
+    if(this.checkpointAutoBusy()||this.checkpointAutoEnabled()||!this.autoSave)return;
+    const owner=this.account.accountId(),token=this.account.getAccessToken();
+    if(!owner||!token||this.settingsOwner!==owner)return;
+    const current=()=>this.account.accountId()===owner&&this.account.getAccessToken()===token&&this.settingsOwner===owner;
+    const local=this.readCheckpoint();this.checkpointAutoBusy.set(true);
+    try{const remote=checkedCheckpoint(await this.cloud.getCloudCheckpoint());if(!current())return;
+      if(!local||!samePosition(local,remote.position)||!samePosition(local,this.readCheckpoint()))throw new Error('Save or restore the checkpoint manually before enabling automatic sync.');
+      this.checkpointSync=new CheckpointAutoSave(owner,token,remote);this.checkpointAutoEnabled.set(true);this.checkpointLastAttempt=Date.now();this.checkpointAutoMessage.set('Automatic checkpoint sync enabled.');
+    }catch(error){if(current())this.checkpointAutoMessage.set(error instanceof Error?error.message:'Checkpoint sync unavailable.');}
+    finally{this.checkpointAutoBusy.set(false);}
+  }
+  disableCheckpointAutoSave(message=''):void{this.checkpointSync=null;this.checkpointAutoEnabled.set(false);this.checkpointAutoMessage.set(message);}
+  private async flushCheckpoint():Promise<void>{
+    const sync=this.checkpointSync;if(!sync||this.checkpointAutoBusy()||!this.autoSave||Date.now()-this.checkpointLastAttempt<30000)return;
+    const current=()=>this.checkpointSync===sync&&this.account.accountId()===sync.owner&&this.account.getAccessToken()===sync.token&&this.settingsOwner===sync.owner;
+    if(!current()){this.disableCheckpointAutoSave();return;}
+    const next=sync.next(this.readCheckpoint());if(!next)return;
+    this.checkpointLastAttempt=Date.now();this.checkpointAutoBusy.set(true);
+    try{const result=await this.cloud.saveCloudCheckpoint(sync.owner,next.revision,next.position);if(!current())return;sync.confirm(next,result);this.checkpointAutoMessage.set('Cloud checkpoint saved.');}
+    catch{if(current())this.disableCheckpointAutoSave('Automatic checkpoint sync paused. Compare the saves before retrying.');}
+    finally{this.checkpointAutoBusy.set(false);}
+  }
+  readGuestPreferences():Preferences|null{
+    const store=this.storage();if(!store||!this.account.getAccessToken())return null;
+    try{const raw=readGuestSettings(store);if(!raw)return null;return this.parseCloudPreferences({revision:0,preferences:raw}).preferences;}catch{return null;}
+  }
+
   readonly cloudAutoBusy = signal(false);
   readonly cloudAutoMessage = signal('');
 
@@ -147,7 +182,7 @@ export class GameSettingsService {
       const next = this.account.accountId();
       if(next===active)return;
       active=next;
-      untracked(() => { this.disableCloudAutoSave(); this.position = null; this.settingsOwner = next; this.loadSettings(); });
+      untracked(() => { this.disableCloudAutoSave(); this.disableCheckpointAutoSave(); this.position = null; this.settingsOwner = next; this.loadSettings(); });
     });
   }
   get difficultyMultiplier(): number { return 1 + (this.difficulty - 1) * 0.10; }
@@ -230,7 +265,7 @@ export class GameSettingsService {
   }
   saveCheckpoint(): boolean {
     if (!this.position || this.position.owner !== this.account.accountId() || this.settingsOwner !== this.position.owner) return false;
-    try { const store=this.storage(); if(!store)return false; const key=this.account.storageKey('kerrsyzygy-position-v1'); const value=JSON.stringify({x:this.position.x,y:this.position.y}); if(store.getItem(key)!==value)store.setItem(key,value); return true; } catch { return false; }
+    try { const store=this.storage(); if(!store)return false; const key=this.account.storageKey('kerrsyzygy-position-v1'); const value=JSON.stringify({x:this.position.x,y:this.position.y}); if(store.getItem(key)!==value)store.setItem(key,value); void this.flushCheckpoint(); return true; } catch { return false; }
   }
   readCheckpoint(): {x:number;y:number}|null {
     try { const p=JSON.parse(this.storage()?.getItem(this.account.storageKey('kerrsyzygy-position-v1')) ?? 'null');
@@ -252,7 +287,7 @@ export class GameSettingsService {
   toggleHints(): void { this.hints = !this.hints; this.saveSettings(); }
   toggleEnemyHealthBars(): void { this.enemyHealthBars = !this.enemyHealthBars; this.saveSettings(); }
   toggleAutoEquip(): void { this.autoEquip = !this.autoEquip; this.saveSettings(); }
-  toggleAutoSave(): void { this.autoSave = !this.autoSave; this.saveSettings(); }
+  toggleAutoSave(): void { this.autoSave = !this.autoSave; if(!this.autoSave)this.disableCheckpointAutoSave(); this.saveSettings(); }
   toggleSubtitles(): void { this.subtitles = !this.subtitles; this.saveSettings(); }
   toggleMuteAll(): void { this.muteAll = !this.muteAll; this.saveSettings(); }
   toggleReduceFlashes(): void { this.reduceFlashes = !this.reduceFlashes; this.saveSettings(); }
