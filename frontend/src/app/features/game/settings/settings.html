@@ -40,6 +40,8 @@
                 {{ "Sound" | gameText }}
             } @else if (activeSection === 'accessibility') {
                 {{ "Accessibility" | gameText }}
+            } @else if (activeSection === 'account') {
+                {{ accountText.tab }}
             } @else {
                 {{ "Graphics" | gameText }}
             }
@@ -337,12 +339,6 @@
             </div>
 
             <div class="setting-row"><div class="setting-info"><h2>{{ "Save position now" | gameText }}</h2><p aria-live="polite">{{ (saveMessage || 'Save your last safe outdoor position.') | gameText }}</p></div><button class="settings-action" type="button" (click)="saveNow()">{{ "Save" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud settings" | gameText }}</h2><p aria-live="polite">{{ (cloudMessage || 'Save or restore only your account settings. Game progress is not changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('download')">{{ "Restore from cloud" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Automatic cloud settings sync" | gameText }}</h2><p aria-live="polite">{{ (settings.cloudAutoMessage() || 'Opt in after saving or restoring settings. Only settings are synchronized during this login.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="cloudBusy || settings.cloudAutoBusy()" (click)="settings.cloudAutoEnabled() ? settings.disableCloudAutoSave() : settings.enableCloudAutoSave()">{{ (settings.cloudAutoEnabled() ? 'Disable' : 'Enable') | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud equipment and hotbar" | gameText }}</h2><p aria-live="polite">{{ (loadoutMessage || 'Synchronize shortcuts and equipped items only. Wallet and item quantities are unchanged.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="loadoutBusy" (click)="syncLoadout('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="loadoutBusy" (click)="syncLoadout('download')">{{ "Restore from cloud" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Recover pending item use" | gameText }}</h2><p aria-live="polite">{{ (progressionRecoveryMessage || 'Recover a confirmed progression item operation without consuming it twice.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="progressionRecoveryBusy" (click)="recoverProgression()">{{ "Recover" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud checkpoint" | gameText }}</h2><p aria-live="polite">{{ (checkpointMessage || 'Save or restore the map position only. No items, health or wallet are changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="checkpointBusy" (click)="syncCheckpoint('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="checkpointBusy" (click)="syncCheckpoint('download')">{{ "Restore from cloud" | gameText }}</button></div>
-            <div class="setting-row"><div class="setting-info"><h2>{{ "Compare local and cloud progress" | gameText }}</h2><p aria-live="polite">{{ (economyCheckMessage || 'Read balances and inventory differences without changing either save.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="economyCheckBusy" (click)="compareCloudEconomy()">{{ "Compare" | gameText }}</button><button class="settings-action" type="button" [disabled]="economyCheckBusy" (click)="restoreCloudEconomy()">{{ "Restore from cloud" | gameText }}</button></div>
         </section>
 
 
@@ -1037,6 +1033,50 @@
           <button type="button" class="settings-action" (click)="settings.resetDefaults()">{{ "Restore defaults" | gameText }}</button>
         </section>
 
+
+        } @else if (activeSection === 'account') {
+        <section class="settings-section account-section">
+            <div class="setting-row account-identity">
+                <div class="setting-info">
+                    <h2>{{ accountText.identity }}</h2>
+                    <p class="account-name">{{ currentAccountName }}</p>
+                    @if (accountEmail) { <p>{{ accountEmail }}</p> }
+                    <p>{{ accountSessionLabel }}</p>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <h2>{{ accountText.cloud }}</h2>
+                    <p aria-live="polite">{{ accountCloudMessage }}</p>
+                    @if (accountLastCheck) { <p>{{ accountText.lastCheck }}: {{ accountLastCheck }}</p> }
+                </div>
+                <button type="button" class="settings-action" [disabled]="!cloudControlsAvailable || accountCheckBusy" (click)="checkAccountCloud()">{{ accountText.check }}</button>
+            </div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud settings" | gameText }}</h2><p aria-live="polite">{{ (cloudMessage || 'Save or restore only your account settings. Game progress is not changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || cloudBusy || settings.cloudAutoBusy()" (click)="syncPreferences('download')">{{ "Restore from cloud" | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Automatic cloud settings sync" | gameText }}</h2><p aria-live="polite">{{ (settings.cloudAutoMessage() || 'Opt in after saving or restoring settings. Only settings are synchronized during this login.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="(!cloudControlsAvailable && !settings.cloudAutoEnabled()) || cloudBusy || settings.cloudAutoBusy()" (click)="settings.cloudAutoEnabled() ? settings.disableCloudAutoSave() : settings.enableCloudAutoSave()">{{ (settings.cloudAutoEnabled() ? 'Disable' : 'Enable') | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud equipment and hotbar" | gameText }}</h2><p aria-live="polite">{{ (loadoutMessage || 'Synchronize shortcuts and equipped items only. Wallet and item quantities are unchanged.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || loadoutBusy" (click)="syncLoadout('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || loadoutBusy" (click)="syncLoadout('download')">{{ "Restore from cloud" | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Recover pending item use" | gameText }}</h2><p aria-live="polite">{{ (progressionRecoveryMessage || 'Recover a confirmed progression item operation without consuming it twice.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || progressionRecoveryBusy" (click)="recoverProgression()">{{ "Recover" | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Cloud checkpoint" | gameText }}</h2><p aria-live="polite">{{ (checkpointMessage || 'Save or restore the map position only. No items, health or wallet are changed.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy" (click)="syncCheckpoint('upload')">{{ "Save to cloud" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || checkpointBusy" (click)="syncCheckpoint('download')">{{ "Restore from cloud" | gameText }}</button></div>
+            <div class="setting-row"><div class="setting-info"><h2>{{ "Compare local and cloud progress" | gameText }}</h2><p aria-live="polite">{{ (economyCheckMessage || 'Read balances and inventory differences without changing either save.') | gameText }}</p></div><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || economyCheckBusy" (click)="compareCloudEconomy()">{{ "Compare" | gameText }}</button><button class="settings-action" type="button" [disabled]="!cloudControlsAvailable || economyCheckBusy" (click)="restoreCloudEconomy()">{{ "Restore from cloud" | gameText }}</button></div>
+            <!-- ACCOUNT SESSION -->
+            <div class="setting-row">
+                <div class="setting-info">
+                    <h2>{{ logoutText.label }}</h2>
+                    <p>{{ logoutText.description }}</p>
+                    @if (logoutBlocked && !logoutFailed) {
+                        <p>{{ accountText.busy }}</p>
+                    }
+                    @if (logoutFailed) {
+                        <p role="alert">{{ logoutText.error }}</p>
+                    }
+                </div>
+                <button type="button" class="settings-action account-logout" [disabled]="logoutBlocked" (click)="logout()">
+                    {{ logoutText.label }}
+                </button>
+            </div>
+
+        </section>
+
         }
 
     </main>
@@ -1070,6 +1110,7 @@
         </button>
 
         <button type="button" [class.active]="activeSection === 'graphics'" (click)="selectSection('graphics')">{{ "Graphics" | gameText }}</button>
+        <button type="button" [class.active]="activeSection === 'account'" (click)="selectSection('account')">{{ accountText.tab }}</button>
     </nav>
 
 </div>

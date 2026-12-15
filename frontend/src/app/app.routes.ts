@@ -20,7 +20,6 @@ import {
 // Cada login normal inicia a sequência. Somente desenvolvedores validados pelo servidor têm acesso direto.
 const requireJourney: CanActivateFn = async (_route, state) => {
   const account = inject(AccountSessionService);
-  if (account.temporaryOffline) { account.visitOfflinePage(state.url.split(/[?#]/)[0]); return true; }
   const router = inject(Router);
   if (!account.getAccessToken() && !account.isGuest()) return router.createUrlTree(['/'], {queryParams: {login: '1'}});
   if (await account.verifyDeveloperAccess()) { account.visitDeveloperPage(state.url.split(/[?#]/)[0]); return true; }
@@ -35,7 +34,6 @@ const requireJourney: CanActivateFn = async (_route, state) => {
 // O save continua sendo verificado pelo servidor antes de abrir o jogo.
 const requireConfirmedCharacter: CanActivateFn = async (_route, state) => {
   const account = inject(AccountSessionService);
-  if (account.temporaryOffline) { account.visitOfflinePage(state.url.split(/[?#]/)[0]); return true; }
   const router = inject(Router);
   const backend = inject(BackendReadService);
   const focus = inject(FocusSessionService);
@@ -61,8 +59,6 @@ const requireConfirmedCharacter: CanActivateFn = async (_route, state) => {
 
 const requireDeveloper: CanActivateFn = async () => {
   const account = inject(AccountSessionService);
-  // Only the navigation panel, not developer privileges, is available offline.
-  if (account.temporaryOffline) { account.visitOfflinePage('/dev/access'); return true; }
   const router = inject(Router);
   return await account.verifyDeveloperAccess() ? true : router.createUrlTree(['/'], {queryParams: {login: '1'}});
 };

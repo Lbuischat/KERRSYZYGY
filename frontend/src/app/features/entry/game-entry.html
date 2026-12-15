@@ -6,6 +6,7 @@
     <div class="title-layer" [attr.inert]="showLogin() || isTransitioning() ? '' : null">
         <app-title
             #title
+            [class.direct-auth]="route.snapshot.queryParamMap.get('login') === '1'"
             [zoomingOut]="isTransitioning() || showLogin()"
             (remember)="enterLogin()">
         </app-title>

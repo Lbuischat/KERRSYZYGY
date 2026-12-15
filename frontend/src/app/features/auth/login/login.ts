@@ -33,6 +33,21 @@ import { PlayerService } from '../../../services/game-state/player.service';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 
 
+import type { Language } from '../../../services/language/language.types';
+
+const GUEST_LABELS: Record<Language, readonly [string, string, string]> = {
+  pt: ['Jogar como visitante', 'Sem internet ou conta. Progresso salvo neste navegador.', 'Não foi possível abrir o modo visitante. Confira o armazenamento do navegador.'],
+  en: ['Play as guest', 'No internet or account required. Progress is saved in this browser.', 'Could not open guest mode. Check browser storage.'],
+  es: ['Jugar como invitado', 'Sin internet ni cuenta. Progreso guardado en este navegador.', 'No se pudo abrir el modo invitado. Comprueba el almacenamiento del navegador.'],
+  fr: ['Jouer en invité', 'Sans Internet ni compte. Progression conservée dans ce navigateur.', 'Impossible de lancer le mode invité. Vérifiez le stockage du navigateur.'],
+  de: ['Als Gast spielen', 'Ohne Internet oder Konto. Fortschritt wird in diesem Browser gespeichert.', 'Gastmodus konnte nicht gestartet werden. Prüfe den Browserspeicher.'],
+  ja: ['ゲストでプレイ', 'インターネットやアカウントは不要。進行状況はこのブラウザに保存されます。', 'ゲストモードを開始できません。ブラウザのストレージを確認してください。'],
+  ko: ['게스트로 플레이', '인터넷이나 계정 없이 이 브라우저에 진행 상황이 저장됩니다.', '게스트 모드를 시작할 수 없습니다. 브라우저 저장소를 확인하세요.'],
+  'zh-Hans': ['以访客身份游玩', '无需网络或账户。进度保存在此浏览器中。', '无法启动访客模式。请检查浏览器存储。'],
+  it: ['Gioca come ospite', 'Senza Internet o account. Progressi salvati in questo browser.', 'Impossibile avviare la modalità ospite. Controlla la memoria del browser.'],
+  ru: ['Играть как гость', 'Без интернета и аккаунта. Прогресс хранится в этом браузере.', 'Не удалось открыть гостевой режим. Проверьте хранилище браузера.']
+};
+
 // =========================================================
 // BACKGROUND STAR
 // =========================================================
@@ -211,7 +226,7 @@ export class Login implements AfterViewInit, OnDestroy {
 
     }
 
-    if (!this.accountSession.temporaryOffline) this.waitForGoogle();
+    this.waitForGoogle();
 
   }
 
@@ -256,13 +271,6 @@ export class Login implements AfterViewInit, OnDestroy {
     // Begin request
     // ---------------------------------------------------------
 
-    // UI-only test: never send passwords or issue a fake token.
-    if (this.accountSession.temporaryOffline) {
-      this.password = '';
-      this.accountSession.visitOfflinePage('/start');
-      void this.router.navigateByUrl('/start');
-      return;
-    }
     this.isLoggingIn = true;
 
 
@@ -348,12 +356,22 @@ export class Login implements AfterViewInit, OnDestroy {
   // LOGIN SUCCESS
   // =========================================================
 
-  enterGuest(): void {
+  get guestLabel(): string { return GUEST_LABELS[this.languageService.language()][0]; }
+  get guestHint(): string { return GUEST_LABELS[this.languageService.language()][1]; }
+
+  async enterGuest(): Promise<void> {
     if (this.isLoggingIn) return;
-    this.accountSession.activateGuest();
-    this.playerService.reloadForCurrentAccount();
-    this.focusService.reloadForCurrentAccount();
-    void this.router.navigateByUrl('/start');
+    this.isLoggingIn = true;
+    this.errorMessage = '';
+    try {
+      this.accountSession.activateGuest();
+      if (!this.accountSession.isGuest()) throw new Error('Guest session unavailable');
+      this.playerService.reloadForCurrentAccount();
+      this.focusService.reloadForCurrentAccount();
+      if (!await this.router.navigateByUrl(`/${this.accountSession.journeyStage()}`)) throw new Error('Guest navigation blocked');
+    } catch {
+      this.errorMessage = GUEST_LABELS[this.languageService.language()][2];
+    } finally { this.isLoggingIn = false; }
   }
 
   private async finishLogin(response: unknown): Promise<void> {
