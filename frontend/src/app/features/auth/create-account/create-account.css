@@ -30,9 +30,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: safe center;
-    gap: clamp(24px, 5vh, 48px);
-    padding: 32px 16px;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 8px 16px 24px;
     background: black;
     overflow-x: hidden;
     overflow-y: auto;
@@ -294,7 +294,7 @@
     margin: 0;
     max-width: 100%;
     font-family: 'IM FELL English', serif;
-    font-size: clamp(24px, 5vw, 50px);
+    font-size: clamp(14px, 3vw, 22px);
     font-weight: normal;
     line-height: 1.15;
     letter-spacing: 0.08em;
@@ -319,7 +319,7 @@
 
     align-items: center;
 
-    gap: 25px;
+    gap: 18px;
 }
 
 
@@ -555,7 +555,7 @@
 
 .login-link {
 
-    margin: 31px 0 0;
+    margin: 20px 0 0;
 
     font-family:
         'IM FELL English',
@@ -610,3 +610,5 @@
         width: 80vw;
     }
 }
+
+.create-account-screen > app-title { flex: 0 0 auto; }

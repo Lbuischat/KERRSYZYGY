@@ -16,6 +16,8 @@ import {
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
+import { checkedPersonalQuest, personalQuestDraft } from '../../../services/backend/personal-quest-cloud';
 import { AccountSessionService } from '../../../services/backend/account-session.service';
 
 type QuestMode = 'normal' | 'focus';
@@ -84,6 +86,24 @@ export class NewQuest implements OnInit, OnDestroy {
   private translate(text:string):string { return gameplayText(text,this.language.language()); }
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accountSession = inject(AccountSessionService);
+  private readonly cloud=inject(GamePersistenceService);
+  private destroyed=false;
+  cloudQuestBusy=false;
+  cloudQuestMessage='';
+  canCopyQuest(quest:PlayerQuest):boolean{return !!this.accountSession.getAccessToken()&&!quest.privateQuest&&quest.noReward===true;}
+  async copyQuestToCloud(quest:PlayerQuest):Promise<void>{
+    if(this.cloudQuestBusy||!this.canCopyQuest(quest)||this.destroyed)return;
+    const owner=this.accountSession.accountId(),token=this.accountSession.getAccessToken();if(!owner||!token)return;
+    if(!window.confirm(this.translate('Copy title, description, difficulty and timer duration to your cloud account? No rewards or private notes are uploaded.')))return;
+    const current=()=>!this.destroyed&&this.accountSession.accountId()===owner&&this.accountSession.getAccessToken()===token;
+    this.cloudQuestBusy=true;
+    try{const draft=personalQuestDraft(quest);let row=checkedPersonalQuest(await this.cloud.createPersonalQuest(owner,draft),draft);if(!current())return;
+      if(quest.mode==='normal'&&quest.completed&&row.status==='pending'){row=checkedPersonalQuest(await this.cloud.changePersonalQuest(owner,row._id,row.revision,'complete'),draft);if(!current())return;}
+      this.cloudQuestMessage=quest.mode==='focus'?'Cloud copy saved as a separate task; local timer history is not imported.':'Cloud copy saved. No rewards granted.';
+    }catch{if(current())this.cloudQuestMessage='Cloud copy not confirmed. Retry the same task; edited copies may conflict.';}
+    finally{this.cloudQuestBusy=false;if(!this.destroyed)this.cdr.markForCheck();}
+  }
+
 
   private get isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
@@ -173,6 +193,7 @@ export class NewQuest implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed=true;
     this.saveDraft();
     if(this.trackingTimer)clearInterval(this.trackingTimer);
     if (this.successTimer) {

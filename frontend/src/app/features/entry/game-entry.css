@@ -165,3 +165,34 @@
     pointer-events: none;
 }
 .entry-save-error {position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:90vw;color:#efb9c4;background:#100d14;padding:8px 14px;text-align:center;z-index:5;}
+
+
+/* Keep the original title scene mounted at its original viewport size.
+   Only the form scrolls into the space below the transformed scene; there
+   is no switch to a second logo layout at the end of the transition. */
+.game-entry.login-visible {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+.game-entry.login-visible .title-layer {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100%;
+}
+.game-entry.login-visible .login-layer {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    box-sizing: border-box;
+    /* The original transform is translateY(-20vh) scale(.5),
+       whose lower edge is 55vh. Reserve this space instead of guessing
+       a fixed pixel margin. */
+    padding-top: 55vh;
+    padding-bottom: 16px;
+}
+.game-entry.login-visible .entry-save-error {
+    position: static;
+    transform: none;
+    margin: 0 auto 12px;
+    width: fit-content;
+}

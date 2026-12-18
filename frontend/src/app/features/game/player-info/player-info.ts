@@ -2,6 +2,7 @@ import { GameplayTextPipe } from '../../../services/language/gameplay-text';
 import { isPlatformBrowser } from '@angular/common';
 import { InventoryService } from '../../../services/inventory/inventory.service';
 import { UpgradeService } from '../../../services/inventory/upgrade.service';
+import { readGuestCharacter } from '../../../services/backend/guest-transfer';
 import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { GEAR_SLOTS, GEAR_LABELS } from '../hud/inventory/inventory-item.model';
 import {
@@ -64,6 +65,9 @@ export class PlayerInfo implements OnDestroy {
   readonly characterError = signal(false);
   readonly hoverIndex = signal<number | null>(null);
   readonly pickedIndex = signal<number | null>(null);
+  guestCharacterIndex:number|null=null;
+  chooseGuestCharacter():void {if(this.guestCharacterIndex!==null)this.selecionarPersonagem(this.guestCharacterIndex);}
+
   private destroyed = false;
   readonly spriteX = computed(() => `${this.personagens.indexOf(this.personagemAtual) * 100 / (this.personagens.length - 1)}%`);
   readonly upcoming = computed(() => this.personalQuests.filter(q => !q.completed && !q.archived && !q.privateQuest && !!q.dueDate && q.dueDate >= localQuestDate()).sort((a,b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '')).slice(0,8));
@@ -193,6 +197,8 @@ export class PlayerInfo implements OnDestroy {
 
     if (savedName && savedIndex >= 0) {
       this.pickedIndex.set(savedIndex);
+    } else if(this.screen==='character'&&this.setup&&isPlatformBrowser(this.platform)&&this.account.getAccessToken()) {
+      try {const name=readGuestCharacter(localStorage);if(name){const index=this.personagens.findIndex(c=>c.nome===name||c.id===name);if(index>=0)this.guestCharacterIndex=index;}}catch{/* Guest profile remains untouched. */}
     }
 
   }

@@ -16,7 +16,7 @@ export class ProjectileService {
     startY: number,
     targetX: number,
     targetY: number,
-    stats: Partial<Pick<Projectile, 'speed'|'damage'|'size'|'color'|'lifetime'>> = {}
+    stats: Partial<Pick<Projectile, 'speed'|'damage'|'size'|'color'|'lifetime'|'artId'|'equippedArt'>> = {}
   ): void {
 
     const deltaX = targetX - startX;
@@ -48,6 +48,8 @@ export class ProjectileService {
 
       size: stats.size ?? 8,
       color: stats.color ?? 'white',
+      artId: stats.artId,
+      equippedArt: stats.equippedArt,
 
       lifetime: stats.lifetime ?? 0.3,
       age: 0

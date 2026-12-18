@@ -59,7 +59,7 @@ const ANIMALS=[
  ['Rigel','Ovelha · estrela azul',110,1785,365,1840],['Halley','Cachorro · cometa',700,1550,730,1700],['Andromeda','Gato · galáxia',1140,1510,1220,1670],
  ['Kepler','Pato · planeta',880,2130,1040,2240],['Ceres','Pato · asteroide',960,2160,1090,2290],
 ] as const;
-interface Wallet {pending:(id:string)=>boolean;buy:(item:InventoryItem,price:number)=>Promise<void>;key:()=>string;balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(i:InventoryItem)=>void;pickup:()=>void;low:()=>boolean;}
+interface Wallet {isGuest:()=>boolean;collectCloud:(node:string,item:InventoryItem)=>Promise<{readyAt:number;granted:boolean}>;pending:(id:string)=>boolean;buy:(item:InventoryItem,price:number)=>Promise<void>;key:()=>string;balance:()=>number;spend:(n:number)=>boolean;refund:(n:number)=>void;grant:(i:InventoryItem)=>void;pickup:()=>void;low:()=>boolean;}
 interface Animal {node:HTMLDivElement;label:HTMLSpanElement; x:number;y:number;tx:number;ty:number;wait:number;index:number;}
 interface Resource { data:Gather;node:HTMLImageElement; }
 interface PickupFloat { node:HTMLDivElement; age:number; reducedMotion:boolean; }
@@ -84,6 +84,8 @@ export class FarmRuntime {
   private elapsed=0;
   private phase=0;
   private harvested:Record<string,number>={};
+  private collectionBusy=false;
+  private nextCloudAttempt=0;
   private key='';
   private openKey='';
   private balanceLabel:HTMLElement|null=null;
@@ -149,6 +151,18 @@ export class FarmRuntime {
   private nearest(x:number,y:number):Gather|undefined {let best=70;let result:Gather|undefined;for(const g of GATHERS){const d=Math.hypot(x-g.x,y-g.y);if(d<=best&&this.available(g)){best=d;result=g;}}return result;}
   collect(x:number,y:number):boolean {
     if(!this.root||this.active)return false;this.syncAccount();const g=this.nearest(x,y);if(!g)return false;
+    if(!this.wallet.isGuest()){
+      if(this.collectionBusy||Date.now()<this.nextCloudAttempt)return true;
+      this.collectionBusy=true;const key=this.key;
+      void this.wallet.collectCloud(g.id,g.item).then(result=>{
+        if(this.wallet.key()!==key||this.key!==key||!this.root)return;
+        this.harvested[g.id]=result.readyAt;
+        try{localStorage.setItem(key,JSON.stringify(this.harvested));}catch{/* server remains authoritative */}
+        if(result.granted){this.wallet.pickup();this.showPickup(g.item,x,y);}
+        const resource=this.resources.find(r=>r.data===g);if(resource)resource.node.style.display='none';
+      }).catch(e=>{if(this.wallet.key()===key&&this.key===key)this.say(e instanceof Error?e.message:'Coleta indisponível.');this.nextCloudAttempt=Date.now()+5000;}).finally(()=>{this.collectionBusy=false;});
+      return true;
+    }
     const before=this.harvested[g.id];this.harvested[g.id]=Date.now()+COOLDOWN;
     try {localStorage.setItem(this.key,JSON.stringify(this.harvested));}catch {if(before===undefined)delete this.harvested[g.id];else this.harvested[g.id]=before;this.say('Não foi possível registrar a coleta.');return true;}
     this.wallet.grant(g.item);this.wallet.pickup();this.showPickup(g.item,x,y);this.resources.find(r=>r.data===g)!.node.style.display='none';return true;

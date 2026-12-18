@@ -118,6 +118,10 @@ describe("Forge quest transactions", () => {
     ])
       expect(() => parseForgeQuestCommand(raw)).toThrow();
   });
+  it("requires the pickaxe stage before recording a trusted guardian defeat",async()=>{
+    const f=fixture();await expect(f.service.recordVerifiedGuardianDefeat(user)).rejects.toThrow("Receive the pickaxe");
+    expect(f.state().forge_guardian_defeated).toBeUndefined();
+  });
   it("accepts once and delivers one pickaxe even after retries", async () => {
     const f = fixture();
     await expect(f.cmd("receive-pickaxe")).rejects.toThrow("Accept");

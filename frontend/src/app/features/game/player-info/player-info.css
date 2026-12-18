@@ -1396,7 +1396,7 @@ textarea:focus-visible {
 .character-page .character-dossier{display:grid;grid-template-columns:minmax(0,1fr);padding:16px;gap:12px;}
 .character-page .character-art{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;padding:10px;}
 .character-page .featured-portrait{border-radius:12px;width:min(100%,240px);flex:0 1 240px;}
-.game-sprite-preview{width:120px;height:144px;flex:none;background-image:url('/assets/sprites/character-sprites.png');background-size:2000% 900%;background-position-y:0%;background-repeat:no-repeat;image-rendering:pixelated;}
+.game-sprite-preview{width:120px;height:144px;flex:none;background-image:url('/assets/sprites/character-sprites-lore.png');background-size:2000% 900%;background-position-y:0%;background-repeat:no-repeat;image-rendering:pixelated;}
 .character-page .character-art small{flex-basis:100%;text-align:center;color:#cfc5db;}
 .character-page .character-roster{grid-template-columns:repeat(5,minmax(0,1fr));}
 .character-page .character-roster-button{min-height:54px;}

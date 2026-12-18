@@ -106,6 +106,7 @@ export class ForgeQuestService {
   async get(user: string) {
     const save = await this.saves.findOne(this.owner(user)).exec();
     if (!save) throw new NotFoundException("Save not found.");
+    if (!save.start_completed) throw new ForbiddenException("Start not completed.");
     return forgeQuestState(save);
   }
   private async transaction<T>(
@@ -244,6 +245,9 @@ export class ForgeQuestService {
     return this.transaction(user, async (save, session) => {
       const state = forgeQuestState(save);
       if (state.guardianDefeated) return state;
+      if (state.stage < 2) throw new ForbiddenException("Receive the pickaxe before the guardian encounter.");
+      const pickaxe = await this.stock(save, session, "forge-pickaxe");
+      if (pickaxe.quantity < 1) throw new ForbiddenException("Pickaxe required.");
       return this.update(save, session, { forge_guardian_defeated: true });
     });
   }

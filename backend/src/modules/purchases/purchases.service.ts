@@ -22,6 +22,8 @@ import {
   checkedUpgrades,
 } from './progression';
 
+import { FOUNTAIN_COST, FOUNTAIN_LIMIT, fountainDay, parseFountainOffer, rollFountainReward } from './fountain-rules';
+
 const MAX_BALANCE = 2147483647;
 // Only products already offered by the existing shop. Forge/loot/starter items
 // are not purchasable merely because they exist in the item collection.
@@ -302,6 +304,55 @@ export class PurchasesService {
     const receipt = await this.purchases.findOne({ save_id: save._id, request_id: requestId }).select('_id item_id quantity unit_price total_price currency purchased_at request_id merchant action').lean().exec();
     // Absence is not proof that an in-flight transaction will never commit.
     return { receipt: receipt ?? null };
+  }
+
+  // UTC day, as in daily quests. Count committed offerings, not client clocks.
+  async getFountainStatus(userId: string) {
+    if (!/^[a-fA-F0-9]{24}$/.test(userId)) throw new BadRequestException('Invalid user ID.');
+    const save = await this.saves.findOne({user_id:new Types.ObjectId(userId),slot:'main',start_completed:true}).lean().exec();
+    if (!save) throw new NotFoundException('Started save not found.');
+    const {day,start,end} = fountainDay();
+    const used = await this.purchases.countDocuments({save_id:save._id,merchant:'fountain',purchased_at:{$gte:start,$lt:end}}).exec();
+    return {day,used,remaining:Math.max(0,FOUNTAIN_LIMIT-used),shopXp:save.shop_xp};
+  }
+
+  async offerAtFountain(userId: string, body: unknown) {
+    const requestId = parseFountainOffer(body);
+    if (!/^[a-fA-F0-9]{24}$/.test(userId)) throw new BadRequestException('Invalid user ID.');
+    await this.ensureReady();
+    const now = new Date(), {start,end} = fountainDay(now);
+    const itemCode = rollFountainReward();
+    const session = await this.connection.startSession();
+    try {
+      const receipt = await session.withTransaction(async () => {
+        const save = await this.saves.findOne({user_id:new Types.ObjectId(userId),slot:'main',start_completed:true}).session(session).exec();
+        if (!save) throw new NotFoundException('Started save not found.');
+        const key = {save_id:save._id,request_id:requestId};
+        const existing = await this.purchases.findOne(key).session(session).exec();
+        if (existing) {
+          if (existing.merchant !== 'fountain' || (existing.action ?? 'buy') !== 'buy' || existing.quantity !== 1 || existing.currency !== 'xp' || existing.total_price !== FOUNTAIN_COST || existing.unit_price !== FOUNTAIN_COST) throw new ConflictException('Request ID already used.');
+          return existing.toObject();
+        }
+        const used = await this.purchases.countDocuments({save_id:save._id,merchant:'fountain',purchased_at:{$gte:start,$lt:end}}).session(session).exec();
+        if (used >= FOUNTAIN_LIMIT) throw new ForbiddenException('Daily fountain limit reached.');
+        if (!Number.isSafeInteger(save.shop_xp) || save.shop_xp < FOUNTAIN_COST || save.shop_xp > MAX_BALANCE) throw new ForbiddenException('Insufficient Shop XP.');
+        const item = await this.items.findOne({code:itemCode}).session(session).exec();
+        if (!item) throw new ServiceUnavailableException('Fountain catalog unavailable.');
+        // Every offering writes the same save first. Concurrent transactions conflict
+        // and retry against the updated daily count and balance.
+        const debit = await this.saves.updateOne({_id:save._id,shop_xp:{$gte:FOUNTAIN_COST,$lte:MAX_BALANCE}},{$inc:{shop_xp:-FOUNTAIN_COST}},{session}).exec();
+        if (debit.matchedCount !== 1) throw new ConflictException('Insufficient balance.');
+        const ownership = {save_id:save._id,item_id:item._id};
+        const row = await this.inventory.findOne(ownership).session(session).exec();
+        const owned = row?.quantity ?? 0;
+        if (!Number.isSafeInteger(owned) || owned < 0 || owned >= MAX_BALANCE) throw new ConflictException('Inventory quantity limit exceeded.');
+        await this.inventory.updateOne(ownership,{$inc:{quantity:1}},{session,upsert:true,runValidators:true,setDefaultsOnInsert:false}).exec();
+        const [created] = await this.purchases.create([{...key,item_id:item._id,quantity:1,unit_price:FOUNTAIN_COST,total_price:FOUNTAIN_COST,currency:'xp',merchant:'fountain',action:'buy',purchased_at:now}],{session});
+        return created.toObject();
+      });
+      if (!receipt) throw new ServiceUnavailableException('Fountain result unavailable. Retry with same request ID.');
+      return receipt;
+    } finally { await session.endSession(); }
   }
 
   // userId must come from the authenticated JWT, never from a request body.

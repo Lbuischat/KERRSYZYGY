@@ -1,6 +1,4 @@
-import { Component, signal, inject } from '@angular/core';
-import { Title } from '@angular/platform-browser';
-import { isTemporaryOfflineMode } from './services/backend/temporary-offline-mode';
+import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 @Component({
@@ -12,7 +10,4 @@ import { RouterOutlet } from '@angular/router';
 export class App {
   protected readonly title = signal('KERRSYZYGY');
 
-  constructor() {
-    if (isTemporaryOfflineMode()) inject(Title).setTitle('KERRSYZYGY — TESTE LOCAL OFFLINE');
-  }
 }

@@ -51,7 +51,15 @@ export function localDay(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 interface DailyState { day:string; used:number; }
+export interface FountainCloudStatus { day:string; used:number; remaining:number; shopXp:number; }
+export function fountainRewardItem(code:string) {
+  const reward = Object.values(REWARDS).flat().find(r=>r.id===code);
+  if (!reward) return undefined;
+  return { reward, item:toInventoryItem({...reward,descricao:'Recompensa da Fonte Astral de Aster.',imagem:''}) };
+}
 interface Wallet {
+  isGuest?:()=>boolean;
+  cloud?:{status:()=>Promise<FountainCloudStatus>;offer:()=>Promise<string>;pending:()=>boolean};
   key:()=>string;
   balance:()=>number;
   spend:(amount:number)=>boolean;
@@ -79,6 +87,21 @@ export class FountainRuntime {
   private busy=false;
   private openKey='';
   private refreshTime=0;
+  private cloudState:FountainCloudStatus|null=null;
+  private cloudLoading=false;
+  private cloudError=false;
+  private get useCloud():boolean {return !!this.wallet.cloud && this.wallet.isGuest?.()!==true;}
+  private async refreshCloud():Promise<void> {
+    const panel=this.panel, key=this.openKey;
+    if(!panel||!this.wallet.cloud||!this.useCloud||this.cloudLoading)return;
+    this.cloudLoading=true;this.cloudError=false;this.refresh();
+    try {
+      const state=await this.wallet.cloud.status();
+      if(this.panel===panel&&this.openKey===key&&this.wallet.key()===key)this.cloudState=state;
+    } catch {
+      if(this.panel===panel&&this.openKey===key){this.cloudState=null;this.cloudError=true;}
+    } finally {if(this.panel===panel){this.cloudLoading=false;this.refresh();}}
+  }
   constructor(private readonly wallet:Wallet) {}
   get active():boolean{return this.panel!==null;}
 
@@ -131,11 +154,20 @@ export class FountainRuntime {
     card.append(art,title,subtitle,details,odds,this.rewardBox,this.status,buttons);overlay.append(card);
     for(const ev of ['mousedown','mouseup','click','contextmenu'])overlay.addEventListener(ev,e=>e.stopPropagation());
     overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();this.close();}else if(e.key==='Enter'||e.key===' ')e.stopPropagation();});
-    this.panel=overlay;this.openKey=this.wallet.key();this.world.appendChild(overlay);if(this.hint)this.hint.hidden=true;this.refresh();close.focus();
+    this.panel=overlay;this.openKey=this.wallet.key();this.world.appendChild(overlay);if(this.hint)this.hint.hidden=true;this.refresh();if(this.useCloud)void this.refreshCloud();close.focus();
   }
   private refresh():void {
     if(!this.confirm||!this.balanceText||!this.remainingText)return;
     this.balanceText.textContent=`${this.wallet.balance()} Shop XP`;
+    if(this.useCloud){
+      const pending=this.wallet.cloud?.pending()===true;
+      this.remainingText.textContent=this.cloudLoading?'…':this.cloudState?`${this.cloudState.remaining}/${FOUNTAIN_LIMIT} (UTC)`:'Indisponível';
+      this.balanceText.textContent=this.cloudState?`${this.cloudState.shopXp} Shop XP`:`${this.wallet.balance()} Shop XP (local)`;
+      this.confirm.textContent=pending?'Recuperar oferenda':this.cloudError?'Verificar conexão':'Oferecer 250 Shop XP';
+      this.confirm.disabled=this.busy||this.cloudLoading||!this.nearby||(!pending&&!this.cloudError&&(!this.cloudState||this.cloudState.remaining===0||this.cloudState.shopXp<FOUNTAIN_COST));
+      if(!this.busy&&this.status){if(pending)this.status.textContent='Oferenda pendente. Recupere antes de realizar outra.';else if(this.cloudError)this.status.textContent='Nuvem indisponível. Nenhum gasto local será realizado.';else if(this.cloudState?.remaining===0)this.status.textContent='As estrelas repousam por hoje. Retorne amanhã (UTC).';else if(this.cloudState&&this.cloudState.shopXp<FOUNTAIN_COST)this.status.textContent='Shop XP insuficiente.';}
+      return;
+    }
     try{
       const remaining=FOUNTAIN_LIMIT-this.read().used;
       this.remainingText.textContent=`${remaining}/${FOUNTAIN_LIMIT}`;
@@ -146,6 +178,7 @@ export class FountainRuntime {
   }
   private offer():void {
     if(!this.active||!this.nearby||this.busy||this.openKey!==this.wallet.key())return;
+    if(this.useCloud){void this.offerCloud();return;}
     this.busy=true;
     const key=this.wallet.key();let previous:string|null=null;let reserved=false;let spent=false;let granted=false;
     try{
@@ -168,6 +201,26 @@ export class FountainRuntime {
       if(this.status)this.status.textContent='Não foi possível concluir a oferenda.';
     }finally{this.busy=false;this.refresh();}
   }
-  close():void {this.panel?.remove();this.panel=null;this.confirm=null;this.balanceText=null;this.remainingText=null;this.status=null;this.rewardBox=null;this.openKey='';this.refreshTime=0;}
+  private async offerCloud():Promise<void> {
+    if(!this.wallet.cloud)return;
+    if(this.cloudError&&!this.wallet.cloud.pending()){await this.refreshCloud();return;}
+    const panel=this.panel,key=this.openKey;
+    this.busy=true;this.refresh();
+    try {
+      const code=await this.wallet.cloud.offer();
+      if(this.panel!==panel||this.openKey!==key||this.wallet.key()!==key)return;
+      const result=fountainRewardItem(code);
+      if(!result)throw new Error('Item desconhecido.');
+      const {reward,item}=result;
+      if(this.rewardBox){
+        const doc=this.rewardBox.ownerDocument;const img=doc.createElement('img');img.src=item.icon??'';img.alt='';
+        const text=doc.createElement('div');const name=doc.createElement('strong');name.textContent=item.name;name.style.color=COLORS[reward.raridade];
+        const rarity=doc.createElement('span');rarity.textContent=`${LABEL[reward.raridade]} · +1 no inventário`;text.append(name,rarity);this.rewardBox.replaceChildren(img,text);this.rewardBox.hidden=false;
+      }
+      if(this.status)this.status.textContent='Oferenda confirmada na nuvem!';
+    }catch(error){if(this.panel===panel&&this.status)this.status.textContent=error instanceof Error?error.message:'Não foi possível concluir a oferenda.';}
+    finally{this.busy=false;if(this.panel&&this.wallet.key()===this.openKey){await this.refreshCloud();this.refresh();}}
+  }
+  close():void {this.panel?.remove();this.panel=null;this.confirm=null;this.balanceText=null;this.remainingText=null;this.status=null;this.rewardBox=null;this.openKey='';this.refreshTime=0;this.cloudState=null;this.cloudError=false;this.cloudLoading=false;}
   destroy():void{this.close();this.hint?.remove();this.hint=null;this.world=null;this.nearby=false;}
 }

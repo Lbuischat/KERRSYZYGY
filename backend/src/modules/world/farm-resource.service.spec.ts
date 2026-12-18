@@ -97,6 +97,11 @@ describe("Internal farm transaction", () => {
     expect(f.state().quantity).toBe(1);
     expect(f.session.endSession).toHaveBeenCalledTimes(2);
   });
+  it("rejects replay using the old cooldown version", async () => {
+    const f=fixture(); await f.service.claimBoundedNode(user,"egg1",0);
+    await expect(f.service.claimBoundedNode(user,"egg1",0)).rejects.toThrow("Resource changed");
+    expect(f.state().quantity).toBe(1);
+  });
   it("rolls back the cooldown if item delivery fails", async () => {
     const f = fixture();
     f.fail();

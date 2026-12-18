@@ -51,7 +51,9 @@
 
   <!-- PERSONAGEM ORIGINAL -->
 
-  <div id="player-character" class="pixel-character">
+  <div id="player-character" class="pixel-character"
+    [attr.data-ks-character]="characterId"
+    [style.--ks-step-duration]="stepDuration">
 
     <!-- Atlas de 20 personagens: cada coluna tem 9 quadros de animação. -->
     <span class="player-sprite" role="img"

@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
@@ -146,6 +147,41 @@ export class UsersService {
       email: user.email,
       role: this.publicRole(user),
     };
+  }
+
+  // Account identity only. The separate in-game profile is not modified.
+  async changeUsername(id: string, username: string) {
+    if (typeof username !== 'string' || !username.trim() || username.trim().length > 100 || /[\u0000-\u001f\u007f]/u.test(username)) {
+      throw new BadRequestException('Invalid username.');
+    }
+    const user = await this.userModel.findOneAndUpdate(
+      { _id: id }, { $set: { username: username.trim() } },
+      { new: true, runValidators: true },
+    );
+    if (!user) throw new UnauthorizedException('User not found.');
+    return { _id: user._id, username: user.username, email: user.email, role: this.publicRole(user) };
+  }
+
+  async changePassword(id: string, currentPassword: string, newPassword: string) {
+    if (typeof currentPassword !== 'string' || !currentPassword || Buffer.byteLength(currentPassword, 'utf8') > 72 ||
+        typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72 ||
+        currentPassword === newPassword) {
+      throw new BadRequestException('Invalid password change.');
+    }
+    const user = await this.userModel.findById(id).select('+password');
+    if (!user) throw new UnauthorizedException('User not found.');
+    // Google-only accounts have an internal random hash, not a user-managed password.
+    if (user.googleId || !user.password) throw new ForbiddenException('Password managed by the sign-in provider.');
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      throw new BadRequestException('Current password is incorrect.');
+    }
+    const newHash = await bcrypt.hash(newPassword, 10);
+    // Compare-and-set: a concurrent password change must not be overwritten.
+    const result = await this.userModel.updateOne(
+      { _id: id, password: user.password }, { $set: { password: newHash } }, { runValidators: true },
+    );
+    if (result.modifiedCount !== 1) throw new ConflictException('Password changed concurrently. Sign in again.');
+    return { changed: true };
   }
 
   // LOGIN

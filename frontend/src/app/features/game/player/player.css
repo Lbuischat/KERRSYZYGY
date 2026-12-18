@@ -27,11 +27,11 @@
 
 #player-character {
   position: absolute;
-  top: -18px;
-  left: -4px;
+  top: -32px;
+  left: -10px;
 
-  width: 48px;
-  height: 58px;
+  width: 60px;
+  height: 72px;
 
   background-color: transparent !important;
   border: none;
@@ -47,10 +47,10 @@
 .player-sprite {
   display: block;
   position: relative;
-  width: 48px;
-  height: 58px;
+  width: 60px;
+  height: 72px;
 
-  background-image: url('/assets/sprites/character-sprites.png');
+  background-image: url('/assets/sprites/character-sprites-lore.png');
   background-repeat: no-repeat;
   background-size: 2000% 900%;
   background-position-y: 0%;
@@ -184,8 +184,8 @@
 
 .player-sweat {
   position: absolute;
-  top: 11px;
-  right: -2px;
+  top: 24px;
+  right: 3px;
   height: 7px;
   width: 4px;
   opacity: 0;
@@ -234,8 +234,8 @@
 #player-character::before {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 14px;
+  right: 14px;
   bottom: 1px;
   height: 7px;
   border-radius: 50%;
@@ -283,4 +283,33 @@
   #player-character[data-ks-motion] .player-sprite {
     animation: none !important; transform: none !important; background-position-y: 0%;
   }
+}
+
+/* Pose variants, purely visual. Combat timing stays in Player. */
+#player-character[data-ks-motion="attack"][data-ks-attack-pose="b"] .player-sprite {
+  animation-name: character-attack-b;
+}
+#player-character[data-ks-motion="attack"][data-ks-attack-kind="ranged"] .player-sprite {
+  animation-name: character-cast-a;
+}
+#player-character[data-ks-motion="attack"][data-ks-attack-kind="ranged"][data-ks-attack-pose="b"] .player-sprite {
+  animation-name: character-cast-b;
+}
+@keyframes character-attack-b {
+  0% { background-position-y: 87.5%; transform: translateY(-1px) rotate(5deg); }
+  50% { background-position-y: 100%; transform: rotate(-3deg); }
+  100% { background-position-y: 0%; transform: none; }
+}
+@keyframes character-cast-a {
+  0% { background-position-y: 87.5%; transform: translateY(0); }
+  35% { background-position-y: 100%; transform: translateY(-2px); }
+  100% { background-position-y: 0%; transform: none; }
+}
+@keyframes character-cast-b {
+  0% { background-position-y: 87.5%; transform: translateY(0); }
+  35% { background-position-y: 100%; transform: translateY(-2px); }
+  100% { background-position-y: 0%; transform: none; }
+}
+:host-context(.ks-reduced-motion) #player-character[data-ks-motion] .player-sprite {
+  animation: none !important; transform: none !important; background-position-y: 0%;
 }

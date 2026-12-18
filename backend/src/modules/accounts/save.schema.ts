@@ -155,6 +155,10 @@ export class Save {
   @Prop({ type: [String], enum: ["village", "farm"], default: () => [] })
   visual_discoveries?: string[];
 
+  // Fixed one-time exploration reward, granted only by the server.
+  @Prop({ type: Boolean, default: false })
+  lyra_treasure_claimed?: boolean;
+
   // Server-managed farm respawn times, never writable by a client.
   @Prop({ type: Map, of: Number, default: () => new Map() })
   farm_cooldowns?: Map<string, number>;

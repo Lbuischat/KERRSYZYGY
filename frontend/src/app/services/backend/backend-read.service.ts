@@ -408,7 +408,7 @@ export class BackendReadService implements ObservatoryAccess {
       if(purchaseId!==undefined){
         if(purchaseId!==current.id)throw new Error('A descoberta mudou. Consulte novamente.');
         if(!state.unlocked){
-          if(this.persistence.getPendingEconomy())throw new Error('Resolva a compra pendente primeiro.');
+          if(this.persistence.getPendingEconomy()||['lyra-cloud-pending-v1','kerr-daily-pending-v1','kerr-farm-pending-v1','kerr-forge-pending-v1'].some(k=>localStorage.getItem(this.session.storageKey(k))!==null))throw new Error('Resolva a operação pendente primeiro.');
           if(this.player.credits()!==state.balance||state.balance<50)throw new Error('Saldo insuficiente ou divergente do Atlas.');
           if(!current.observation.imageUrl)throw new Error('Imagem indisponível.');
           await confirmImage(current.observation.imageUrl,signal);check();

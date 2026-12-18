@@ -2,6 +2,7 @@
 // contains no token or password. The server remains the source of truth.
 export const ECONOMY_OPERATIONS = [
   "shop",
+  "fountain",
   "guild",
   "farm",
   "forge",
@@ -35,6 +36,7 @@ export function validateIntent(raw: unknown, accountId: string): EconomyIntent {
       d["operation"] as string,
     ) &&
       d["quantity"] !== 1) ||
+    (d["operation"] === "fountain" && (d["itemCode"] !== "astral-fountain" || d["quantity"] !== 1)) ||
     typeof d["requestId"] !== "string" ||
     !/^[a-zA-Z0-9_-]{16,80}$/.test(d["requestId"])
   )

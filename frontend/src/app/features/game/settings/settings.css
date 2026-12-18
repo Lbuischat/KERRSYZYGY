@@ -873,3 +873,22 @@
 @media(max-width:600px){.settings-header{padding-top:65px}.settings-content{padding:16px}.setting-row{gap:10px}.constellation-slider{flex:0 1 130px;min-width:90px}.section-navigation{gap:10px}.section-navigation button{font-size:12px}}
 
 .controls-review{width:100%;color:#ddd9eb}.controls-review summary{cursor:pointer;font-weight:600}.controls-review p{margin:9px 0;line-height:1.45}.controls-review kbd{display:inline-block;padding:3px 6px;background:#202333;color:#f4dcac;border:1px solid #65617a;border-radius:4px;font:600 12px system-ui}
+
+/* Account tab only; reuse the existing settings visual language. */
+.account-section .setting-row { flex-wrap: wrap; gap: 12px; }
+.account-section .setting-info { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.account-section .settings-action { flex: 0 0 auto; max-width: 100%; white-space: normal; }
+.account-section .settings-action:disabled { opacity: .45; cursor: not-allowed; }
+.account-section .account-identity { border-bottom: 1px solid #393044; padding-bottom: 12px; }
+.account-section .account-name { color: #e6dfff; font-size: 16px; }
+.account-section .account-logout { background: #28151e; border-color: #81414d; color: #f1a4ad; }
+@media (max-width: 600px) { .account-section .setting-info { flex-basis: 100%; } }
+
+/* Account profile forms follow the existing settings design. */
+.account-section .account-edit { align-items: flex-start; }
+.account-edit-fields { display: flex; flex: 1 1 230px; min-width: 0; flex-direction: column; gap: 8px; }
+.account-edit-fields label { font-size: 12px; color: #b9b1c5; }
+.account-edit-fields input { box-sizing: border-box; width: 100%; min-width: 0; color: #e6dfff; background: #100d18; border: 1px solid #514462; border-radius: 8px; padding: 10px 12px; font: inherit; }
+.account-edit-fields input:focus-visible { outline: 2px solid #b8a1ff; outline-offset: 2px; }
+.account-edit-fields button { align-self: flex-end; }
+.account-edit-message { color: #c7bbdc; font-size: 13px; overflow-wrap: anywhere; }

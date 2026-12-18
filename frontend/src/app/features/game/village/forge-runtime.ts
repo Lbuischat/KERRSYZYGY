@@ -1,3 +1,4 @@
+import type { ForgeCloudAction, ForgeCloudState } from '../../../services/backend/forge-cloud';
 import { type InventoryItem, makeGearItem, gearFor } from '../hud/inventory/inventory-item.model';
 import type { Point } from './village-npcs';
 
@@ -50,6 +51,7 @@ const TRADE_ITEMS:TradeEntry[]=[
  {item:deepIron,price:100,level:3}, {item:ancient,price:150,level:5}
 ];
 interface Wallet {
+  isGuest():boolean; cloudStatus():Promise<ForgeCloudState>; cloudCommand(action:ForgeCloudAction):Promise<ForgeCloudState>; cloudPending():boolean;
   pending(id:string,craft:boolean):boolean;
   trade(item:InventoryItem,price:number,craft:boolean,recipe:readonly {itemCode:string;quantity:number}[]):Promise<void>;
   key():string; count(id:string):number; grant(item:InventoryItem, amount:number):void;
@@ -68,6 +70,14 @@ const paintPosition=(el:HTMLElement,x:number,y:number):void=>{paintStyle(el,'lef
 
 export class ForgeRuntime {
   private key=''; private state= fresh();
+  private cloudBusy=false; private cloudReady=false; private cloudGeneration=0;
+  private async refreshCloud(action?:ForgeCloudAction):Promise<void>{
+    if(this.cloudBusy||this.wallet.isGuest())return;
+    const key=this.wallet.key(),generation=this.cloudGeneration; this.cloudBusy=true;
+    try { const state=await (action?this.wallet.cloudCommand(action):this.wallet.cloudStatus()); if(key!==this.wallet.key()||generation!==this.cloudGeneration)return;this.state=state;this.cloudReady=true;if(action)this.flash('Etapa da forja confirmada na nuvem.'); }
+    catch(error){if(key===this.wallet.key()&&generation===this.cloudGeneration){this.cloudReady=false;this.flash(error instanceof Error?error.message:'Forja indisponível.');}}
+    finally{if(generation===this.cloudGeneration)this.cloudBusy=false;}
+  }
   private outsideLayer:HTMLElement|null=null; private exterior:HTMLDivElement|null=null;
   private inside:HTMLDivElement|null=null; private camera:HTMLElement|null=null;
   private outside:Point|null=null; private oldBackground='';
@@ -151,29 +161,40 @@ export class ForgeRuntime {
   }
   private sync():void {
     const key=this.wallet.key(); if(key===this.key)return;
-    this.key=key; this.state=fresh();this.hits.clear();
+    this.key=key; this.state=fresh();this.hits.clear();this.cloudReady=false;this.cloudBusy=false;this.cloudGeneration++;
+    if(!this.wallet.isGuest()){void this.refreshCloud();return;}
     try { const raw=JSON.parse(localStorage.getItem(key)||'null');
       if(raw&&[0,1,2,3].includes(raw.stage)) this.state={stage:raw.stage,guardian:raw.guardian===true,mined:Array.isArray(raw.mined)?raw.mined.filter((id:unknown)=>NODES.some(n=>n.id===id)):[],wood:Array.isArray(raw.wood)?raw.wood.filter((id:unknown)=>WOOD.some(n=>n.id===id)):[]};
     } catch { /* Storage unavailable: session only. */ }
   }
   private save():void {try{localStorage.setItem(this.key,JSON.stringify(this.state));}catch{}}
   get guardianDefeated():boolean {this.sync();return this.state.guardian;}
-  defeatGuardian():void {this.sync();if(this.state.guardian)return;this.state.guardian=true;this.save();this.flash('Guardião de Órion derrotado! A caverna está aberta.');}
+  defeatGuardian():void {this.sync();if(!this.wallet.isGuest()){this.flash('Combate local: vitória ainda não verificável pela nuvem.');return;}if(this.state.guardian)return;this.state.guardian=true;this.save();this.flash('Guardião de Órion derrotado! A caverna está aberta.');}
   private count(item:InventoryItem):number{return this.wallet.count(item.id);}
   private ensure(item:InventoryItem, amount=1):void {const need=amount-this.count(item);if(need>0)this.wallet.grant(item,need);}
   board():string {
     this.sync();
+    if(!this.wallet.isGuest()&&this.cloudBusy)return 'Sincronizando a missão da forja…';
+    if(!this.wallet.isGuest()&&!this.cloudReady)return 'Forja: consulte o servidor ou tente aceitar novamente.';
     if(this.state.stage===0)return 'Brann procura um aprendiz. Aceite a missão para receber uma picareta e fabricar seus primeiros equipamentos.';
     if(this.state.stage===1)return 'O Despertar da Forja · Converse com Brann para receber uma picareta.';
     if(this.state.stage===3)return '✓ O Despertar da Forja · Concluída! A primeira luz de sua jornada foi forjada.';
     return `O Despertar da Forja · ${this.state.guardian?'✓ Guardião vencido':'Derrote o Guardião de Órion ao nordeste, além do rio'}. Ferro ${Math.min(3,this.count(FORGE_ITEMS.iron))}/3 · Madeira ${Math.min(2,this.count(FORGE_ITEMS.wood))}/2 · Fragmento ${Math.min(1,this.count(FORGE_ITEMS.crystal))}/1. Volte ao Brann.`;
   }
   get questStage():number {this.sync();return this.state.stage;}
-  acceptQuest():void {this.sync();if(this.state.stage===0){this.state.stage=1;this.save();}}
+  async acceptQuest():Promise<void> {this.sync();if(!this.wallet.isGuest()){await this.refreshCloud('accept');return;}if(this.state.stage===0){this.state.stage=1;this.save();}}
   resident(id:string):string|undefined {
     this.sync();
     if(id==='dorian'&&this.state.stage===2)return 'Procure os troncos caídos com folhas lilás atrás do ferreiro e perto da casa do Dorian. Aperte E para recolher duas madeiras. Não precisa derrubar as árvores!';
     if(id!=='brann')return undefined;
+    if(!this.wallet.isGuest()){
+      if(this.cloudBusy)return 'Sincronizando a missão da forja…';
+      if(this.wallet.cloudPending()||this.state.stage===1){void this.refreshCloud('receive-pickaxe');return 'Consultando o servidor. Converse novamente após a confirmação.';}
+      if(!this.cloudReady){void this.refreshCloud();return 'Consultando o servidor. Converse novamente.';}
+      if(this.state.stage===0)return 'Aceite O Despertar da Forja no mural da guilda.';
+      if(this.state.stage===3)return undefined;
+      return 'Picareta registrada. A conclusão do combate e a mineração na nuvem ainda não estão disponíveis.';
+    }
     if(this.state.stage===0)return 'Quer aprender a forjar? Aceite O Despertar da Forja no mural da guilda. Depois volte aqui.';
     if(this.state.stage===1){this.ensure(FORGE_ITEMS.pickaxe);this.state.stage=2;this.save();return 'Pegue esta picareta! Ao nordeste, além do rio, existe a Caverna de Órion. Derrote o guardião, entre com E e extraia 3 minérios e 1 fragmento. Recolha 2 madeiras nos troncos caídos da vila. Dorian pode indicar onde estão.';}
     if(this.state.stage===3)return undefined;
@@ -233,7 +254,7 @@ export class ForgeRuntime {
   private refreshGates():void {const level=this.wallet.level();if(level===this.caveLevel)return;this.caveLevel=level;for(const gate of GATES){const el=this.gateNodes.get(gate.y);if(!el)continue;el.style.display=level>=gate.level?'none':'grid';el.textContent=`NÍVEL ${gate.level} · ${gate.name}`;}}
   private refreshNodes():void {for(const n of NODES){const el=this.nodes.get(n.id);if(el){paintStyle(el,'display',this.state.mined.includes(n.id)?'none':'block');const crack=el.querySelector<HTMLElement>('.ore-crack');if(crack)paintStyle(crack,'opacity',String((this.hits.get(n.id)??0)/2));}}}
   private nearestWood(x:number,y:number){return WOOD.filter(n=>!this.state.wood.includes(n.id)&&distance(x,y,n)<=60).sort((a,b)=>distance(x,y,a)-distance(x,y,b))[0];}
-  collectWood(x:number,y:number):boolean {this.sync();const n=this.nearestWood(x,y);if(!n||!this.exterior||this.active)return false;this.wallet.grant(FORGE_ITEMS.wood,1);this.state.wood.push(n.id);this.save();const el=this.woodNodes.get(n.id);if(el)el.style.display='none';this.wallet.pickup();this.drop(this.exterior,x,y,FORGE_ITEMS.wood);return true;}
+  collectWood(x:number,y:number):boolean {this.sync();const n=this.nearestWood(x,y);if(!n||!this.exterior||this.active)return false;if(!this.wallet.isGuest())return false;this.wallet.grant(FORGE_ITEMS.wood,1);this.state.wood.push(n.id);this.save();const el=this.woodNodes.get(n.id);if(el)el.style.display='none';this.wallet.pickup();this.drop(this.exterior,x,y,FORGE_ITEMS.wood);return true;}
   private drop(parent:HTMLElement,x:number,y:number,item:InventoryItem):void {const el=parent.ownerDocument.createElement('div');style(el,{position:'absolute',left:`${x}px`,top:`${y-35}px`,transform:'translate(-50%,-100%)',color:'#ddffd2',font:'bold 13px monospace',textShadow:'0 2px #232232',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:'5px',zIndex:'15'});const img=parent.ownerDocument.createElement('img');img.src=item.icon!;img.alt='';style(img,{width:'22px',height:'22px',objectFit:'contain',imageRendering:'pixelated'});el.append(img,parent.ownerDocument.createTextNode(`+1 ${item.name}`));parent.append(el);this.drops.add(el);const remove=()=>{el.remove();this.drops.delete(el);};if(typeof el.animate==='function'){const a=el.animate([{opacity:0,transform:'translate(-50%,-70%)'},{opacity:1,transform:'translate(-50%,-120%)',offset:.2},{opacity:0,transform:'translate(-50%,-240%)'}],{duration:1100,fill:'forwards'});a.onfinish=remove;a.oncancel=remove;}else setTimeout(remove,1100);}
   private strike(el:HTMLElement,x:number,y:number,broken:boolean):void {if(typeof el.animate==='function'&&!broken)el.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(-55%,-50%)'},{transform:'translate(-45%,-50%)'},{transform:'translate(-50%,-50%)'}],{duration:180});if(!this.inside||this.wallet.low())return;for(let i=0;i<(broken?6:3);i++){const piece=el.ownerDocument.createElement('div');style(piece,{position:'absolute',left:`${x}px`,top:`${y}px`,width:'8px',height:'8px',background:i%2?'#d1b3ec':'#82778a',zIndex:'8'});this.inside.append(piece);this.drops.add(piece);const done=()=>{piece.remove();this.drops.delete(piece);};const angle=i*2.4;const a=piece.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(angle)*36}px,${Math.sin(angle)*22-22}px) rotate(90deg)`,opacity:0}],{duration:380,fill:'forwards'});a.onfinish=done;a.oncancel=done;}}
   private nearest(x:number,y:number){return NODES.filter(n=>!this.state.mined.includes(n.id)&&distance(x,y,n)<=60).sort((a,b)=>distance(x,y,a)-distance(x,y,b))[0];}
@@ -247,6 +268,7 @@ export class ForgeRuntime {
   }
   interactInside(x:number,y:number):'exit'|'handled' {
     this.sync();if(!this.active)return 'handled';if(distance(x,y,EXIT)<=65)return 'exit';const n=this.nearest(x,y);if(!n)return 'handled';
+    if(!this.wallet.isGuest()){this.flash('Mineração na nuvem ainda indisponível.');return 'handled';}
     if(this.state.stage<2||!this.count(FORGE_ITEMS.pickaxe)){this.flash('Você precisa da picareta de Brann e da missão da guilda.');return 'handled';}
     const now=performance.now();if(now-this.lastMine<240)return 'handled';this.lastMine=now;
     const count=(this.hits.get(n.id)??0)+1;this.hits.set(n.id,count);const el=this.nodes.get(n.id);if(el)this.strike(el,n.x,n.y,count>=3);
@@ -254,5 +276,5 @@ export class ForgeRuntime {
     this.wallet.grant(n.item,1);this.state.mined.push(n.id);this.hits.delete(n.id);this.save();this.refreshNodes();this.wallet.pickup();if(this.inside)this.drop(this.inside,x,y,n.item);return 'handled';
   }
   leave():Point|null {const p=this.outside;this.inside?.remove();this.inside=null;this.hint=null;this.nodes.clear();this.gateNodes.clear();this.lastValid=null;this.hits.clear();for(const drop of this.drops)drop.remove();this.drops.clear();this.camera?.classList.remove('guild-interior','cave-interior');if(this.camera?.parentElement)this.camera.parentElement.style.background=this.oldBackground;this.camera=null;this.outside=null;if(this.notice)this.notice.style.display='none';return p;}
-  destroy():void {this.closeTrade();this.tradeWorld=null;this.tradeHint=null;this.leave();this.noticeAnimation?.cancel();this.notice?.remove();this.exterior?.remove();this.notice=null;this.exterior=null;this.doorHint=null;this.woodHint=null;this.woodNodes.clear();this.outsideLayer=null;}
+  destroy():void {this.cloudGeneration++;this.cloudBusy=false;this.cloudReady=false;this.key='';this.closeTrade();this.tradeWorld=null;this.tradeHint=null;this.leave();this.noticeAnimation?.cancel();this.notice?.remove();this.exterior?.remove();this.notice=null;this.exterior=null;this.doorHint=null;this.woodHint=null;this.woodNodes.clear();this.outsideLayer=null;}
 }

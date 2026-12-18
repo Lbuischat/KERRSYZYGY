@@ -17,7 +17,8 @@ import { PlayerService } from '../../../services/game-state/player.service';
 import { AccountSessionService } from '../../../services/backend/account-session.service';
 import { FocusSessionService } from '../../../services/tasks/focus-session';
 import { GamePersistenceService } from '../../../services/backend/game-persistence.service';
-import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,type DailySnapshot } from '../../../services/backend/daily-cloud';
+import { hasOtherWorldPending } from '../../../services/backend/pending-world-operations';
+import { checkedDaily,dailyBalance,sameDailyBalance,dailyRecovery,retryPendingDaily,type DailySnapshot } from '../../../services/backend/daily-cloud';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
 type QuestMode = 'normal' | 'focus';
@@ -84,12 +85,15 @@ export class TaskPanel implements OnInit, OnDestroy {
       await navigator.locks.request(`kerr-economy:${owner}`,{ifAvailable:true},async lock=>{
         if(!lock)throw new Error('Another operation is in progress.');
         current();
+        if(this.cloud.getPendingEconomy()||hasOtherWorldPending(localStorage,k=>this.accountSession.storageKey(k),'kerr-daily-pending-v1'))throw new Error('Resolve the pending economy operation first.');
         const key=this.accountSession.storageKey('kerr-daily-pending-v1');
         let remote=checkedDaily(await this.cloud.getDailyQuests());current();
         const pending=localStorage.getItem(key);
         if(pending){
-          const before=checkedDaily(JSON.parse(pending)),decision=dailyRecovery(before,remote,this.localDailyBalance());
-          if(decision==='conflict')throw new Error('Daily reward could not be reconciled. Pending operation preserved.');
+          const before=checkedDaily(JSON.parse(pending));
+          remote=await retryPendingDaily(before,remote,this.localDailyBalance(),command=>this.cloud.changeDailyQuest(owner,command),()=>this.cloud.getDailyQuests(),current);
+          current();const decision=dailyRecovery(before,remote,this.localDailyBalance());
+          if(decision!=='apply'&&decision!=='already-applied')throw new Error('Daily reward could not be reconciled. Pending operation preserved.');
           if(decision==='apply'&&!this.playerService.applyCloudDailyReward(owner,dailyBalance(before),dailyBalance(remote)))throw new Error('Daily reward recovery failed.');
           localStorage.removeItem(key);
           // Recover first. Never claim another reward in the same click.

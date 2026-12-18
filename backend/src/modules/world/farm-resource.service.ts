@@ -13,8 +13,7 @@ import { Inventory, InventoryDocument } from "../inventory/inventory.schema";
 import { FARM_NODES, farmResource } from "./resource-rules";
 import { PurchasesService } from "../purchases/purchases.service";
 
-// Internal server operation only. No controller exposes this method. A future
-// authoritative movement/interaction system must verify the node and event.
+// Server-authoritative quantities and cooldowns. Physical proximity is not yet authoritative.
 @Injectable()
 export class FarmResourceService {
   constructor(
@@ -25,7 +24,21 @@ export class FarmResourceService {
     private readonly inventory: Model<InventoryDocument>,
     private readonly purchases: PurchasesService,
   ) {}
-  async collectVerifiedInteraction(userId: string, node: string) {
+  async status(userId: string) {
+    if (!/^[a-fA-F0-9]{24}$/.test(userId)) throw new BadRequestException("Invalid account.");
+    const save = await this.saves.findOne({user_id:new Types.ObjectId(userId),slot:"main",start_completed:true}).exec();
+    if (!save) throw new NotFoundException("Started save not found.");
+    return {cooldowns:Object.fromEntries(Object.keys(FARM_NODES).map(node=>[node,save.farm_cooldowns?.get(node)??0])), now:Date.now()};
+  }
+  // Internal path reserved for an authoritative movement service.
+  async collectVerifiedInteraction(userId:string,node:string){return this.collectNode(userId,node);}
+  // Bounded node claim, NOT proof of physical movement. Server owns item and cooldown.
+  // The previous cooldown acts as the version: the same claim cannot grant twice.
+  async claimBoundedNode(userId:string,node:string,expectedReadyAt:number){
+    if(!Number.isSafeInteger(expectedReadyAt)||expectedReadyAt<0)throw new BadRequestException("Invalid cooldown version.");
+    return this.collectNode(userId,node,expectedReadyAt);
+  }
+  private async collectNode(userId: string, node: string, expectedReadyAt?: number) {
     if (
       !/^[a-fA-F0-9]{24}$/.test(userId) ||
       !Object.prototype.hasOwnProperty.call(FARM_NODES, node)
@@ -44,6 +57,8 @@ export class FarmResourceService {
           throw new ConflictException("Start not completed.");
         const now = Date.now();
         const current = save.farm_cooldowns?.get(node) ?? 0;
+        if (expectedReadyAt !== undefined && current !== expectedReadyAt)
+          throw new ConflictException("Resource changed. Reload before retrying.");
         const reward = farmResource(node, current, now);
         const item = await this.items
           .findOne({ code: reward.itemCode })

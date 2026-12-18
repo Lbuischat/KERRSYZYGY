@@ -607,6 +607,10 @@
             @if(quest.target){<div class="quest-progress"><span>{{quest.progress || 0}} / {{quest.target}} {{quest.unit}}</span><progress [value]="quest.progress || 0" [max]="quest.target || 1"></progress><div class="quest-tools-row"><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,-1)">−1</button><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,1)">+1</button><button type="button" [disabled]="quest.completed||quest.paused" (click)="changeProgress(quest,5)">+5</button></div></div>}
             <div class="quest-tools-row"><button type="button" (click)="duplicateQuest(quest)">{{ "Duplicate" | gameText }}</button>@if(!quest.completed){<button type="button" (click)="togglePin(quest)">{{(quest.pinned ? 'Unpin' : 'Pin') | gameText}}</button><button type="button" (click)="togglePause(quest)">{{(quest.paused ? 'Resume' : 'Pause') | gameText}}</button><button type="button" (click)="toggleStarted(quest)">{{(quest.started ? 'Return to pending' : 'Start mission') | gameText}}</button>}</div>
             @if(quest.completed){<div class="quest-tools-row"><span>{{ "Rate this mission" | gameText }}</span>@for(n of [1,2,3,4,5];track n){<button type="button" [class.selected]="quest.rating===n" (click)="rateQuest(quest,n)">{{n}}</button>}</div>}
+            @if (canCopyQuest(quest)) {
+              <div class="quest-tools-row"><button type="button" [disabled]="cloudQuestBusy" (click)="copyQuestToCloud(quest)">{{ "Copy quest to cloud" | gameText }}</button></div>
+              @if (cloudQuestMessage) { <p aria-live="polite">{{ cloudQuestMessage | gameText }}</p> }
+            }
             <!-- AÇÕES: MISSÕES ATIVAS -->
             <div
               class="quest-expanded-actions"

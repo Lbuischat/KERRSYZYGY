@@ -1227,3 +1227,92 @@ h1 {
     opacity: 0;
     pointer-events: none;
 }
+
+/* Shared compact brand for login and account creation only.
+   The full opening scene and its original transition remain unchanged. */
+:host(.auth-brand) {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: transparent;
+    pointer-events: none;
+}
+:host(.auth-brand) .title-screen {
+    width: 100%;
+    height: auto;
+    overflow: hidden;
+    background: transparent;
+}
+:host(.auth-brand) .persistent-scene,
+:host(.auth-brand) .title-screen.zooming-out .persistent-scene {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    transform: none;
+    transition: none;
+    padding-bottom: 6px;
+}
+:host(.auth-brand) .celestial-system {
+    width: min(520px, 92vw, 58vh);
+    height: auto;
+    aspect-ratio: 12 / 7;
+    flex: 0 0 auto;
+}
+:host(.auth-brand) .game-logo {
+    width: 25%;
+    opacity: 1;
+    animation: none;
+}
+:host(.auth-brand) .title-content {
+    opacity: 1;
+    animation: none;
+    gap: 0;
+    width: 100%;
+}
+:host(.auth-brand) h1 {
+    font-size: clamp(18px, 5.2vw, 38px);
+    line-height: 1.2;
+    text-align: center;
+}
+:host(.auth-brand) #remember { display: none; }
+/* Skip the long opening reveal when navigating directly to an auth screen.
+   Orbital motion and the stellar pulse are still controlled by Title. */
+:host(.auth-brand) .companion-orbit {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+}
+:host(.auth-brand) .companion-star {
+    animation: none;
+    opacity: 1;
+}
+:host(.auth-brand) .central-star-glow,
+:host(.auth-brand) .central-star-rays {
+    animation: none;
+    opacity: .3;
+}
+
+/* Compact authentication scene: keep the original opening untouched. */
+:host(.auth-brand) .title-content { padding: 0 12px; box-sizing: border-box; }
+:host(.auth-brand) h1 { letter-spacing: .10em; }
+
+/* Returning directly to login (e.g. after logout or registration) should
+   not replay the long introductory reveal. Keep exactly the same geometry
+   as the normal end of the REMEMBER transition. The orbit positions remain
+   controlled by the original Title component. */
+:host(.direct-auth) .game-logo,
+:host(.direct-auth) .title-content,
+:host(.direct-auth) .companion-star {
+    animation: none;
+    opacity: 1;
+}
+:host(.direct-auth) .companion-orbit {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+}
+:host(.direct-auth) .central-star-glow,
+:host(.direct-auth) .central-star-rays {
+    animation: none;
+    opacity: .3;
+}

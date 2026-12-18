@@ -56,6 +56,8 @@
         </p>
 
 
+
+
         <!-- =================================================
              GOOGLE
              ================================================= -->
@@ -170,9 +172,11 @@
 
         </p>
 
-        <p class="create-account">
-            <button type="button" class="create-account-button" (click)="enterGuest()" [disabled]="isLoggingIn">Visitante · Guest</button>
-        </p>
+
+        <div class="guest-entry">
+            <button type="button" class="login-button guest-button" (click)="enterGuest()" [disabled]="isLoggingIn">{{ guestLabel }}</button>
+            <p>{{ guestHint }}</p>
+        </div>
 
     </main>
 

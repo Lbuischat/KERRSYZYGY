@@ -157,6 +157,10 @@
             </div>
 
             <div class="selection-confirm">
+              @if (guestCharacterIndex !== null && setup) {
+                <button type="button" class="save-profile-button" [disabled]="savingCharacter()" (click)="chooseGuestCharacter()">{{ "Use guest character" | gameText }}: {{ personagens[guestCharacterIndex].nome }}</button>
+              }
+
               @if (pickedIndex() !== null) {<p>{{ "Selecionado" | gameText }}: <strong>{{ personagens[pickedIndex()!].nome }}</strong></p>} @else {<p>{{ "Selecione um personagem para continuar." | gameText }}</p>}
               @if (characterError()) {<p role="alert">{{ "Não foi possível salvar o personagem. Verifique a conexão e tente novamente." | gameText }}</p>}
               <button type="button" class="save-profile-button" [disabled]="pickedIndex() === null || savingCharacter()" (click)="confirmSelection()">{{ savingCharacter() ? ("Salvando..." | gameText) : ("Confirmar personagem" | gameText) }} →</button>

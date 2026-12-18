@@ -1,4 +1,4 @@
-// TEMPORARY: set to false to disable offline navigation.
+// Deprecated: no longer wired into the application. Use guest-session.ts.
 // Never enables in production.
 
 export const TEMPORARY_OFFLINE_ACCESS = false;

@@ -132,7 +132,7 @@ export class GuildRuntime {
   private outside: Point | null = null;
   questBoard?: () => string;
   questStage?: () => number;
-  acceptQuest?: () => void;
+  acceptQuest?: () => void | Promise<void>;
   personalQuests?: () => PersonalQuest[];
   personalMilestones?: () => {label:string;value:number;target:number}[];
   private mode:'guild'|'city'|'sirius'='guild';
@@ -196,7 +196,7 @@ export class GuildRuntime {
     if(kind==='board'){
       const nav=doc.createElement('div');card.append(nav);
       const render=(personal:boolean)=>{body.replaceChildren();if(personal){const quests=this.personalQuests?.()??[];if(!quests.length)add('Sem missões pendentes','Crie suas missões pessoais pelo painel de missões do HUD.');for(const q of quests)add(q.name,`${q.mode==='focus'?'FOCUS':'NORMAL'}${q.dueDate?' · Prazo: '+q.dueDate:''}\n${q.details||'Sem descrição.'}`);return;}
-        const stage=this.questStage?.()??0;const box=add('O Despertar da Forja · '+(['Disponível','Aceita','Em andamento','Concluída'][stage]??'Disponível'),(this.questBoard?.()??'')+'\nRecompensa: Espada de Aster, Catalisador, 50 XP, 100 créditos e 25 Shop XP.');if(stage===0)box.append(button('Aceitar missão',()=>{this.acceptQuest?.();render(false);}));};
+        const stage=this.questStage?.()??0;const box=add('O Despertar da Forja · '+(['Disponível','Aceita','Em andamento','Concluída'][stage]??'Disponível'),(this.questBoard?.()??'')+'\nRecompensa: Espada de Aster, Catalisador, 50 XP, 100 créditos e 25 Shop XP.');if(stage===0)box.append(button('Aceitar missão',async()=>{await this.acceptQuest?.();render(false);}));};
       const milestones=()=>{body.replaceChildren();for(const item of this.personalMilestones?.()??[]) add(this.tr(item.label),`${item.value} / ${item.target} · ${item.value>=item.target?this.tr('Conquista registrada'):this.tr('Em progresso')}`);};
       nav.append(button('Missões do jogo',()=>render(false)),button('Minhas missões pendentes',()=>render(true)),button(this.tr('Conquistas pessoais'),milestones));render(false);
     }else if(kind==='bar'){this.barMenu(body,button);}

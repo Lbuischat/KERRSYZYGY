@@ -2,6 +2,7 @@ import { backendBaseUrl } from './backend-url';
 import { Injectable, inject } from '@angular/core';
 import { AccountSessionService } from './account-session.service';
 
+import { hasOtherWorldPending } from './pending-world-operations';
 import { EconomyJournal, validateIntent } from './economy-journal';
 import type { EconomyIntent, EconomyOperation } from './economy-journal';
 export type { EconomyIntent, EconomyOperation } from './economy-journal';
@@ -28,7 +29,7 @@ export class GamePersistenceService {
   prepareEconomy(operation:EconomyOperation,itemCode:string,quantity=1):EconomyIntent {
     const accountId=this.session.accountId();
     if(!accountId?.startsWith('mongo-') || !this.session.getAccessToken()) throw new Error('Authentication required.');
-    if(localStorage.getItem(this.session.storageKey('kerr-observatory-pending-v1'))!==null) throw new Error('Confira a operação pendente no Observatório Sirius primeiro.');
+    if(hasOtherWorldPending(localStorage,key=>this.session.storageKey(key))) throw new Error('Recupere a operação pendente antes de continuar.');
     if(!/^[a-z0-9-]{1,100}$/.test(itemCode) || !Number.isSafeInteger(quantity) || quantity<1 || quantity>2147483647 ||
       (['forge','forge/craft','me/use-progression-item'].includes(operation) && quantity!==1)) throw new Error('Invalid economy intent.');
     const pending = this.getPendingEconomy();
@@ -47,7 +48,7 @@ export class GamePersistenceService {
     const firstAttempt = journal.read(intent.accountId) === null;
     const token = this.session.getAccessToken();
     journal.reserve(intent);
-    const body = intent.operation==='me/use-progression-item' ? {itemCode:intent.itemCode,requestId:intent.requestId} :
+    const body = intent.operation==='fountain' ? {requestId:intent.requestId} : intent.operation==='me/use-progression-item' ? {itemCode:intent.itemCode,requestId:intent.requestId} :
       {itemCode:intent.itemCode,quantity:intent.quantity,requestId:intent.requestId};
     try {
       return await this.request('POST',`/purchases/${intent.operation}`,intent.accountId,body,signal);
@@ -80,6 +81,12 @@ export class GamePersistenceService {
   saveCloudLoadout(accountId: string, slots: (string|null)[], equipment: Record<'melee'|'ranged'|'armor'|'accessory',string|null>, signal?: AbortSignal) {
     return this.request('PATCH','/inventory/me/loadout',accountId,{slots,equipment},signal);
   }
+  changeAccountUsername(accountId: string, username: string, signal?: AbortSignal) {
+    return this.request('PATCH', '/users/me/username', accountId, { username }, signal);
+  }
+  changeAccountPassword(accountId: string, currentPassword: string, newPassword: string, signal?: AbortSignal) {
+    return this.request('PATCH', '/users/me/password', accountId, { currentPassword, newPassword }, signal);
+  }
   getCloudCheckpoint(signal?:AbortSignal) {return this.read('/saves/me/checkpoint',signal);}
   saveCloudCheckpoint(accountId:string,revision:number,position:{x:number;y:number},signal?:AbortSignal) {
     return this.request('PATCH','/saves/me/checkpoint',accountId,{revision,position,syncConsent:true},signal);
@@ -89,11 +96,18 @@ export class GamePersistenceService {
     if (syncConsent !== true) throw new Error('Explicit cloud sync consent required.');
     return this.request('PATCH','/saves/me/preferences',accountId,{revision,preferences,syncConsent},signal);
   }
+  getFountainStatus(signal?:AbortSignal) {return this.read('/purchases/fountain',signal);}
+  getFarmStatus(signal?:AbortSignal){return this.read('/world/me/farm',signal);}
+  collectFarm(accountId:string,node:string,expectedReadyAt:number,signal?:AbortSignal){return this.request('POST','/world/me/farm/collect',accountId,{node,expectedReadyAt},signal);}
   getForgeQuest(signal?:AbortSignal) {return this.read('/world/me/forge-quest',signal);}
   changeForgeQuest(accountId:string,action:'accept'|'receive-pickaxe'|'complete',signal?:AbortSignal) {
     return this.request('POST','/world/me/forge-quest/command',accountId,{action},signal);
   }
   getCharacters(signal?:AbortSignal) {return this.read('/characters/catalog',signal);}
+  getLyraTreasure(signal?:AbortSignal) {return this.read('/world/me/lyra-treasure',signal);}
+  claimLyraTreasure(accountId:string,signal?:AbortSignal) {
+    return this.request('POST','/world/me/lyra-treasure',accountId,{},signal);
+  }
   getDiscoveries(signal?:AbortSignal) {return this.read('/world/me/discoveries',signal);}
   saveDiscoveries(accountId:string,regions:readonly ('village'|'farm')[],signal?:AbortSignal) {
     return this.request('PATCH','/world/me/discoveries',accountId,{regions},signal);
