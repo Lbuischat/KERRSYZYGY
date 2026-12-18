@@ -1,104 +1,79 @@
-<div
-  class="relative min-h-screen w-full"
-
-  [style.--ks-step-duration]="selectedCharacter.motion.duration + 's'"
+<div class="relative min-h-screen w-full" [style.--ks-step-duration]="selectedCharacter.motion.duration + 's'"
   [style.--ks-step-lift]="-selectedCharacter.motion.lift + 'px'"
   [style.--ks-step-tilt]="selectedCharacter.motion.tilt + 'deg'"
   [style.--ks-step-sway]="selectedCharacter.motion.sway + 'px'"
-  [style.--ks-step-squash]="selectedCharacter.motion.squash"
-
-  [style.--sprite-skin]="spritePalette.skin"
-  [style.--sprite-hair]="spritePalette.hair"
-  [style.--sprite-outfit]="spritePalette.outfit"
-  [style.--sprite-dark]="spritePalette.dark"
-  [style.--sprite-accent]="spritePalette.accent"
-  [style.--sprite-cape]="spritePalette.cape"
-  [style.--sprite-eye]="spritePalette.eye"
-
+  [style.--ks-step-squash]="selectedCharacter.motion.squash" [style.--sprite-skin]="spritePalette.skin"
+  [style.--sprite-hair]="spritePalette.hair" [style.--sprite-outfit]="spritePalette.outfit"
+  [style.--sprite-dark]="spritePalette.dark" [style.--sprite-accent]="spritePalette.accent"
+  [style.--sprite-cape]="spritePalette.cape" [style.--sprite-eye]="spritePalette.eye"
   [style.--show-explorer]="isAccessory('explorer') ? 'inline' : 'none'"
   [style.--show-oracle]="isAccessory('oracle') ? 'inline' : 'none'"
   [style.--show-guardian]="isAccessory('guardian') ? 'inline' : 'none'"
   [style.--show-hunter]="isAccessory('hunter') ? 'inline' : 'none'"
-  [style.--show-chrono]="isAccessory('chrono') ? 'inline' : 'none'"
->
+  [style.--show-chrono]="isAccessory('chrono') ? 'inline' : 'none'">
 
   <!-- GAME WORLD -->
-  <app-game-world
-    #gameWorld
-    [attr.inert]="worldState.gameplayPaused ? '' : null"
-    (tutorialBoundary)="showTutorialMessage()"
-    (playerAttacked)="onPlayerAttack()"
-    (enemyDefeated)="onEnemyDefeated()"
-    (berryGathered)="tutorial.onBerryGathered()"
-  />
+  <app-game-world #gameWorld [attr.inert]="worldState.gameplayPaused ? '' : null"
+    (tutorialBoundary)="showTutorialMessage()" (playerAttacked)="onPlayerAttack()" (enemyDefeated)="onEnemyDefeated()"
+    (berryGathered)="tutorial.onBerryGathered()" />
 
   <!-- HUD -->
-  <app-hud
-    [attr.inert]="worldState.enteringWorld() || worldState.tutorialPaused() ? '' : null"
-    (settingsOpen)="openSettings()"
-    (inventoryOpen)="toggleInventory()"
-  />
+  <app-hud [attr.inert]="worldState.enteringWorld() || worldState.tutorialPaused() ? '' : null"
+    (settingsOpen)="openSettings()" (inventoryOpen)="toggleInventory()" />
 
   <!-- TUTORIAL -->
-  <app-tutorial
-    #tutorial
+  <app-tutorial #tutorial
     [style.display]="settings.showTutorials && !worldState.enteringWorld() && !worldState.mapExpanded() && !focusService.session() ? null : 'none'"
-    [player]="gameWorld?.player"
-    (enemyStepStarted)="onTutorialEnemyStepStarted()"
-  />
+    [player]="gameWorld?.player" (enemyStepStarted)="onTutorialEnemyStepStarted()" />
 
   <!-- INVENTORY -->
   @if (inventoryOpen && !focusService.session()) {
-    <app-inventory
-      (closeInventory)="toggleInventory()"
-    />
+  <app-inventory (closeInventory)="toggleInventory()" />
   }
 
   <!-- TUTORIAL MESSAGE -->
   @if (settings.showTutorials && tutorialMessageVisible && !focusService.session() && !worldState.gameplayPaused) {
-    <div
-      class="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center"
-    >
-      <div class="tutorial-message">
+  <div class="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center">
+    <div class="tutorial-message">
 
-        <div class="tutorial-message-line"></div>
+      <div class="tutorial-message-line"></div>
 
-        <div class="tutorial-message-content">
-          <span class="tutorial-message-label">
-            {{ "TUTORIAL" | gameText }}
-          </span>
+      <div class="tutorial-message-content">
+        <span class="tutorial-message-label">
+          {{ "KERSYZYGY" | gameText }}
+        </span>
 
-          <h2>{{ "You can't leave yet." | gameText }}</h2>
+        <h2>{{ "You've reached the end of the demo. " | gameText }}</h2>
 
-          <p>
-            {{ "Complete the tutorial before exploring beyond this area." | gameText }}
-          </p>
-        </div>
-
-        <div class="tutorial-message-line"></div>
-
+        <p>
+          {{ "More of the world is currently under development. Stay tuned!" | gameText }}
+        </p>
       </div>
+
+      <div class="tutorial-message-line"></div>
+
     </div>
+  </div>
   }
 
   @if (settings.subtitles && audio.caption()) {
-    <div class="ks-audio-caption" role="status">{{ audio.caption() }}</div>
+  <div class="ks-audio-caption" role="status">{{ audio.caption() }}</div>
   }
   <!-- FOCUS MODE -->
   <app-focus-mode />
 
 </div>
 @if (worldState.enteringWorld()) {
-  <div class="world-entry-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Welcome to the world' | gameText">
-    <section class="world-entry-card">
-      @if (worldReady()) {
-        <h2>{{ "Your adventure begins" | gameText }}</h2>
-        <p>{{ "Learn one control at a time. You can explore at your own pace." | gameText }}</p>
-        <button type="button" (click)="beginWorld()">{{ "Start tutorial" | gameText }}</button>
-        <small>{{ "Press Enter or Space to continue." | gameText }}</small>
-      } @else {
-        <p role="status">{{ "Preparing the world..." | gameText }}</p>
-      }
-    </section>
-  </div>
+<div class="world-entry-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Welcome to the world' | gameText">
+  <section class="world-entry-card">
+    @if (worldReady()) {
+    <h2>{{ "Your adventure begins" | gameText }}</h2>
+    <p>{{ "Learn one control at a time. You can explore at your own pace." | gameText }}</p>
+    <button type="button" (click)="beginWorld()">{{ "Start tutorial" | gameText }}</button>
+    <small>{{ "Press Enter or Space to continue." | gameText }}</small>
+    } @else {
+    <p role="status">{{ "Preparing the world..." | gameText }}</p>
+    }
+  </section>
+</div>
 }

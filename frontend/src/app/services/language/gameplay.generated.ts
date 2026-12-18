@@ -8592,29 +8592,29 @@ export const gameplayTranslations: Record<string, Record<string, string>> = {
     "it": "TUTORIAL",
     "ru": "РУКОВОДСТВО"
   },
-  "You can't leave yet.": {
-    "en": "You can't leave yet.",
-    "pt": "Você ainda não pode ir embora.",
-    "es": "Aún no te puedes ir.",
-    "fr": "Tu ne peux pas encore partir.",
-    "de": "Du kannst noch nicht gehen.",
-    "ja": "まだ帰れないよ。",
-    "ko": "아직 갈 수 없어요.",
-    "zh-Hans": "你现在还不能走。",
-    "it": "Non puoi ancora andartene.",
-    "ru": "Ты пока не можешь уходить."
+  "You've reached the end of the demo": {
+    "en": "You've reached the end of the demo.",
+    "pt": "Você chegou ao fim da demonstração.",
+    "es": "Has llegado al final de la demo.",
+    "fr": "Vous avez atteint la fin de la démo.",
+    "de": "Du hast das Ende der Demo erreicht.",
+    "ja": "デモ版の最後に到達しました。",
+    "ko": "데모의 끝에 도달했습니다.",
+    "zh-Hans": "你已到达试玩版的终点。",
+    "it": "Hai raggiunto la fine della demo.",
+    "ru": "Вы достигли конца демоверсии."
   },
-  "Complete the tutorial before exploring beyond this area.": {
-    "en": "Complete the tutorial before exploring beyond this area.",
-    "pt": "Conclua o tutorial antes de explorar outras áreas além desta.",
-    "es": "Completa el tutorial antes de salir de esta zona.",
-    "fr": "Terminez le didacticiel avant de partir à la découverte d'autres zones.",
-    "de": "Schließe das Tutorial ab, bevor du dich über diesen Bereich hinaus auf Entdeckungsreise begibst.",
-    "ja": "このエリアの外へ探索に出る前に、チュートリアルを完了してください。",
-    "ko": "이 지역을 벗어나 탐험을 시작하기 전에 튜토리얼을 완료하세요.",
-    "zh-Hans": "在探索该区域以外的地方之前，请先完成教程。",
-    "it": "Completa il tutorial prima di avventurarti oltre questa zona.",
-    "ru": "Перед тем как отправиться дальше, пройдите учебное руководство."
+  "More of the world is currently under development. Stay tuned!": {
+    "en": "More of the world is currently under development. Stay tuned!",
+    "pt": "O restante do mundo ainda está em desenvolvimento. Fique ligado!",
+    "es": "El resto del mundo sigue en desarrollo. ¡Mantente al tanto!",
+    "fr": "Le reste du monde est encore en développement. Restez à l'affût !",
+    "de": "Der Rest der Welt befindet sich noch in Entwicklung. Bleib dran!",
+    "ja": "世界の続きは現在開発中です。今後の更新をお楽しみに！",
+    "ko": "나머지 세계는 현재 개발 중입니다. 앞으로의 업데이트를 기대해 주세요!",
+    "zh-Hans": "世界的其他部分仍在开发中，敬请期待！",
+    "it": "Il resto del mondo è ancora in fase di sviluppo. Resta sintonizzato!",
+    "ru": "Остальной мир всё ещё находится в разработке. Следите за обновлениями!"
   },
   "VOCÊ MORREU": {
     "en": "YOU DIED",
